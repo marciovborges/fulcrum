@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+umask 077
+[ "$#" -eq 2 ] && [ "$1" = --confirmo-manutencao ] || { echo "Uso: sh scripts/rollback.sh --confirmo-manutencao backup_NOME"; exit 1; }
+. "$(dirname "$0")/operacao_comum.sh"
+case "$2" in backup_*) ;; *) exit 1;; esac
+case "$2" in */*|*..*) exit 1;; esac
+B="$DEST/$2"
+extrair "$B"
+# Preserva estado atual antes de qualquer retorno.
+sh "$REPO/scripts/backup.sh" --confirmo-escritas-suspensas
+aplicar "$TMP/anterior"
+saude
+echo "Rollback de arquivos concluido; bancos e .env preservados. Confira compatibilidade das migracoes e testes funcionais."
