@@ -199,23 +199,27 @@ $r->adicionar('POST','/financeiro',static function():void{
     catch(Throwable $e){error_log('[Fulcrum] Falha ao gravar operação financeira');http_response_code(409);pagina('Operação não concluída','<a href="/financeiro">Voltar</a>');}
 });
 $r->adicionar('GET','/financeiro/extrato',static function():void{
-    if(!Autenticacao::autenticado())ir('/login');
-    try{
-        $c=BancoDados::central();$u=(int)$_SESSION['usuario_id'];$o=(int)($_SESSION['organizacao_id']??0);
-        [, $emp]=\Fulcrum\Modulos\Financeiro\Servicos\CadastrosBasicos::contexto($c,$u,$o,'financeiro.consultar');
-        if(!$emp)throw new DomainException('Sem empresa autorizada.');
-        $i=$_GET['inicio']??date('Y-m-01');$f=$_GET['fim']??date('Y-m-t');
-        if(!is_string($i)||!is_string($f))throw new DomainException('Período inválido.');
-        $linhas=\Fulcrum\Modulos\Financeiro\Servicos\Movimentacoes::extrato($c,$u,$o,$i,$f);
-        $e=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
-        $nomes=array_column($emp,'nome','id');
-        $h='<p><a href="/financeiro">Voltar ao financeiro</a></p><form method="get" action="/financeiro/extrato"><label>Início<input type="date" name="inicio" value="'.$e($i).'" required></label><label>Fim<input type="date" name="fim" value="'.$e($f).'" required></label><button>Consultar</button></form><p>Extrato de liquidações; não representa saldo bancário.</p>';
-        if(count($linhas)>200)$h.='<p>Resultado limitado a 200 registros. Reduza o período.</p>';
-        $h.='<div class="painel"><table><thead><tr><th>Data</th><th>Empresa</th><th>Conta</th><th>Descrição</th><th>Operação</th><th>Valor (R$)</th></tr></thead><tbody>';
-        foreach(array_slice($linhas,0,200) as $l)$h.='<tr><td>'.$e($l['data_baixa']).'</td><td>'.$e($nomes[$l['empresa_id']]??'').'</td><td>'.$e($l['conta']).'</td><td>'.$e($l['descricao']).'</td><td>'.($l['estorno_de']===null?'Baixa':'Estorno').'</td><td>'.$e($l['valor']).'</td></tr>';
-        pagina('Extrato financeiro',$h.'</tbody></table></div>');
-    }catch(DomainException $e){http_response_code(400);pagina('Consulta recusada','<a href="/financeiro">Voltar</a>');}
-    catch(Throwable $e){error_log('[Fulcrum] Falha no extrato');http_response_code(503);pagina('Serviço indisponível','<a href="/financeiro">Voltar</a>');}
+ if(!Autenticacao::autenticado())ir('/login');
+ try{
+ $i=$_GET['inicio']??date('Y-m-01');$f=$_GET['fim']??date('Y-m-t');
+ if(!is_string($i)||!is_string($f))throw new DomainException('Período inválido.');
+ $int=static function($k,$padrao){$v=filter_var($_GET[$k]??$padrao,FILTER_VALIDATE_INT);if($v===false)throw new DomainException('Filtro inválido.');return $v;};
+ $empresa=$int('empresa',0);$conta=$int('conta',0);$p=$int('pagina',1);
+ $res=\Fulcrum\Modulos\Financeiro\Servicos\Extrato::consultar(BancoDados::central(),(int)$_SESSION['usuario_id'],(int)($_SESSION['organizacao_id']??0),$i,$f,$empresa,$conta,$p);
+ $e=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');$nomes=array_column($res['empresas'],'nome','id');
+ $h='<p><a href="/financeiro">Voltar ao financeiro</a></p><form method="get"><label>Início<input type="date" name="inicio" value="'.$e($i).'" required></label><label>Fim<input type="date" name="fim" value="'.$e($f).'" required></label><label>Empresa<select name="empresa"><option value="0">Todas selecionadas</option>';
+ foreach($res['empresas'] as $a)$h.='<option value="'.(int)$a['id'].'" '.((int)$a['id']===$empresa?'selected':'').'>'.$e($a['nome']).'</option>';
+ $h.='</select></label><label>Conta<select name="conta"><option value="0">Todas</option>';
+ foreach($res['contas'] as $a)$h.='<option value="'.(int)$a['id'].'" '.((int)$a['id']===$conta?'selected':'').'>'.$e(($nomes[$a['empresa_id']]??'').' — '.$a['nome']).'</option>';
+ $h.='</select></label><button>Consultar</button></form><p>Movimentações de liquidação e transferências. Saldos de abertura não são movimentações.</p><div class="painel"><table><thead><tr><th>Data</th><th>Empresa</th><th>Conta</th><th>Descrição</th><th>Operação</th><th>Valor (R$)</th></tr></thead><tbody>';
+ foreach($res['linhas'] as $l)$h.='<tr><td>'.$e($l['dia']).'</td><td>'.$e($nomes[$l['empresa_id']]??'').'</td><td>'.$e($l['conta']).'</td><td>'.$e($l['descricao']).'</td><td>'.$e($l['operacao']).'</td><td>'.$e($l['valor']).'</td></tr>';
+ $h.='</tbody></table><p>Página '.$p.'</p>';
+ $url=static fn($n)=>'/financeiro/extrato?'.http_build_query(['inicio'=>$i,'fim'=>$f,'empresa'=>$empresa,'conta'=>$conta,'pagina'=>$n]);
+ if($p>1)$h.='<a href="'.$e($url($p-1)).'">Anterior</a> ';
+ if($res['mais']&&$p<100000)$h.='<a href="'.$e($url($p+1)).'">Próxima</a>';
+ pagina('Extrato financeiro',$h.'</div>');
+ }catch(DomainException $e){http_response_code(400);pagina('Consulta recusada','<a href="/financeiro/extrato">Limpar filtros</a>');}
+ catch(Throwable $e){error_log('[Fulcrum] Falha no extrato');http_response_code(503);pagina('Serviço indisponível','<a href="/financeiro">Voltar</a>');}
 });
 $r->adicionar('GET','/financeiro/disponibilidades',static function():void{
  if(!Autenticacao::autenticado())ir('/login');
