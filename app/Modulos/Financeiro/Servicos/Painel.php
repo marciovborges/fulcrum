@@ -12,6 +12,12 @@ final class Painel {
   $s=$db->prepare($sql);$s->execute([$hoje,...$ids,...$ids]);$abertos=$s->fetchAll(PDO::FETCH_UNIQUE|PDO::FETCH_ASSOC);
   $sql="SELECT t.natureza,SUM((CASE WHEN b.estorno_de IS NULL THEN 1 ELSE -1 END)*(b.principal+b.juros+b.multa-b.desconto)) valor FROM baixas_financeiras b JOIN parcelas_financeiras p ON p.empresa_id=b.empresa_id AND p.id=b.parcela_id JOIN titulos_financeiros t ON t.empresa_id=p.empresa_id AND t.id=p.titulo_id WHERE b.empresa_id IN ($m) AND b.data_baixa BETWEEN ? AND ? GROUP BY t.natureza";
   $s=$db->prepare($sql);$s->execute([...$ids,$inicio,$hoje]);$real=$s->fetchAll(PDO::FETCH_KEY_PAIR);
-  return ['empresas'=>$emp,'data'=>$hoje,'abertos'=>$abertos,'real'=>$real,'saldos'=>Disponibilidades::saldos($c,$u,$o,$hoje)];
+  $primeiro=(new \DateTimeImmutable($inicio))->modify('-5 months')->format('Y-m-d');
+  $ultimo=(new \DateTimeImmutable($hoje))->modify('+30 days')->format('Y-m-d');
+  $fluxo=FluxoCaixa::consultar($c,$u,$o,$primeiro,$ultimo);
+  $meses=[];for($i=5;$i>=0;$i--){$mes=(new \DateTimeImmutable($inicio))->modify("-$i months")->format('Y-m');$meses[$mes]=['RECEITA'=>0,'DESPESA'=>0];}
+  foreach($fluxo['realizado'] as $linha){$mes=substr($linha['dia'],0,7);if(isset($meses[$mes])&&$linha['dia']<=$hoje)$meses[$mes][$linha['natureza']]+=(float)$linha['valor'];}
+  $previsao=['RECEITA'=>0,'DESPESA'=>0];foreach($fluxo['projetado'] as $linha){if($linha['dia']>=$hoje)$previsao[$linha['natureza']]+=(float)$linha['valor'];}
+  return ['meses'=>$meses,'previsao'=>$previsao,'empresas'=>$emp,'data'=>$hoje,'abertos'=>$abertos,'real'=>$real,'saldos'=>Disponibilidades::saldos($c,$u,$o,$hoje)];
  }
 }

@@ -18,3 +18,5 @@ body.aplicacao{--largura-menu:240px}body.aplicacao.menu-recolhido{--largura-menu
 .menu-usuario{display:flex;align-items:center;gap:10px;margin-top:16px;padding:10px 0;color:#e2e8f0;font-size:14px;border-bottom:1px solid #ffffff30}.menu-usuario svg{width:24px;height:24px;flex:0 0 24px}.menu-usuario-nome{min-width:0;overflow-wrap:anywhere}.menu-recolhido .menu-usuario{justify-content:center;margin-top:0;margin-bottom:16px}.menu-recolhido .menu-usuario-nome{display:none}.menu-recolhido .marca-curta{margin-bottom:8px}.lateral small{margin-bottom:24px}
 
 .indicadores{margin:16px 0}.indicador{display:flex;flex-direction:column;gap:10px;text-decoration:none;color:#182d40}.indicador strong{font-size:clamp(18px,2vw,26px);color:#237b80;overflow-wrap:anywhere}.indicador:hover{border-color:#237b80}
+
+.evolucao meter{display:block;width:100%;height:12px;margin-top:5px}.evolucao meter.receita::-webkit-meter-optimum-value{background:#237b80}.evolucao meter.despesa::-webkit-meter-optimum-value{background:#64748b}.evolucao{width:100%}

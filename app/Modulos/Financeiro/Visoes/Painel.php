@@ -12,6 +12,13 @@ final class Painel {
   $h='<h2>Dashboard financeiro</h2><p>Data de referência: '.self::e($d['data']).' · '.self::e(implode(', ',array_column($d['empresas'],'nome'))).'</p>';
   if($faltam)$h.='<p role="status">Saldo parcial: '.$faltam.' conta(s) sem saldo inicial válido na data.</p>';
   $h.='<div class="grade indicadores">';foreach($cards as [$n,$v,$url])$h.='<a class="painel indicador" href="'.$url.'"><span>'.self::e($n).'</span><strong>'.self::moeda($v).'</strong></a>';
-  return $h.'</div><p>Recebimentos e pagamentos líquidos de estornos, do início do mês até hoje. Valores em aberto refletem o saldo atual das parcelas não canceladas.</p>';
+  $h.='</div><h2>Indicadores gerenciais</h2><div class="grade indicadores">';
+  $extras=[['Resultado de caixa no mês',(float)($r['RECEITA']??0)-(float)($r['DESPESA']??0)],['Recebimentos previstos até 30 dias',$d['previsao']['RECEITA']],['Pagamentos previstos até 30 dias',$d['previsao']['DESPESA']],['Resultado previsto até 30 dias',$d['previsao']['RECEITA']-$d['previsao']['DESPESA']]];
+  foreach($extras as [$n,$valor])$h.='<div class="painel indicador"><span>'.self::e($n).'</span><strong>'.self::moeda($valor).'</strong></div>';
+  $h.='</div><section class="painel"><h3>Evolução de caixa — últimos seis meses</h3><p>Recebimentos e pagamentos líquidos de estornos; mês atual até hoje.</p><table class="evolucao"><thead><tr><th>Mês</th><th>Recebimentos</th><th>Pagamentos</th><th>Resultado</th></tr></thead><tbody>';
+  $max=1;foreach($d['meses'] as $m)$max=max($max,abs($m['RECEITA']),abs($m['DESPESA']));
+  foreach($d['meses'] as $mes=>$m){$h.='<tr><th>'.self::e(substr($mes,5,2).'/'.substr($mes,0,4)).'</th>';foreach(['RECEITA','DESPESA'] as $n){$h.='<td>'.self::moeda($m[$n]).'<meter class="'.strtolower($n).'" min="0" max="'.self::e($max).'" value="'.self::e(abs($m[$n])).'" aria-label="Magnitude do valor"></meter></td>';}$h.='<td>'.self::moeda($m['RECEITA']-$m['DESPESA']).'</td></tr>';}
+  $h.='</tbody></table><p>Barras representam magnitudes absolutas; os valores numéricos preservam o sinal. Projeção exclui parcelas vencidas antes de hoje e não representa saldo bancário futuro.</p></section>';
+  return $h.'<p>Recebimentos e pagamentos líquidos de estornos, do início do mês até hoje. Valores em aberto refletem o saldo atual das parcelas não canceladas.</p>';
  }
 }
