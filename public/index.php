@@ -19,6 +19,20 @@ use Fulcrum\Nucleo\ProtecaoCsrf;
 use Fulcrum\Nucleo\Roteador;
 use Fulcrum\Nucleo\Sessao;
 Sessao::iniciar();
+if (Autenticacao::autenticado()) {
+    try {
+        if (!Autenticacao::revalidar(BancoDados::central())) {
+            Sessao::encerrar();
+            header('Location: /login',true,303);
+            exit;
+        }
+    } catch (Throwable $e) {
+        error_log('[Fulcrum] Falha de revalidação de sessão');
+        http_response_code(503);
+        exit('Serviço indisponível.');
+    }
+}
+header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
 header('X-Frame-Options: DENY');
 header("Content-Security-Policy: default-src 'self'; style-src 'self'; script-src 'self'; object-src 'none'; frame-ancestors 'none'");
@@ -40,7 +54,13 @@ $r->adicionar('GET','/login',static function(): void {
 $r->adicionar('POST','/login',static function(): void {
     if(!ProtecaoCsrf::validar(is_string($_POST['csrf']??null)?$_POST['csrf']:null)){http_response_code(403);return;}
     try {
-        if(Autenticacao::entrar(BancoDados::central(),(string)($_POST['email']??''),(string)($_POST['senha']??'')))ir('/');
+        $email=is_string($_POST['email']??null)?$_POST['email']:'';
+        $senha=is_string($_POST['senha']??null)?$_POST['senha']:'';
+        $db=BancoDados::central();
+        if (!\Fulcrum\Nucleo\LimiteLogin::reservar($db,(string)($_SERVER['REMOTE_ADDR']??''),$email)) {
+            http_response_code(429);pagina('Acesso temporariamente limitado','<p>Aguarde alguns minutos e tente novamente.</p>');return;
+        }
+        if(Autenticacao::entrar($db,$email,$senha))ir('/');
     }catch(Throwable $e){error_log('[Fulcrum] Falha de login: '.$e->getMessage());}
     http_response_code(401);pagina('Acesso não autorizado','<p>Credenciais inválidas ou serviço indisponível.</p><a href="/login">Tentar novamente</a>');
 });
