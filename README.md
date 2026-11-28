@@ -1,7 +1,9 @@
 # Fulcrum
 
-ERP SaaS multiempresa da MXM Informática, escrito em PHP nativo e MySQL.
+Sistema integrado de gestão empresarial SaaS, multiempresa, desenvolvido pela MXM Informática em PHP nativo e MySQL.
 
-O desenvolvimento inicial ocorre na branch `desenvolvimento/core-0.1.0`.
+**Versão em desenvolvimento: Core 0.1.0. Não utilizar em produção.**
 
-> Projeto em desenvolvimento; não publicar em produção antes da configuração e validação de segurança.
+Inclui estrutura inicial do código, roteador, autenticação preliminar, PDO, CSRF, estrutura de banco central e banco operacional.
+
+Leia [o guia de instalação](docs/INSTALACAO.md). O módulo financeiro, conexão aos bancos dos tenants, administração completa e proteção de login ainda serão implementados.

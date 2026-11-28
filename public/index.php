@@ -1,0 +1,54 @@
+<?php
+declare(strict_types=1);
+require dirname(__DIR__) . '/bootstrap/iniciar.php';
+use Fulcrum\Nucleo\Autenticacao;
+use Fulcrum\Nucleo\BancoDados;
+use Fulcrum\Nucleo\GerenciadorOrganizacoes;
+use Fulcrum\Nucleo\ProtecaoCsrf;
+use Fulcrum\Nucleo\Roteador;
+use Fulcrum\Nucleo\Sessao;
+Sessao::iniciar();
+header('X-Content-Type-Options: nosniff');
+header('X-Frame-Options: DENY');
+header("Content-Security-Policy: default-src 'self'; style-src 'self'; script-src 'self'; object-src 'none'; frame-ancestors 'none'");
+function pagina(string $titulo,string $conteudo): void {
+    echo '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'.
+    htmlspecialchars($titulo,ENT_QUOTES,'UTF-8').' | Fulcrum</title><link rel="stylesheet" href="/assets/css/estilo.css"></head><body><main class="cartao"><h1>FULCRUM</h1><p class="subtitulo">MXM Informática · ERP SaaS</p><h2>'.
+    htmlspecialchars($titulo,ENT_QUOTES,'UTF-8').'</h2>'.$conteudo.'</main></body></html>';
+}
+function ir(string $destino): void {header('Location: '.$destino,true,303);exit;}
+$r=new Roteador();
+$r->adicionar('GET','/login',static function(): void {
+    if(Autenticacao::autenticado())ir('/');
+    pagina('Acesso ao sistema','<form method="post" action="/login"><input type="hidden" name="csrf" value="'.ProtecaoCsrf::token().'"><label>E-mail<input name="email" type="email" required></label><label>Senha<input name="senha" type="password" required></label><button>Entrar</button></form>');
+});
+$r->adicionar('POST','/login',static function(): void {
+    if(!ProtecaoCsrf::validar($_POST['csrf']??null)){http_response_code(403);return;}
+    try {
+        if(Autenticacao::entrar(BancoDados::central(),(string)($_POST['email']??''),(string)($_POST['senha']??'')))ir('/');
+    }catch(Throwable $e){error_log('[Fulcrum] Falha de login: '.$e->getMessage());}
+    http_response_code(401);pagina('Acesso não autorizado','<p>Credenciais inválidas ou serviço indisponível.</p><a href="/login">Tentar novamente</a>');
+});
+$r->adicionar('GET','/',static function():void{
+    if(!Autenticacao::autenticado())ir('/login');
+    try{
+        $lista=GerenciadorOrganizacoes::listar(BancoDados::central(),(int)$_SESSION['usuario_id']);
+        $opcoes='';
+        foreach($lista as $org){$opcoes.='<option value="'.(int)$org['id'].'">'.htmlspecialchars($org['nome'],ENT_QUOTES,'UTF-8').'</option>';}
+        $nome=htmlspecialchars((string)$_SESSION['usuario_nome'],ENT_QUOTES,'UTF-8');
+        pagina('Painel inicial','<p>Bem-vindo(a), '.$nome.'.</p><form method="post" action="/organizacao/selecionar"><input type="hidden" name="csrf" value="'.ProtecaoCsrf::token().'"><label>Organização<select name="organizacao_id">'.$opcoes.'</select></label><button>Selecionar organização</button></form><p>Organização atual: '.(int)($_SESSION['organizacao_id']??0).'</p><form method="post" action="/sair"><input type="hidden" name="csrf" value="'.ProtecaoCsrf::token().'"><button class="secundario">Sair</button></form>');
+    }catch(Throwable $e){error_log('[Fulcrum] Erro no painel: '.$e->getMessage());http_response_code(503);pagina('Serviço indisponível','<p>Falha ao carregar organizações.</p>');}
+});
+$r->adicionar('POST','/organizacao/selecionar',static function():void{
+    if(!Autenticacao::autenticado()){http_response_code(401);return;}
+    if(!ProtecaoCsrf::validar($_POST['csrf']??null)){http_response_code(403);return;}
+    try{
+        GerenciadorOrganizacoes::selecionar(BancoDados::central(),(int)$_SESSION['usuario_id'],(int)($_POST['organizacao_id']??0));
+        session_regenerate_id(true);ir('/');
+    }catch(Throwable $e){http_response_code(403);pagina('Acesso negado','<p>Organização não autorizada.</p>');}
+});
+$r->adicionar('POST','/sair',static function():void{
+    if(!ProtecaoCsrf::validar($_POST['csrf']??null)){http_response_code(403);return;}
+    Sessao::encerrar();ir('/login');
+});
+$r->executar($_SERVER['REQUEST_METHOD']??'GET',$_SERVER['REQUEST_URI']??'/');

@@ -1,0 +1,1 @@
+{"name":"mxm-informatica/fulcrum","type":"project","description":"ERP SaaS multiempresa em PHP nativo","require":{"php":"^8.2","ext-pdo":"*","ext-pdo_mysql":"*","ext-mbstring":"*"},"autoload":{"psr-4":{"Fulcrum\\":"app/"}}}
