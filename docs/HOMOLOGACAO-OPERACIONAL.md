@@ -39,3 +39,7 @@
 - Operador confirmou publicação dfe74ad28b53e88ff0d630bba3f47a6a6245cb50, backup backup_20261128T222043Z_3169956, nove verificações aprovadas, manutenção inicialmente e finalmente INATIVA, CSS e JS modo 644, saúde disponível, login e CSS HTTP 200.
 - Falhas iniciais de autenticação SSH ocorreram antes da publicação bem-sucedida. Correção manual do CSS e posição do usuário confirmadas anteriormente por HTTP e captura de tela.
 - Caminho de sucesso homologado; falhas durante aplicação, rollback integrado, manutenção preexistente e drenagem efetiva ainda não homologados.
+
+### Rollback com manutenção automática — 28/11/2026
+- Operador confirmou recuperação de backup_20261128T222043Z_3169956, backup preventivo backup_20261128T222158Z_3176368, checksums aprovados, retorno 0, manutenção INATIVA, registro ROLLBACK_SEM_COMMIT_IDENTIFICADO, saúde disponível e login/CSS HTTP 200.
+- Caminho de sucesso homologado tecnicamente; comparação integral dos arquivos, testes funcionais após retorno, falhas críticas e drenagem efetiva permanecem pendentes.
