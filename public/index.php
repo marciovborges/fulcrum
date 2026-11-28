@@ -250,6 +250,21 @@ $r->adicionar('POST','/financeiro/disponibilidades',static function():void{
  }catch(DomainException $e){http_response_code(400);pagina('Operação recusada','<p>'.htmlspecialchars($e->getMessage(),ENT_QUOTES,'UTF-8').'</p><a href="/financeiro/disponibilidades">Voltar</a>');}
  catch(Throwable $e){error_log('[Fulcrum] Falha ao gravar disponibilidades');http_response_code(409);pagina('Operação não concluída','<a href="/financeiro/disponibilidades">Voltar</a>');}
 });
+$r->adicionar('GET','/financeiro/fluxo',static function():void{
+ if(!Autenticacao::autenticado())ir('/login');
+ try{
+ $i=$_GET['inicio']??date('Y-m-01');$f=$_GET['fim']??date('Y-m-t');
+ if(!is_string($i)||!is_string($f))throw new DomainException('Período inválido.');
+ $ls=\Fulcrum\Modulos\Financeiro\Servicos\FluxoCaixa::consultar(BancoDados::central(),(int)$_SESSION['usuario_id'],(int)($_SESSION['organizacao_id']??0),$i,$f);
+ $e=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
+ $h='<p><a href="/financeiro">Voltar ao financeiro</a></p><form method="get"><label>Início<input type="date" name="inicio" value="'.$e($i).'" required></label><label>Fim<input type="date" name="fim" value="'.$e($f).'" required></label><button>Consultar</button></form><p>Empresas autorizadas selecionadas. Transferências internas excluídas. Projeção baseada no saldo em aberto atual, por vencimento, inclusive atrasados no período.</p>';
+ foreach($ls as $tipo=>$linhas){$h.='<section class="painel"><h3>'.ucfirst($tipo).'</h3><table><thead><tr><th>Data</th><th>Natureza</th><th>Valor líquido (R$)</th></tr></thead><tbody>';
+ foreach($linhas as $l)$h.='<tr><td>'.$e($l['dia']).'</td><td>'.$e($l['natureza']).'</td><td>'.$e($l['valor']).'</td></tr>';
+ $h.='</tbody></table></section>';}
+ pagina('Fluxo de caixa',$h);
+ }catch(DomainException $e){http_response_code(400);pagina('Consulta recusada','<a href="/financeiro">Voltar</a>');}
+ catch(Throwable $e){error_log('[Fulcrum] Falha no fluxo de caixa');http_response_code(503);pagina('Serviço indisponível','<a href="/financeiro">Voltar</a>');}
+});
 $r->adicionar('POST','/sair',static function():void{
     if(!ProtecaoCsrf::validar(is_string($_POST['csrf']??null)?$_POST['csrf']:null)){http_response_code(403);return;}
     Sessao::encerrar();ir('/login');
