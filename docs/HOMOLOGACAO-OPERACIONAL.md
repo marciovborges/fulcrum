@@ -1,0 +1,8 @@
+# Registro de homologação operacional
+
+## 28/11/2026 — Hostinger
+- Backup SQL manual: restauração isolada de 12 tabelas centrais e 19 operacionais; comparação dos dumps normalizados idêntica.
+- Commit f1dbd96: nove verificações automatizadas e sintaxe shell aprovadas.
+- Backup automatizado backup_20261128T215255Z_2942280: retorno 0; central e organização 1 identificados; cinco entradas SHA-256 aprovadas; três arquivos gzip íntegros; listagem TAR aprovada; arquivos modo 600.
+- Evidência: saídas SSH fornecidas pelo operador, sem acesso independente ao servidor.
+- Pendências: restauração do arquivo TAR em área isolada, restauração dos dumps automatizados, cópia externa cifrada, publicação e rollback. A geração do backup não comprova recuperação integral.
