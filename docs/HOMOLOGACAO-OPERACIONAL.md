@@ -65,3 +65,6 @@ Commit cd27a0e: cinco scripts com sintaxe aprovada, nove testes automatizados ap
 
 ### Verificação complementar — 28/11/2026
 Backup backup_20261128T224204Z_3330475: cinco hashes OK, gzip e tar legíveis, marcadores operacionais ausentes, arquivos modo 600. Cron disponível via alias, sem tarefas cadastradas; relógio UTC. GPG, OpenSSL, flock, PHP e timeout disponíveis; rclone e quota não localizados. Cota individual e fuso efetivo do Cron pendentes.
+
+### Execução agendada manual — 28/11/2026
+Commit bd33b63, sintaxe e nove testes aprovados. Backup backup_20261128T224639Z_3376735, cinco hashes OK, status SUCESSO 0, manutenção INATIVA e saúde disponível. GPG 2.2.20 disponível com RSA e AES256. Cron efetivo ainda não testado.
