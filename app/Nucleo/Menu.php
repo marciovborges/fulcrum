@@ -39,6 +39,17 @@ final class Menu {
   foreach($q as $k=>$v)if(($query[$k]??($k==='natureza'?'DESPESA':null))!==$v)return false;
   return true;
  }
+ private static function icone(string $nome): string {
+  $path=match($nome){
+   'Visão geral'=>'<path d="M3 10l9-7 9 7v10H3z"/><path d="M9 20v-7h6v7"/>',
+   'Administração'=>'<circle cx="12" cy="8" r="3"/><path d="M5 21v-3a7 7 0 0114 0v3"/>',
+   'Cadastros'=>'<path d="M3 7h7l2 2h9v11H3z"/>',
+   'Financeiro'=>'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M21 10h-6v4h6"/>',
+   'Relatórios'=>'<path d="M4 20V10m5 10V4m5 16v-7m5 7V7"/>',
+   default=>'<rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h1m-1 11h1"/>'
+  };
+  return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'.$path.'</svg>';
+ }
  public static function renderizar(): string {
   $p=$a=$c=$f=false;
   try{
@@ -51,11 +62,15 @@ final class Menu {
   }catch(\Throwable $e){error_log('[Fulcrum] Falha ao montar menu');}
   $path=(string)parse_url($_SERVER['REQUEST_URI']??'/',PHP_URL_PATH);
   $esc=static fn($s)=>htmlspecialchars($s,ENT_QUOTES,'UTF-8');
-  $h='<a href="/"'.($path==='/'?' aria-current="page"':'').'>Visão geral</a>';
-  foreach(self::grupos($p,$a,$c,$f) as $nome=>$links){
+  return self::html(self::grupos($p,$a,$c,$f),$path,$_GET);
+ }
+ public static function html(array $grupos,string $path,array $query): string {
+  $esc=static fn($s)=>htmlspecialchars($s,ENT_QUOTES,'UTF-8');
+  $h='<a class="menu-raiz" href="/"'.($path==='/'?' aria-current="page"':'').'>'.self::icone('Visão geral').'<span class="menu-texto">Visão geral</span></a>';
+  foreach($grupos as $nome=>$links){
    $open=false;$sub='';
-   foreach($links as $rotulo=>$url){$at=self::ativo($url,$path,$_GET);$open=$open||$at;$sub.='<a href="'.$esc($url).'"'.($at?' aria-current="page"':'').'>'.$esc($rotulo).'</a>';}
-   $h.='<details class="menu-modulo"'.($open?' open':'').'><summary>'.$esc($nome).'</summary><div class="menu-subitens">'.$sub.'</div></details>';
+   foreach($links as $rotulo=>$url){$at=self::ativo($url,$path,$query);$open=$open||$at;$sub.='<a href="'.$esc($url).'"'.($at?' aria-current="page"':'').'>'.$esc($rotulo).'</a>';}
+   $h.='<details class="menu-modulo"'.($open?' open':'').'><summary>'.self::icone($nome).'<span class="menu-texto">'.$esc($nome).'</span></summary><div class="menu-subitens">'.$sub.'</div></details>';
   }
   return $h;
  }

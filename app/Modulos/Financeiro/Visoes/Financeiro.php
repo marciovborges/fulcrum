@@ -31,6 +31,11 @@ final class Financeiro {
             $s->execute([...$ids,...$pids]);
             foreach($s->fetchAll(\PDO::FETCH_ASSOC) as $b)$baixas[$b['empresa_id']][$b['parcela_id']][]=$b;
         }
+        if(!$parcelas){
+            $rotulo=$natureza==='RECEITA'?'a receber':'a pagar';
+            $h.='<div class="painel estado-vazio"><strong>'.($pagina===1?'Nenhuma conta '.$rotulo.' encontrada':'Nenhum registro nesta página').'</strong><p>'.($pagina===1?($editaveis?'Utilize a opção Novo título para cadastrar uma conta.':'Não há registros para as empresas selecionadas.'):'Retorne à página anterior.').'</p></div>';
+            return $h.($pagina>1?'<p><a href="/financeiro?natureza='.$natureza.'&amp;pagina='.($pagina-1).'">Anterior</a></p>':'');
+        }
         $h.='<p>Página '.$pagina.' — até 50 parcelas, ordenadas por vencimento.</p><div class="painel">';
         foreach($parcelas as $p){
             $id=(int)$p['empresa_id'];$pid=(int)$p['id'];
