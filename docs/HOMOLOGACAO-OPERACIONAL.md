@@ -77,3 +77,6 @@ Commit 9b0dedf: sintaxe Bash e nove testes aprovados. Backup backup_20261128T224
 
 ### Recuperação do backup cifrado — 28/11/2026
 Operador confirmou transferência SCP ao Mac, manifesto externo OK, descriptografia retorno 0, TAR externo legível, cinco hashes internos OK, três gzip OK e 231 entradas no TAR da aplicação. Recuperação de arquivos homologada; restauração funcional e recuperação de chave offline ainda pendentes.
+
+### Backup agendado com cifragem — 28/11/2026
+Commit 91a036d: sintaxe e nove testes aprovados. Execução manual 23:15:03–23:15:05 UTC, retorno 0, SUCESSO, backup original e cifrado backup_20261128T231505Z_3580833, hashes aprovados, manutenção INATIVA e saúde disponível. Evidência do operador. Cron efetivo, caminhos de falha, retenção, cópia externa automatizada e restauração funcional pendentes.
