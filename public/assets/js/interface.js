@@ -11,3 +11,10 @@ document.querySelectorAll('.filtro-tabela').forEach(campo => campo.addEventListe
         linha.hidden = !linha.textContent.toLocaleLowerCase('pt-BR').includes(termo);
     });
 }));
+
+const selecao = document.getElementById('selecao-empresas');
+if (selecao) {
+    const marcar = estado => selecao.querySelectorAll('input[type="checkbox"]').forEach(campo => campo.checked = estado);
+    document.getElementById('selecionar-todas')?.addEventListener('click', () => marcar(true));
+    document.getElementById('limpar-selecao')?.addEventListener('click', () => marcar(false));
+}

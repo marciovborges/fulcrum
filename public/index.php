@@ -48,7 +48,7 @@ $r->adicionar('GET','/',static function():void{
     if(!Autenticacao::autenticado())ir('/login');
     try{
         $lista=GerenciadorOrganizacoes::listar(BancoDados::central(),(int)$_SESSION['usuario_id']);
-        $opcoes='';
+        $opcoes='<option value="" disabled>Selecione uma organização</option>';
         $ids=array_map('intval',array_column($lista,'id'));
         $atual=(int)($_SESSION['organizacao_id']??0);
         if(!in_array($atual,$ids,true)){unset($_SESSION['organizacao_id'],$_SESSION['empresas_ids']);$atual=0;}
@@ -59,14 +59,14 @@ $r->adicionar('GET','/',static function():void{
             $permitidas=ContextoEmpresa::listar($banco,(int)$_SESSION['usuario_id']);
             $selecionadas=ContextoEmpresa::atuais($banco,(int)$_SESSION['usuario_id']);
             if(!$selecionadas && count($permitidas)===1){ContextoEmpresa::selecionar($banco,(int)$_SESSION['usuario_id'],[$permitidas[0]['id']]);$selecionadas=[(int)$permitidas[0]['id']];}
-            $empresas='<h2>Empresas em visualização</h2><form method="post" action="/empresas/selecionar"><input type="hidden" name="csrf" value="'.ProtecaoCsrf::token().'">';
+            $empresas='<h2>Empresas em visualização</h2><form id="selecao-empresas" method="post" action="/empresas/selecionar"><input type="hidden" name="csrf" value="'.ProtecaoCsrf::token().'">';
             foreach($permitidas as $e){$id=(int)$e['id'];$empresas.='<label class="empresa"><input type="checkbox" name="empresas[]" value="'.$id.'" '.(in_array($id,$selecionadas,true)?'checked':'').'> '.htmlspecialchars($e['nome'],ENT_QUOTES,'UTF-8').'</label>';}
-            $empresas.=$permitidas?'<button>Aplicar seleção</button></form>':'<p>Nenhuma empresa autorizada.</p></form>';
+            $empresas.=$permitidas?'<div class="acoes-selecao"><button type="button" id="selecionar-todas">Marcar todas</button><button type="button" id="limpar-selecao">Limpar</button></div><button>Aplicar seleção</button></form>':'<p>Nenhuma empresa autorizada.</p></form>';
             $empresas.='<p>Empresas selecionadas: '.count($selecionadas).'</p>';
         }
         foreach($lista as $org){$opcoes.='<option value="'.(int)$org['id'].'" '.((int)$org['id']===$atual?'selected':'').'>'.htmlspecialchars($org['nome'],ENT_QUOTES,'UTF-8').'</option>';}
         $nome=htmlspecialchars((string)$_SESSION['usuario_nome'],ENT_QUOTES,'UTF-8');
-        pagina('Painel inicial','<p>Bem-vindo(a), '.$nome.'.</p><form method="post" action="/organizacao/selecionar"><input type="hidden" name="csrf" value="'.ProtecaoCsrf::token().'"><label>Organização<select name="organizacao_id">'.$opcoes.'</select></label><button>Selecionar organização</button></form><p>Organização atual: '.(int)($_SESSION['organizacao_id']??0).'</p>'.$empresas.'<form method="post" action="/sair"><input type="hidden" name="csrf" value="'.ProtecaoCsrf::token().'"><button class="secundario">Sair</button></form>');
+        pagina('Painel inicial','<p>Bem-vindo(a), '.$nome.'.</p><form method="post" action="/organizacao/selecionar"><input type="hidden" name="csrf" value="'.ProtecaoCsrf::token().'"><label>Organização<select name="organizacao_id">'.$opcoes.'</select></label><button>Selecionar organização</button></form><p>Organização atual: '.htmlspecialchars((string)(array_column($lista,'nome','id')[$atual]??'Nenhuma'),ENT_QUOTES,'UTF-8').'</p>'.$empresas.'<form method="post" action="/sair"><input type="hidden" name="csrf" value="'.ProtecaoCsrf::token().'"><button class="secundario">Sair</button></form>');
     }catch(Throwable $e){error_log('[Fulcrum] Erro no painel: '.$e->getMessage());http_response_code(503);pagina('Serviço indisponível','<p>Falha ao carregar organizações.</p>');}
 });
 $r->adicionar('POST','/organizacao/selecionar',static function():void{
