@@ -76,3 +76,15 @@ manutencao_finalizar(){
 suporta_manutencao(){
  grep -Fq "is_file(\$manutencao)" "$1/public_html/fulcrum/index.php"
 }
+
+# Trava estavel, mantida pelo descritor 9 ate a saida do processo.
+drenar_requisicoes(){
+ grep -Fq '.requisicoes.lock' "$PUB/index.php" || { echo "Versao instalada sem controle de concorrencia." >&2; return 1; }
+ [ -f "$APP/.requisicoes.lock" ] || return 1
+ exec 9<>"$APP/.requisicoes.lock"
+ flock -x -w 120 9 || { echo "Tempo limite de drenagem; manutencao preservada." >&2; return 1; }
+ echo "Bloqueio exclusivo adquirido."
+}
+suporta_concorrencia(){
+ suporta_manutencao "$1" && grep -Fq '.requisicoes.lock' "$1/public_html/fulcrum/index.php"
+}

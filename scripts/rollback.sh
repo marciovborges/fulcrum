@@ -7,9 +7,9 @@ case "$2" in backup_*) ;; *) exit 1;; esac
 case "$2" in */*|*..*) exit 1;; esac
 B="$DEST/$2"
 extrair "$B"
-suporta_manutencao "$TMP/anterior" || { echo "Backup anterior a barreira de manutencao; rollback recusado." >&2; exit 1; }
+suporta_concorrencia "$TMP/anterior" || { echo "Backup anterior a barreira de manutencao; rollback recusado." >&2; exit 1; }
 manutencao_iniciar
-sleep 10
+drenar_requisicoes
 manutencao_verificar
 # Preserva estado atual antes de qualquer retorno.
 sh "$REPO/scripts/backup.sh" --confirmo-escritas-suspensas

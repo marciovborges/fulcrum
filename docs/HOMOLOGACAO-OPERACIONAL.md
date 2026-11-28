@@ -47,3 +47,6 @@
 ### Preservação da manutenção manual — 28/11/2026
 - Operador confirmou publicação 621ccc6198669c6b73e604fada71106afe3462bc, backup backup_20261128T222327Z_3186557, nove verificações aprovadas, manutenção ATIVA após publicação, login HTTP 503, saúde disponível, desativação manual INATIVA e login HTTP 200.
 - Cenário de sucesso homologado. Drenagem efetiva, falhas simuladas e testes funcionais completos permanecem pendentes.
+
+### Concorrência web/CLI — 28/11/2026
+Operador confirmou publicação d29d7ae, backup backup_20261128T222714Z_3215209, GET e POST 503 sob bloqueio exclusivo CLI, saúde disponível, GET 200 após liberação e manutenção INATIVA. Drenagem de requisições em andamento ainda não demonstrada.
