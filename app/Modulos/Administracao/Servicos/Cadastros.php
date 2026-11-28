@@ -1,0 +1,49 @@
+<?php
+declare(strict_types=1);
+namespace Fulcrum\Modulos\Administracao\Servicos;
+use PDO;
+use DomainException;
+use Throwable;
+use Fulcrum\Nucleo\Permissoes;
+final class Cadastros {
+    public static function executar(PDO $central,int $usuario,int $org,string $acao,array $dados): void {
+        $plataforma=in_array($acao,['organizacao','usuario','vinculo_organizacao'],true);
+        if($plataforma ? !Permissoes::plataforma($central,$usuario) : !Permissoes::organizacao($central,$usuario,$org)) throw new DomainException('Acesso negado.');
+        $db=$plataforma?$central:\Fulcrum\Nucleo\ContextoEmpresa::banco($central,$usuario,$org);
+        $texto=static function(string $campo,int $limite=180)use($dados):string{
+            $v=$dados[$campo]??null;if(!is_string($v)||trim($v)===''||mb_strlen(trim($v))>$limite)throw new DomainException('Campo inválido: '.$campo);return trim($v);
+        };
+        $id=static function(string $campo)use($dados):int{
+            $v=filter_var($dados[$campo]??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);if($v===false)throw new DomainException('Identificador inválido.');return $v;
+        };
+        $db->beginTransaction();
+        try{
+            switch($acao){
+                case 'organizacao':
+                    $slug=$texto('identificador',100);if(!preg_match('/^[a-z0-9-]+$/D',$slug))throw new DomainException('Identificador inválido.');
+                    $sql='INSERT INTO organizacoes(nome,identificador) VALUES(?,?)';$args=[$texto('nome'),$slug];break;
+                case 'usuario':
+                    $email=mb_strtolower($texto('email',190));$senha=$dados['senha']??null;
+                    if(!filter_var($email,FILTER_VALIDATE_EMAIL)||!is_string($senha)||strlen($senha)<12||strlen($senha)>72)throw new DomainException('E-mail ou senha inválidos.');
+                    $sql='INSERT INTO usuarios(nome,email,senha_hash) VALUES(?,?,?)';$args=[$texto('nome'),$email,password_hash($senha,PASSWORD_DEFAULT)];break;
+                case 'vinculo_organizacao':
+                    $sql='INSERT INTO usuarios_organizacoes(usuario_id,organizacao_id,administrador) VALUES(?,?,?)';$args=[$id('usuario_id'),$id('organizacao_id'),($dados['administrador']??'')==='1'?1:0];break;
+                case 'empresa':
+                    $sql='INSERT INTO empresas(nome) VALUES(?)';$args=[$texto('nome')];break;
+                case 'perfil':
+                    $sql='INSERT INTO perfis(nome) VALUES(?)';$args=[$texto('nome',100)];break;
+                case 'permissao':
+                    $p=$texto('permissao',100);if(!preg_match('/^[a-z_]+\.[a-z_]+$/D',$p))throw new DomainException('Permissão inválida.');
+                    $sql='INSERT INTO perfis_permissoes(perfil_id,permissao) VALUES(?,?)';$args=[$id('perfil_id'),$p];break;
+                case 'vinculo_empresa':
+                case 'vinculo_perfil':
+                    $alvo=$id('usuario_id');$s=$central->prepare('SELECT 1 FROM usuarios_organizacoes v JOIN usuarios u ON u.id=v.usuario_id WHERE v.usuario_id=? AND v.organizacao_id=? AND v.ativo=1 AND u.ativo=1');$s->execute([$alvo,$org]);if(!$s->fetchColumn())throw new DomainException('Usuário não pertence à organização.');
+                    $sql=$acao==='vinculo_empresa'?'INSERT INTO usuarios_empresas(usuario_id,empresa_id) VALUES(?,?)':'INSERT INTO usuarios_empresas_perfis(usuario_id,empresa_id,perfil_id) VALUES(?,?,?)';$args=[$alvo,$id('empresa_id')];if($acao==='vinculo_perfil')$args[]=$id('perfil_id');break;
+                default:throw new DomainException('Operação inválida.');
+            }
+            $db->prepare($sql)->execute($args);
+            Permissoes::auditar($db,$usuario,$acao,'Cadastro administrativo realizado');
+            $db->commit();
+        }catch(Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
+    }
+}

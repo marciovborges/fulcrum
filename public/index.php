@@ -2,6 +2,8 @@
 declare(strict_types=1);
 require dirname(__DIR__) . '/bootstrap/iniciar.php';
 use Fulcrum\Nucleo\Autenticacao;
+use Fulcrum\Nucleo\Permissoes;
+use Fulcrum\Modulos\Administracao\Servicos\Cadastros;
 use Fulcrum\Nucleo\ContextoEmpresa;
 use Fulcrum\Nucleo\BancoDados;
 use Fulcrum\Nucleo\GerenciadorOrganizacoes;
@@ -13,8 +15,10 @@ header('X-Content-Type-Options: nosniff');
 header('X-Frame-Options: DENY');
 header("Content-Security-Policy: default-src 'self'; style-src 'self'; script-src 'self'; object-src 'none'; frame-ancestors 'none'");
 function pagina(string $titulo,string $conteudo): void {
+    $logado=Autenticacao::autenticado();
+    $menu=$logado?'<aside class="lateral"><a class="marca" href="/">FULCRUM</a><small>GESTÃO EMPRESARIAL</small><nav><a href="/">Visão geral</a><a href="/administracao">Administração</a><span>Financeiro · em breve</span></nav></aside>':'';
     echo '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'.
-    htmlspecialchars($titulo,ENT_QUOTES,'UTF-8').' | Fulcrum</title><link rel="stylesheet" href="/assets/css/estilo.css"></head><body><main class="cartao"><h1>FULCRUM</h1><p class="subtitulo">MXM Informática · ERP SaaS</p><h2>'.
+    htmlspecialchars($titulo,ENT_QUOTES,'UTF-8').' | Fulcrum</title><link rel="stylesheet" href="/assets/css/estilo.css"></head><body class="'.($logado?'aplicacao':'acesso').'">'.$menu.'<main class="'.($logado?'conteudo':'cartao').'"><header><h1>FULCRUM</h1><p class="subtitulo">MXM Informática · ERP SaaS</p></header><h2>'.
     htmlspecialchars($titulo,ENT_QUOTES,'UTF-8').'</h2>'.$conteudo.'</main></body></html>';
 }
 function ir(string $destino): void {header('Location: '.$destino,true,303);exit;}
@@ -24,7 +28,7 @@ $r->adicionar('GET','/login',static function(): void {
     pagina('Acesso ao sistema','<form method="post" action="/login"><input type="hidden" name="csrf" value="'.ProtecaoCsrf::token().'"><label>E-mail<input name="email" type="email" required></label><label>Senha<input name="senha" type="password" required></label><button>Entrar</button></form>');
 });
 $r->adicionar('POST','/login',static function(): void {
-    if(!ProtecaoCsrf::validar($_POST['csrf']??null)){http_response_code(403);return;}
+    if(!ProtecaoCsrf::validar(is_string($_POST['csrf']??null)?$_POST['csrf']:null)){http_response_code(403);return;}
     try {
         if(Autenticacao::entrar(BancoDados::central(),(string)($_POST['email']??''),(string)($_POST['senha']??'')))ir('/');
     }catch(Throwable $e){error_log('[Fulcrum] Falha de login: '.$e->getMessage());}
@@ -57,7 +61,7 @@ $r->adicionar('GET','/',static function():void{
 });
 $r->adicionar('POST','/organizacao/selecionar',static function():void{
     if(!Autenticacao::autenticado()){http_response_code(401);return;}
-    if(!ProtecaoCsrf::validar($_POST['csrf']??null)){http_response_code(403);return;}
+    if(!ProtecaoCsrf::validar(is_string($_POST['csrf']??null)?$_POST['csrf']:null)){http_response_code(403);return;}
     try{
         GerenciadorOrganizacoes::selecionar(BancoDados::central(),(int)$_SESSION['usuario_id'],(int)($_POST['organizacao_id']??0));
         session_regenerate_id(true);ir('/');
@@ -74,8 +78,33 @@ $r->adicionar('POST','/empresas/selecionar',static function():void{
     }catch(DomainException $e){http_response_code(403);pagina('Acesso negado','<p>Seleção não autorizada.</p><a href="/">Voltar</a>');}
     catch(Throwable $e){http_response_code(503);pagina('Serviço indisponível','<a href="/">Voltar</a>');}
 });
+$r->adicionar('GET','/administracao',static function():void{
+    if(!Autenticacao::autenticado())ir('/login');
+    try{
+        $db=BancoDados::central();$u=(int)$_SESSION['usuario_id'];$org=(int)($_SESSION['organizacao_id']??0);
+        $formas=[];
+        if(Permissoes::plataforma($db,$u))$formas+=['organizacao'=>['nome','identificador'],'usuario'=>['nome','email','senha'],'vinculo_organizacao'=>['usuario_id','organizacao_id','administrador']];
+        if(Permissoes::organizacao($db,$u,$org))$formas+=['empresa'=>['nome'],'perfil'=>['nome'],'permissao'=>['perfil_id','permissao'],'vinculo_empresa'=>['usuario_id','empresa_id'],'vinculo_perfil'=>['usuario_id','empresa_id','perfil_id']];
+        if(!$formas){http_response_code(403);pagina('Acesso negado','<p>Sem permissão administrativa.</p>');return;}
+        $html='<div class="grade">';
+        foreach($formas as $acao=>$campos){
+            $html.='<section class="painel"><h3>'.htmlspecialchars(ucfirst(str_replace('_',' ',$acao))).'</h3><form method="post" action="/administracao"><input type="hidden" name="csrf" value="'.ProtecaoCsrf::token().'"><input type="hidden" name="acao" value="'.$acao.'">';
+            foreach($campos as $campo){$tipo=$campo==='senha'?'password':($campo==='email'?'email':'text');$html.='<label>'.htmlspecialchars(str_replace('_',' ',$campo)).'<input required type="'.$tipo.'" name="'.$campo.'"></label>';}
+            $html.='<button>Salvar</button></form></section>';
+        }
+        pagina('Administração',$html.'</div>');
+    }catch(Throwable $e){http_response_code(503);pagina('Serviço indisponível','<p>Não foi possível carregar os cadastros.</p>');}
+});
+$r->adicionar('POST','/administracao',static function():void{
+    if(!Autenticacao::autenticado()){http_response_code(401);return;}
+    if(!ProtecaoCsrf::validar(is_string($_POST['csrf']??null)?$_POST['csrf']:null)){http_response_code(403);return;}
+    try{
+        Cadastros::executar(BancoDados::central(),(int)$_SESSION['usuario_id'],(int)($_SESSION['organizacao_id']??0),is_string($_POST['acao']??null)?$_POST['acao']:'',$_POST);ir('/administracao');
+    }catch(DomainException $e){http_response_code(403);pagina('Operação recusada','<p>Dados inválidos ou acesso negado.</p>');}
+    catch(Throwable $e){http_response_code(409);pagina('Operação não concluída','<p>Verifique os dados e vínculos existentes.</p>');}
+});
 $r->adicionar('POST','/sair',static function():void{
-    if(!ProtecaoCsrf::validar($_POST['csrf']??null)){http_response_code(403);return;}
+    if(!ProtecaoCsrf::validar(is_string($_POST['csrf']??null)?$_POST['csrf']:null)){http_response_code(403);return;}
     Sessao::encerrar();ir('/login');
 });
 $r->executar($_SERVER['REQUEST_METHOD']??'GET',$_SERVER['REQUEST_URI']??'/');
