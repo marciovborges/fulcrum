@@ -15,3 +15,8 @@
 - Backup preventivo backup_20261128T215934Z_2985054, cinco checksums aprovados.
 - Mensagem final: Publicacao concluida.
 - Evidência fornecida pelo operador. Suspensão efetiva de escritas, testes funcionais posteriores e rollback ainda não verificados.
+
+### Verificação posterior
+- Operador confirmou registro do commit e backup, .env modo 600, autoload instalado, .htaccess preservado e endpoint disponível.
+- Operador confirmou funcionamento dos testes de navegação solicitados (login/logout, seleção de empresas, menus, cadastros, financeiro, relatórios e administração).
+- Publicação homologada para esse escopo; testes de escrita, recuperação de senha, MFA e rollback permanecem pendentes.
