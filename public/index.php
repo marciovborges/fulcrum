@@ -53,7 +53,7 @@ function ir(string $destino): void {header('Location: '.$destino,true,303);exit;
 $r=new Roteador();
 $r->adicionar('GET','/login',static function(): void {
     if(Autenticacao::autenticado())ir('/');
-    pagina('Acesso ao sistema','<form method="post" action="/login"><input type="hidden" name="csrf" value="'.ProtecaoCsrf::token().'"><label>E-mail<input name="email" type="email" required></label><label>Senha<input name="senha" type="password" required></label><button>Entrar</button></form>');
+    pagina('Acesso ao sistema','<form method="post" action="/login"><input type="hidden" name="csrf" value="'.ProtecaoCsrf::token().'"><label>E-mail<input name="email" type="email" required></label><label>Senha<input name="senha" type="password" required></label><button>Entrar</button></form>'.(\Fulcrum\Nucleo\Ambiente::obter('RECUPERACAO_HABILITADA','false')==='true'?'<p><a href="/recuperar">Esqueci minha senha</a></p>':''));
 });
 $r->adicionar('POST','/login',static function(): void {
     if(!ProtecaoCsrf::validar(is_string($_POST['csrf']??null)?$_POST['csrf']:null)){http_response_code(403);return;}
@@ -68,6 +68,7 @@ $r->adicionar('POST','/login',static function(): void {
     }catch(Throwable $e){error_log('[Fulcrum] Falha de login: '.$e->getMessage());}
     http_response_code(401);pagina('Acesso não autorizado','<p>Credenciais inválidas ou serviço indisponível.</p><a href="/login">Tentar novamente</a>');
 });
+require $raiz.'/app/Modulos/Administracao/Rotas/recuperacao.php';
 $r->adicionar('GET','/',static function():void{
     if(!Autenticacao::autenticado())ir('/login');
     try{
