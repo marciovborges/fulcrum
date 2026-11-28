@@ -1,0 +1,2 @@
+# Revisão 0.9.0
+Executar `sh tests/executar.sh` com PHP 8.2 e extensões requeridas. Testes iniciais não usam banco real. Pendências críticas: identidade do tenant, concorrência entre bancos, recuperação de senha, MFA, backup restaurável, auditoria de rotas e consultas, testes MySQL com dados fictícios. Não considerar homologação manual equivalente a auditoria de segurança. Não publicar em produção antes dos testes.
