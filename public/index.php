@@ -358,9 +358,19 @@ $r->adicionar('GET','/plataforma',static function():void{
   $f.='<section class="painel"><h3>Estado da organização</h3>'.$form('estado_organizacao').'<label>Organização<select name="id" required>';foreach($d['organizacoes'] as $o)$f.='<option value="'.(int)$o['id'].'">'.htmlspecialchars($o['nome'],ENT_QUOTES,'UTF-8').'</option>';
   $f.='</select></label><label>Estado<select name="ativo"><option value="1">Ativa</option><option value="0">Suspensa</option></select></label><button>Salvar</button></form></section>';
   $msg=htmlspecialchars((string)($_SESSION['mensagem_plataforma']??''),ENT_QUOTES,'UTF-8');unset($_SESSION['mensagem_plataforma']);
-  pagina('Administração da plataforma',($msg!==''?'<p role="status">'.$msg.'</p>':'').$h.$f);
+  pagina('Administração da plataforma','<p><a href="/plataforma/provisionamento">Verificar provisionamento</a></p>'.($msg!==''?'<p role="status">'.$msg.'</p>':'').$h.$f);
  }catch(DomainException $e){http_response_code(403);pagina('Acesso negado','<p>Acesso restrito à administração da plataforma.</p>');}
  catch(Throwable $e){error_log('[Fulcrum] Falha na plataforma');http_response_code(503);pagina('Plataforma','<p>Serviço indisponível.</p>');}
+});
+$r->adicionar('GET','/plataforma/provisionamento',static function():void{
+ if(!Autenticacao::autenticado())ir('/login');
+ $db=BancoDados::central();$u=(int)$_SESSION['usuario_id'];if(!Permissoes::plataforma($db,$u)){http_response_code(403);return;}
+ $h='<section class="painel"><h2>Verificar banco operacional</h2><form method="get"><label>Organização<select name="organizacao_id" required>';
+ foreach($db->query('SELECT id,nome FROM organizacoes ORDER BY nome') as $o)$h.='<option value="'.(int)$o['id'].'">'.htmlspecialchars($o['nome'],ENT_QUOTES,'UTF-8').'</option>';
+ $h.='</select></label><button>Verificar</button></form></section>';
+ $id=filter_var($_GET['organizacao_id']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+ if($id!==false&&$id!==null){try{$v=\Fulcrum\Modulos\Administracao\Servicos\Provisionamento::verificar($db,$u,$id);$h.='<section class="painel"><h2>Organização #'.$id.'</h2><p>'.($v['conexao']?'Conexão estabelecida.':'Conexão indisponível. Revise a configuração privada.').'</p><p>'.($v['faltantes']?'Tabelas não verificadas: '.htmlspecialchars(implode(', ',$v['faltantes']),ENT_QUOTES,'UTF-8'):'Todas as tabelas esperadas estão presentes.').'</p></section>';}catch(Throwable $e){$h.='<p>Não foi possível verificar a organização.</p>';}}
+ pagina('Provisionamento',$h);
 });
 $r->adicionar('POST','/plataforma',static function():void{
  if(!Autenticacao::autenticado())ir('/login');
