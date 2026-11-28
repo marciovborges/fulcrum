@@ -20,3 +20,5 @@ body.aplicacao{--largura-menu:240px}body.aplicacao.menu-recolhido{--largura-menu
 .indicadores{margin:16px 0}.indicador{display:flex;flex-direction:column;gap:10px;text-decoration:none;color:#182d40}.indicador strong{font-size:clamp(18px,2vw,26px);color:#237b80;overflow-wrap:anywhere}.indicador:hover{border-color:#237b80}
 
 .evolucao meter{display:block;width:100%;height:12px;margin-top:5px}.evolucao meter.receita::-webkit-meter-optimum-value{background:#237b80}.evolucao meter.despesa::-webkit-meter-optimum-value{background:#64748b}.evolucao{width:100%}
+
+@media print{.lateral,.alternar-menu,.breadcrumb,.acoes-relatorios,main form,main a[href*="formato=csv"]{display:none!important}body.aplicacao{display:block!important;background:white!important}main.conteudo{margin:0!important;padding:0!important;width:100%!important;color:black!important}table{width:100%;border-collapse:collapse}tr{break-inside:avoid}th,td{border:1px solid #bbb;padding:6px}thead{display:table-header-group}}

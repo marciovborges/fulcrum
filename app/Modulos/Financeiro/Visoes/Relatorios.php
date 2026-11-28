@@ -8,6 +8,7 @@ final class Relatorios {
   $h='<form method="get" action="/relatorios"><label>Início<input type="date" name="inicio" value="'.self::e($inicio).'" required></label><label>Fim<input type="date" name="fim" value="'.self::e($fim).'" required></label><button>Consultar</button></form>';
   $h.='<p>Empresas: '.self::e(implode(', ',array_column($d['empresas'],'nome'))).'</p><p><a href="/relatorios?'.self::e(http_build_query(['inicio'=>$inicio,'fim'=>$fim,'formato'=>'csv'])).'">Exportar CSV</a></p>';
   $tot=['RECEITA'=>0,'DESPESA'=>0];$emp=[];foreach($d['empresas'] as $e)$emp[$e['id']]=['nome'=>$e['nome'],'RECEITA'=>0,'DESPESA'=>0];
+  $h.='<div class="acoes-relatorios"><button type="button" id="imprimir-relatorio">Imprimir / salvar PDF</button><a href="/financeiro/extrato">Extrato financeiro</a> · <a href="/financeiro/fluxo">Fluxo de caixa</a> · <a href="/financeiro/disponibilidades">Disponibilidades</a></div><p>Período: '.self::e($inicio).' a '.self::e($fim).'</p>';
   $h.='<h3>Resultado por categoria e empresa</h3><table><thead><tr><th>Empresa</th><th>Natureza</th><th>Categoria</th><th>Valor</th></tr></thead><tbody>';
   foreach($d['linhas'] as $l){$n=$l['natureza'];$tot[$n]+=(float)$l['valor'];$emp[$l['empresa_id']][$n]+=(float)$l['valor'];$h.='<tr><td>'.self::e($l['empresa']).'</td><td>'.self::e($n).'</td><td>'.self::e($l['categoria']).'</td><td>'.self::moeda($l['valor']).'</td></tr>';}
   $h.='</tbody></table><h3>Comparativo por empresa</h3><table><thead><tr><th>Empresa</th><th>Receitas</th><th>Despesas</th><th>Resultado</th></tr></thead><tbody>';

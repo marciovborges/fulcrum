@@ -29,3 +29,5 @@ if (selecao) {
     document.getElementById('selecionar-todas')?.addEventListener('click', () => marcar(true));
     document.getElementById('limpar-selecao')?.addEventListener('click', () => marcar(false));
 }
+
+document.addEventListener('DOMContentLoaded',()=>{const b=document.getElementById('imprimir-relatorio');if(b)b.addEventListener('click',()=>window.print());});
