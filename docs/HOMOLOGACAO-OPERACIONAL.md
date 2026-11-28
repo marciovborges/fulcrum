@@ -20,3 +20,9 @@
 - Operador confirmou registro do commit e backup, .env modo 600, autoload instalado, .htaccess preservado e endpoint disponível.
 - Operador confirmou funcionamento dos testes de navegação solicitados (login/logout, seleção de empresas, menus, cadastros, financeiro, relatórios e administração).
 - Publicação homologada para esse escopo; testes de escrita, recuperação de senha, MFA e rollback permanecem pendentes.
+
+### Primeiro rollback — 28/11/2026
+- Origem backup_20261128T215934Z_2985054; backup preventivo backup_20261128T220320Z_3036821.
+- Checksums aprovados, retorno 0, saúde disponível, .env modo 600 e .htaccess preservados, vendor ausente conforme esperado.
+- Evidência fornecida pelo operador. Comparação integral dos arquivos e navegação após rollback ainda pendentes.
+- Corrigido registro operacional para indicar rollback sem atribuir commit desconhecido; publicação interrompida fica marcada como em andamento.

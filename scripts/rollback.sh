@@ -9,6 +9,8 @@ B="$DEST/$2"
 extrair "$B"
 # Preserva estado atual antes de qualquer retorno.
 sh "$REPO/scripts/backup.sh" --confirmo-escritas-suspensas
+printf '%s\n%s\n' "ROLLBACK_EM_ANDAMENTO" "$B" > "$DEST/ultima-publicacao.txt"
 aplicar "$TMP/anterior"
 saude
+printf '%s\n%s\n' "ROLLBACK_SEM_COMMIT_IDENTIFICADO" "$B" > "$DEST/ultima-publicacao.txt"
 echo "Rollback de arquivos concluido; bancos e .env preservados. Confira compatibilidade das migracoes e testes funcionais."
