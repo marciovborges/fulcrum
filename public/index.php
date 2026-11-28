@@ -127,7 +127,7 @@ $r->adicionar('GET','/administracao',static function():void{
             $html.='<button>Salvar</button></form></section>';
         }
         $listas=\Fulcrum\Modulos\Administracao\Servicos\Consultas::listar($db,$u,$org);
-        pagina('Administração',$html.'</div>'.\Fulcrum\Modulos\Administracao\Visoes\Tabelas::renderizar($listas));
+        pagina('Administração',(Permissoes::plataforma($db,$u)?'<p><a href="/plataforma">Administração da plataforma SaaS</a></p>':'').$html.'</div>'.\Fulcrum\Modulos\Administracao\Visoes\Tabelas::renderizar($listas));
     }catch(Throwable $e){http_response_code(503);pagina('Serviço indisponível','<p>Não foi possível carregar os cadastros.</p>');}
 });
 $r->adicionar('POST','/administracao',static function():void{
@@ -331,6 +331,23 @@ $r->adicionar('GET','/relatorios',static function():void{
   pagina('Resultado gerencial por competência',\Fulcrum\Modulos\Financeiro\Visoes\Relatorios::renderizar($d,$inicio,$fim));
  }catch(DomainException $e){http_response_code(400);pagina('Relatórios','<p>'.htmlspecialchars($e->getMessage(),ENT_QUOTES,'UTF-8').'</p><a href="/">Voltar</a>');}
  catch(Throwable $e){error_log('[Fulcrum] Falha nos relatórios');http_response_code(503);pagina('Relatórios','<p>Relatório indisponível.</p>');}
+});
+$r->adicionar('GET','/plataforma',static function():void{
+ if(!Autenticacao::autenticado())ir('/login');
+ try{
+  $d=\Fulcrum\Modulos\Administracao\Servicos\Plataforma::consultar(BancoDados::central(),(int)$_SESSION['usuario_id']);
+  $h='<div class="grade indicadores">';
+  foreach(['organizacoes'=>'Organizações','planos'=>'Planos comerciais','assinaturas'=>'Assinaturas recentes (até 200)'] as $k=>$n)$h.='<section class="painel indicador"><span>'.$n.'</span><strong>'.count($d[$k]).'</strong></section>';
+  $h.='</div>';
+  foreach(['organizacoes'=>'Organizações','planos'=>'Planos comerciais','assinaturas'=>'Histórico de assinaturas (até 200)'] as $k=>$n){
+   $h.='<h2>'.$n.'</h2><div class="tabela-rolagem">';
+   if(!$d[$k]){$h.='<p>Nenhum registro.</p></div>';continue;}
+   $h.='<table><thead><tr>';foreach(array_keys($d[$k][0]) as $campo)$h.='<th>'.htmlspecialchars(ucfirst(str_replace('_',' ',$campo)),ENT_QUOTES,'UTF-8').'</th>';
+   $h.='</tr></thead><tbody>';foreach($d[$k] as $linha){$h.='<tr>';foreach($linha as $v)$h.='<td>'.htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8').'</td>';$h.='</tr>';}$h.='</tbody></table></div>';
+  }
+  pagina('Administração da plataforma',$h);
+ }catch(DomainException $e){http_response_code(403);pagina('Acesso negado','<p>Acesso restrito à administração da plataforma.</p>');}
+ catch(Throwable $e){error_log('[Fulcrum] Falha na plataforma');http_response_code(503);pagina('Plataforma','<p>Serviço indisponível.</p>');}
 });
 $r->adicionar('POST','/sair',static function():void{
     if(!ProtecaoCsrf::validar(is_string($_POST['csrf']??null)?$_POST['csrf']:null)){http_response_code(403);return;}
