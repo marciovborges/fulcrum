@@ -1,9 +1,20 @@
 'use strict';
 const botao = document.getElementById('alternar-menu');
-if (botao) botao.addEventListener('click', () => {
-    const recolhido = document.body.classList.toggle('menu-recolhido');
-    botao.setAttribute('aria-expanded', String(!recolhido));
-});
+if (botao) {
+    const atualizar = recolhido => {
+        document.body.classList.toggle('menu-recolhido', recolhido);
+        botao.setAttribute('aria-expanded', String(!recolhido));
+        const rotulo = recolhido ? 'Expandir menu' : 'Recolher menu';
+        botao.setAttribute('aria-label', rotulo);
+        botao.title = rotulo;
+    };
+    try { atualizar(localStorage.getItem('fulcrum.menu.recolhido') === '1'); } catch (_) {}
+    botao.addEventListener('click', () => {
+        const recolhido = !document.body.classList.contains('menu-recolhido');
+        atualizar(recolhido);
+        try { localStorage.setItem('fulcrum.menu.recolhido', recolhido ? '1' : '0'); } catch (_) {}
+    });
+}
 
 document.querySelectorAll('.filtro-tabela').forEach(campo => campo.addEventListener('input', () => {
     const termo = campo.value.toLocaleLowerCase('pt-BR');
