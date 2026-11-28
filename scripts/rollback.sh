@@ -12,7 +12,7 @@ manutencao_iniciar
 drenar_requisicoes
 manutencao_verificar
 # Preserva estado atual antes de qualquer retorno.
-sh "$REPO/scripts/backup.sh" --confirmo-escritas-suspensas
+sh "$REPO/scripts/backup_interno.sh" --confirmo-escritas-suspensas
 printf '%s\n%s\n' "ROLLBACK_EM_ANDAMENTO" "$B" > "$DEST/ultima-publicacao.txt"
 aplicar "$TMP/anterior"
 manutencao_verificar

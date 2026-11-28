@@ -35,7 +35,7 @@ saude
 manutencao_iniciar
 drenar_requisicoes
 manutencao_verificar
-sh scripts/backup.sh --confirmo-escritas-suspensas > "$TMP/backup.log"
+sh scripts/backup_interno.sh --confirmo-escritas-suspensas > "$TMP/backup.log"
 cat "$TMP/backup.log"
 B=$(sed -n 's/^Backup concluido: //p' "$TMP/backup.log")
 case "$B" in "$DEST"/backup_*) ;; *) exit 1;; esac
