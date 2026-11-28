@@ -8,7 +8,9 @@ final class ContextoEmpresa {
         $ids=array_map('intval',array_column(GerenciadorOrganizacoes::listar($central,$usuario),'id'));
         if (!in_array($organizacao,$ids,true)) throw new DomainException('Organização não autorizada.');
         $prefixo='DB_ORG_'.$organizacao.'_';
-        return BancoDados::conectar(Ambiente::obter($prefixo.'HOST'),(int)Ambiente::obter($prefixo.'PORTA','3306'),Ambiente::obter($prefixo.'NOME'),Ambiente::obter($prefixo.'USUARIO'),Ambiente::obter($prefixo.'SENHA'));
+        $db=BancoDados::conectar(Ambiente::obter($prefixo.'HOST'),(int)Ambiente::obter($prefixo.'PORTA','3306'),Ambiente::obter($prefixo.'NOME'),Ambiente::obter($prefixo.'USUARIO'),Ambiente::obter($prefixo.'SENHA'));
+        IdentidadeBanco::validar($db,$organizacao);
+        return $db;
     }
     public static function listar(PDO $banco,int $usuario): array {
         $s=$banco->prepare('SELECT e.id,e.nome FROM empresas e JOIN usuarios_empresas ue ON ue.empresa_id=e.id WHERE ue.usuario_id=? AND ue.ativo=1 AND e.ativa=1 ORDER BY e.nome');
