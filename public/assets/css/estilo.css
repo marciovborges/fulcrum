@@ -25,3 +25,6 @@ body.aplicacao{--largura-menu:240px}body.aplicacao.menu-recolhido{--largura-menu
 
 /* Recolhimento integral: somente o controle de expansão permanece. */
 @media screen{body.aplicacao.menu-recolhido{--largura-menu:0px;grid-template-columns:minmax(0,1fr)}body.aplicacao.menu-recolhido .lateral{display:none}body.aplicacao.menu-recolhido .alternar-menu{left:0;transform:translateY(-50%);border-radius:0 8px 8px 0}body.aplicacao.menu-recolhido .conteudo{padding-left:36px}}
+
+/* Navegação hierárquica */
+.lateral nav .menu-modulo{min-width:0}.lateral nav .menu-modulo summary{cursor:pointer;padding:12px;border-radius:8px;color:#e2e8f0;list-style:none;display:flex;align-items:center;justify-content:space-between}.menu-modulo summary::-webkit-details-marker{display:none}.menu-modulo summary::after{content:'›';font-size:20px}.menu-modulo[open] summary::after{transform:rotate(90deg)}.menu-modulo summary:hover,.menu-modulo[open] summary{background:#29465d}.menu-modulo summary:focus-visible{outline:3px solid #93c5fd}.lateral nav .menu-subitens{display:grid;gap:3px;margin:5px 0 5px 12px;border-left:1px solid #ffffff35;padding-left:8px}.lateral nav .menu-subitens a{font-size:14px;min-height:36px;padding:8px}.lateral nav a[aria-current=page]{background:#237b80;color:white;font-weight:600}

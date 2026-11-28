@@ -10,6 +10,7 @@ final class Cadastros {
         $html='<p>Cadastros das empresas selecionadas. Até 200 registros por categoria.</p>';
         $nomes=array_column($empresas,'nome','id');$ed=array_map('intval',array_column($editaveis,'id'));
         foreach(CadastrosBasicos::TIPOS as $tipo=>[$titulo,$estado,$campos]){
+            if(!array_key_exists($tipo,$listas))continue;
             $html.='<section class="painel lista-admin"><h3>'.self::e($titulo).'</h3>';
             if($editaveis)$html.='<details><summary>Novo registro</summary>'.self::formulario($tipo,$campos,$editaveis,[]).'</details>';
             $html.='<label>Pesquisar<input type="search" class="filtro-tabela"></label><div class="tabela-rolagem"><table><thead><tr><th>Empresa</th><th>Nome</th><th>Situação</th><th>Ações</th></tr></thead><tbody>';

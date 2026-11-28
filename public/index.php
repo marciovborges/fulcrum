@@ -46,7 +46,7 @@ function pagina(string $titulo,string $conteudo): void {
     if($logado&&!empty($_SESSION['organizacao_id'])){
         try{foreach(GerenciadorOrganizacoes::listar(BancoDados::central(),(int)$_SESSION['usuario_id']) as $o){if((int)$o['id']===(int)$_SESSION['organizacao_id']){$nomeOrg=htmlspecialchars($o['nome'],ENT_QUOTES,'UTF-8');break;}}}catch(Throwable $e){error_log('[Fulcrum] Falha ao consultar identificação da organização');}
     }
-    $menu=$logado?'<aside class="lateral" id="menu-lateral"><a class="marca" href="/" aria-label="Fulcrum"><span class="marca-completa">FULCRUM</span><span class="marca-curta" aria-hidden="true">F</span></a><a href="/minha-conta" class="menu-usuario" title="'.$usuario.'" aria-label="Usuário conectado: '.$usuario.'"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="9" r="3"/><path d="M5 19a7 7 0 0114 0"/></svg><span class="menu-usuario-nome">'.$usuario.'</span></a><small>'.($nomeOrg!==''?$nomeOrg:'GESTÃO EMPRESARIAL').'</small><nav><a href="/" title="Visão geral" aria-label="Visão geral"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l9-7 9 7v11H3z"/></svg><span class="menu-texto">Visão geral</span></a><a href="/administracao" title="Administração" aria-label="Administração"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21v-3a8 8 0 0116 0v3"/></svg><span class="menu-texto">Administração</span></a><a href="/cadastros" title="Cadastros" aria-label="Cadastros"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v15H4zM8 2v6m8-6v6M4 11h16"/></svg><span class="menu-texto">Cadastros</span></a><a href="/financeiro" title="Financeiro" aria-label="Financeiro"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18m-5 5h2"/></svg><span class="menu-texto">Financeiro</span></a><a href="/relatorios" title="Relatórios" aria-label="Relatórios"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V4m0 16h17M8 16v-5m5 5V7m5 9V3"/></svg><span class="menu-texto">Relatórios</span></a><form class="menu-sair" method="post" action="/sair"><input type="hidden" name="csrf" value="'.ProtecaoCsrf::token().'"><button type="submit" title="Sair" aria-label="Sair"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 17l5-5-5-5m5 5H3m11-9h6v18h-6"/></svg><span class="menu-texto">Sair</span></button></form></nav></aside>':'';
+    $menu=$logado?'<aside class="lateral" id="menu-lateral"><a class="marca" href="/" aria-label="Fulcrum"><span class="marca-completa">FULCRUM</span><span class="marca-curta" aria-hidden="true">F</span></a><a href="/minha-conta" class="menu-usuario" title="'.$usuario.'" aria-label="Usuário conectado: '.$usuario.'"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="9" r="3"/><path d="M5 19a7 7 0 0114 0"/></svg><span class="menu-usuario-nome">'.$usuario.'</span></a><small>'.($nomeOrg!==''?$nomeOrg:'GESTÃO EMPRESARIAL').'</small><nav>'.\Fulcrum\Nucleo\Menu::renderizar().'<form class="menu-sair" method="post" action="/sair"><input type="hidden" name="csrf" value="'.ProtecaoCsrf::token().'"><button type="submit" title="Sair" aria-label="Sair"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 17l5-5-5-5m5 5H3m11-9h6v18h-6"/></svg><span class="menu-texto">Sair</span></button></form></nav></aside>':'';
     echo '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'.
     htmlspecialchars($titulo,ENT_QUOTES,'UTF-8').' | Fulcrum</title><link rel="stylesheet" href="/assets/css/estilo.css"></head><body class="'.($logado?'aplicacao':'acesso').'">'.$menu.($logado?'<button type="button" id="alternar-menu" class="alternar-menu" aria-controls="menu-lateral" aria-expanded="true" aria-label="Recolher menu" title="Recolher menu"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>':'').'<main class="'.($logado?'conteudo':'cartao').'">'.$barra.'<header><h1>FULCRUM</h1><p class="subtitulo">ERP SaaS · Gestão empresarial</p></header><h2>'.
     htmlspecialchars($titulo,ENT_QUOTES,'UTF-8').'</h2>'.$conteudo.'</main><script src="/assets/js/interface.js" defer></script></body></html>';
@@ -148,6 +148,11 @@ $r->adicionar('GET','/administracao',static function():void{
         if(Permissoes::plataforma($db,$u))$formas+=['organizacao'=>['nome','identificador'],'usuario'=>['nome','email','senha'],'vinculo_organizacao'=>['usuario_id','organizacao_id','administrador'],'editar_usuario'=>['id','nome','email'],'editar_organizacao'=>['id','nome']];
         if(Permissoes::organizacao($db,$u,$org))$formas+=['empresa'=>['nome'],'perfil'=>['nome'],'permissao'=>['perfil_id','permissao'],'vinculo_empresa'=>['usuario_id','empresa_id'],'vinculo_perfil'=>['usuario_id','empresa_id','perfil_id'],'editar_empresa'=>['id','nome'],'editar_perfil'=>['id','nome'],'estado_empresa'=>['id','ativo']];
         if(!$formas){http_response_code(403);pagina('Acesso negado','<p>Sem permissão administrativa.</p>');return;}
+        $sec=$_GET['secao']??null;
+        $grupos=\Fulcrum\Nucleo\Menu::ADMIN;
+        if($sec===null){foreach($grupos as $k=>$v)if(array_intersect(array_keys($formas),$v[1]))ir('/administracao?secao='.$k);}
+        if(!is_string($sec)||!isset($grupos[$sec])||!array_intersect(array_keys($formas),$grupos[$sec][1]))throw new DomainException('Seção não autorizada.');
+        $formas=array_intersect_key($formas,array_flip($grupos[$sec][1]));
         $html=isset($_SESSION['mensagem_admin'])?'<p role="status" class="painel">'.htmlspecialchars((string)$_SESSION['mensagem_admin'],ENT_QUOTES,'UTF-8').'</p>':'';unset($_SESSION['mensagem_admin']);$html.='<div class="grade">';
         foreach($formas as $acao=>$campos){
             $html.='<section class="painel"><h3>'.htmlspecialchars(ucfirst(str_replace('_',' ',$acao))).'</h3><form method="post" action="/administracao"><input type="hidden" name="csrf" value="'.ProtecaoCsrf::token().'"><input type="hidden" name="acao" value="'.$acao.'">';
@@ -155,14 +160,15 @@ $r->adicionar('GET','/administracao',static function():void{
             $html.='<button>Salvar</button></form></section>';
         }
         $listas=\Fulcrum\Modulos\Administracao\Servicos\Consultas::listar($db,$u,$org);
-        pagina('Administração',(Permissoes::plataforma($db,$u)?'<p><a href="/plataforma">Administração da plataforma SaaS</a></p>':'').$html.'</div>'.\Fulcrum\Modulos\Administracao\Visoes\Tabelas::renderizar($listas));
+        pagina($grupos[$sec][0],$html.'</div>'.\Fulcrum\Modulos\Administracao\Visoes\Tabelas::renderizar(array_intersect_key($listas,array_flip($grupos[$sec][2]))));
+    }catch(DomainException $e){http_response_code(403);pagina('Acesso negado','<a href="/">Voltar</a>');
     }catch(Throwable $e){http_response_code(503);pagina('Serviço indisponível','<p>Não foi possível carregar os cadastros.</p>');}
 });
 $r->adicionar('POST','/administracao',static function():void{
     if(!Autenticacao::autenticado()){http_response_code(401);return;}
     if(!ProtecaoCsrf::validar(is_string($_POST['csrf']??null)?$_POST['csrf']:null)){http_response_code(403);return;}
     try{
-        Cadastros::executar(BancoDados::central(),(int)$_SESSION['usuario_id'],(int)($_SESSION['organizacao_id']??0),is_string($_POST['acao']??null)?$_POST['acao']:'',$_POST);$_SESSION['mensagem_admin']='Operação concluída.';ir('/administracao');
+        Cadastros::executar(BancoDados::central(),(int)$_SESSION['usuario_id'],(int)($_SESSION['organizacao_id']??0),is_string($_POST['acao']??null)?$_POST['acao']:'',$_POST);$_SESSION['mensagem_admin']='Operação concluída.';ir('/administracao?secao='.\Fulcrum\Nucleo\Menu::secaoAdmin((string)$_POST['acao']));
     }catch(DomainException $e){http_response_code(403);pagina('Operação recusada','<p>Dados inválidos ou acesso negado.</p>');}
     catch(Throwable $e){http_response_code(409);pagina('Operação não concluída','<p>Verifique os dados e vínculos existentes.</p>');}
 });
@@ -174,15 +180,19 @@ $r->adicionar('GET','/cadastros',static function():void{
         [, $editaveis]=\Fulcrum\Modulos\Financeiro\Servicos\CadastrosBasicos::contexto($central,$u,$org,'cadastros.editar');
         $editaveis=array_values(array_filter($editaveis,static fn($e)=>in_array((int)$e['id'],array_map('intval',array_column($empresas,'id')),true)));
         if(!$empresas){http_response_code(403);pagina('Cadastros','<p>Selecione uma empresa autorizada.</p><a href="/">Voltar</a>');return;}
-        $listas=[];foreach(\Fulcrum\Modulos\Financeiro\Servicos\CadastrosBasicos::TIPOS as $tipo=>$def)$listas[$tipo]=\Fulcrum\Modulos\Financeiro\Servicos\CadastrosBasicos::listar($db,$tipo,$empresas);
-        pagina('Cadastros',\Fulcrum\Modulos\Financeiro\Visoes\Cadastros::renderizar($listas,$empresas,$editaveis));
+        $tipos=\Fulcrum\Modulos\Financeiro\Servicos\CadastrosBasicos::TIPOS;
+        $tipo=$_GET['tipo']??null;
+        if($tipo===null)ir('/cadastros?tipo=pessoas');
+        if(!is_string($tipo)||!isset($tipos[$tipo]))throw new DomainException('Cadastro inválido.');
+        $listas=[$tipo=>\Fulcrum\Modulos\Financeiro\Servicos\CadastrosBasicos::listar($db,$tipo,$empresas)];
+        pagina($tipos[$tipo][0],\Fulcrum\Modulos\Financeiro\Visoes\Cadastros::renderizar($listas,$empresas,$editaveis));
     }catch(DomainException $e){http_response_code(403);pagina('Acesso negado','<a href="/">Voltar</a>');}
     catch(Throwable $e){error_log('[Fulcrum] Falha nos cadastros');http_response_code(503);pagina('Serviço indisponível','<a href="/">Voltar</a>');}
 });
 $r->adicionar('POST','/cadastros',static function():void{
     if(!Autenticacao::autenticado()){http_response_code(401);return;}
     if(!ProtecaoCsrf::validar(is_string($_POST['csrf']??null)?$_POST['csrf']:null)){http_response_code(403);return;}
-    try{\Fulcrum\Modulos\Financeiro\Servicos\CadastrosBasicos::salvar(BancoDados::central(),(int)$_SESSION['usuario_id'],(int)($_SESSION['organizacao_id']??0),$_POST);ir('/cadastros');}
+    try{\Fulcrum\Modulos\Financeiro\Servicos\CadastrosBasicos::salvar(BancoDados::central(),(int)$_SESSION['usuario_id'],(int)($_SESSION['organizacao_id']??0),$_POST);ir('/cadastros?tipo='.rawurlencode((string)$_POST['tipo_cadastro']));}
     catch(DomainException $e){http_response_code(403);pagina('Operação recusada','<p>'.htmlspecialchars($e->getMessage(),ENT_QUOTES,'UTF-8').'</p><a href="/cadastros">Voltar</a>');}
     catch(Throwable $e){http_response_code(409);pagina('Operação não concluída','<p>Verifique os dados e registros existentes.</p><a href="/cadastros">Voltar</a>');}
 });
@@ -240,7 +250,7 @@ $r->adicionar('GET','/financeiro/extrato',static function():void{
  $empresa=$int('empresa',0);$conta=$int('conta',0);$p=$int('pagina',1);
  $res=\Fulcrum\Modulos\Financeiro\Servicos\Extrato::consultar(BancoDados::central(),(int)$_SESSION['usuario_id'],(int)($_SESSION['organizacao_id']??0),$i,$f,$empresa,$conta,$p);
  $e=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');$nomes=array_column($res['empresas'],'nome','id');
- $h='<p><a href="/financeiro">Voltar ao financeiro</a></p><form method="get"><label>Início<input type="date" name="inicio" value="'.$e($i).'" required></label><label>Fim<input type="date" name="fim" value="'.$e($f).'" required></label><label>Empresa<select name="empresa"><option value="0">Todas selecionadas</option>';
+ $h='<form method="get"><label>Início<input type="date" name="inicio" value="'.$e($i).'" required></label><label>Fim<input type="date" name="fim" value="'.$e($f).'" required></label><label>Empresa<select name="empresa"><option value="0">Todas selecionadas</option>';
  foreach($res['empresas'] as $a)$h.='<option value="'.(int)$a['id'].'" '.((int)$a['id']===$empresa?'selected':'').'>'.$e($a['nome']).'</option>';
  $h.='</select></label><label>Conta<select name="conta"><option value="0">Todas</option>';
  foreach($res['contas'] as $a)$h.='<option value="'.(int)$a['id'].'" '.((int)$a['id']===$conta?'selected':'').'>'.$e(($nomes[$a['empresa_id']]??'').' — '.$a['nome']).'</option>';
@@ -294,7 +304,7 @@ $r->adicionar('GET','/financeiro/fluxo',static function():void{
  if(!is_string($i)||!is_string($f))throw new DomainException('Período inválido.');
  $ls=\Fulcrum\Modulos\Financeiro\Servicos\FluxoCaixa::consultar(BancoDados::central(),(int)$_SESSION['usuario_id'],(int)($_SESSION['organizacao_id']??0),$i,$f);
  $e=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
- $h='<p><a href="/financeiro">Voltar ao financeiro</a></p><form method="get"><label>Início<input type="date" name="inicio" value="'.$e($i).'" required></label><label>Fim<input type="date" name="fim" value="'.$e($f).'" required></label><button>Consultar</button></form><p>Empresas autorizadas selecionadas. Transferências internas excluídas. Projeção baseada no saldo em aberto atual, por vencimento, inclusive atrasados no período.</p>';
+ $h='<form method="get"><label>Início<input type="date" name="inicio" value="'.$e($i).'" required></label><label>Fim<input type="date" name="fim" value="'.$e($f).'" required></label><button>Consultar</button></form><p>Empresas autorizadas selecionadas. Transferências internas excluídas. Projeção baseada no saldo em aberto atual, por vencimento, inclusive atrasados no período.</p>';
  foreach($ls as $tipo=>$linhas){$h.='<section class="painel"><h3>'.ucfirst($tipo).'</h3><table><thead><tr><th>Data</th><th>Natureza</th><th>Valor líquido (R$)</th></tr></thead><tbody>';
  foreach($linhas as $l)$h.='<tr><td>'.$e($l['dia']).'</td><td>'.$e($l['natureza']).'</td><td>'.$e($l['valor']).'</td></tr>';
  $h.='</tbody></table></section>';}
@@ -311,7 +321,7 @@ $r->adicionar('GET','/financeiro/conciliacao',static function():void{
  if(!$emp)throw new DomainException('Sem empresa autorizada.');
  $e=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
  $a=filter_var($_GET['conta']??0,FILTER_VALIDATE_INT);if($a===false||$a<0)throw new DomainException('Conta inválida.');
- $h='<p><a href="/financeiro">Voltar ao financeiro</a></p><form method="get"><label>Conta<select name="conta" required><option value="">Selecione</option>';
+ $h='<form method="get"><label>Conta<select name="conta" required><option value="">Selecione</option>';
  $es=0;$ativa=false;
  foreach($emp as $x){$s=$db->prepare('SELECT id,nome,ativa FROM contas_financeiras WHERE empresa_id=? ORDER BY nome');$s->execute([$x['id']]);foreach($s->fetchAll(PDO::FETCH_ASSOC) as $l){$id=(int)$l['id'];$h.='<option value="'.$id.'" '.($a===$id?'selected':'').'>'.$e($x['nome'].' — '.$l['nome']).'</option>';if($a===$id){$es=(int)$x['id'];$ativa=(bool)$l['ativa'];}}}
  $h.='</select></label><button>Consultar</button></form>';
@@ -365,31 +375,40 @@ $r->adicionar('GET','/plataforma',static function():void{
  if(!Autenticacao::autenticado())ir('/login');
  try{
   $d=\Fulcrum\Modulos\Administracao\Servicos\Plataforma::consultar(BancoDados::central(),(int)$_SESSION['usuario_id']);
+  $sec=$_GET['secao']??null;
+  if($sec===null)ir('/plataforma?secao=organizacoes');
+  if(!is_string($sec)||!isset(\Fulcrum\Nucleo\Menu::SAAS[$sec]))throw new DomainException('Seção inválida.');
   $h='<div class="grade indicadores">';
-  foreach(['organizacoes'=>'Organizações','planos'=>'Planos comerciais','assinaturas'=>'Assinaturas recentes (até 200)'] as $k=>$n)$h.='<section class="painel indicador"><span>'.$n.'</span><strong>'.count($d[$k]).'</strong></section>';
+  foreach(['organizacoes'=>'Organizações','planos'=>'Planos comerciais','assinaturas'=>'Assinaturas recentes (até 200)'] as $k=>$n)if($k===$sec)$h.='<section class="painel indicador"><span>'.$n.'</span><strong>'.count($d[$k]).'</strong></section>';
   $h.='</div>';
   foreach(['organizacoes'=>'Organizações','planos'=>'Planos comerciais','assinaturas'=>'Histórico de assinaturas (até 200)'] as $k=>$n){
+   if($k!==$sec)continue;
    $h.='<h2>'.$n.'</h2><div class="tabela-rolagem">';
    if(!$d[$k]){$h.='<p>Nenhum registro.</p></div>';continue;}
    $h.='<table><thead><tr>';foreach(array_keys($d[$k][0]) as $campo)$h.='<th>'.htmlspecialchars(ucfirst(str_replace('_',' ',$campo)),ENT_QUOTES,'UTF-8').'</th>';
    $h.='</tr></thead><tbody>';foreach($d[$k] as $linha){$h.='<tr>';foreach($linha as $v)$h.='<td>'.htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8').'</td>';$h.='</tr>';}$h.='</tbody></table></div>';
   }
   $csrf=ProtecaoCsrf::token();$form=static fn($acao)=>'<form method="post" action="/plataforma"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="acao" value="'.$acao.'">';
-  $f='<div class="grade"><section class="painel"><h3>Novo plano</h3>'.$form('plano').'<label>Nome<input name="nome" required maxlength="120"></label><label>Limite de empresas<input type="number" min="1" name="limite_empresas" required></label><label>Limite de usuários<input type="number" min="1" name="limite_usuarios" required></label><label>Mensalidade<input type="number" min="0" step="0.01" name="mensalidade" required></label><button>Cadastrar</button></form></section>';
-  $f.='<section class="painel"><h3>Nova assinatura</h3>'.$form('assinatura').'<label>Organização<select name="organizacao_id" required>';
+  $f='';$partes=[];$f='<section class="painel"><h3>Novo plano</h3>'.$form('plano').'<label>Nome<input name="nome" required maxlength="120"></label><label>Limite de empresas<input type="number" min="1" name="limite_empresas" required></label><label>Limite de usuários<input type="number" min="1" name="limite_usuarios" required></label><label>Mensalidade<input type="number" min="0" step="0.01" name="mensalidade" required></label><button>Cadastrar</button></form></section>';
+  $partes['planos']=($partes['planos']??'').$f;
+  $f='<section class="painel"><h3>Nova assinatura</h3>'.$form('assinatura').'<label>Organização<select name="organizacao_id" required>';
   foreach($d['organizacoes'] as $o)$f.='<option value="'.(int)$o['id'].'">'.htmlspecialchars($o['nome'],ENT_QUOTES,'UTF-8').'</option>';
   $f.='</select></label><label>Plano<select name="plano_id" required>';foreach($d['planos'] as $p)if($p['ativo'])$f.='<option value="'.(int)$p['id'].'">'.htmlspecialchars($p['nome'],ENT_QUOTES,'UTF-8').'</option>';
   $f.='</select></label><label>Início<input type="date" name="inicio" required></label><label>Fim (opcional)<input type="date" name="fim"></label><button>Cadastrar</button></form></section>';
-  $f.='<section class="painel"><h3>Estado do plano</h3>'.$form('estado_plano').'<label>Plano<select name="id" required>';foreach($d['planos'] as $p)$f.='<option value="'.(int)$p['id'].'">'.htmlspecialchars($p['nome'],ENT_QUOTES,'UTF-8').'</option>';
+  $partes['assinaturas']=($partes['assinaturas']??'').$f;
+  $f='<section class="painel"><h3>Estado do plano</h3>'.$form('estado_plano').'<label>Plano<select name="id" required>';foreach($d['planos'] as $p)$f.='<option value="'.(int)$p['id'].'">'.htmlspecialchars($p['nome'],ENT_QUOTES,'UTF-8').'</option>';
   $f.='</select></label><label>Estado<select name="ativo"><option value="1">Ativo</option><option value="0">Inativo</option></select></label><button>Salvar</button></form></section>';
-  $f.='<section class="painel"><h3>Estado da assinatura</h3>'.$form('estado_assinatura').'<label>Assinatura<select name="id" required>';foreach($d['assinaturas'] as $a)if($a['estado']!=='ENCERRADA')$f.='<option value="'.(int)$a['id'].'">'.htmlspecialchars($a['organizacao'].' / '.$a['plano'].' / '.$a['inicio'],ENT_QUOTES,'UTF-8').'</option>';
-  $f.='</select></label><label>Estado<select name="estado"><option>ATIVA</option><option>SUSPENSA</option><option>ENCERRADA</option></select></label><button>Salvar</button></form></section></div>';
-  $f.='<section class="painel"><h3>Estado da organização</h3>'.$form('estado_organizacao').'<label>Organização<select name="id" required>';foreach($d['organizacoes'] as $o)$f.='<option value="'.(int)$o['id'].'">'.htmlspecialchars($o['nome'],ENT_QUOTES,'UTF-8').'</option>';
+  $partes['planos']=($partes['planos']??'').$f;
+  $f='<section class="painel"><h3>Estado da assinatura</h3>'.$form('estado_assinatura').'<label>Assinatura<select name="id" required>';foreach($d['assinaturas'] as $a)if($a['estado']!=='ENCERRADA')$f.='<option value="'.(int)$a['id'].'">'.htmlspecialchars($a['organizacao'].' / '.$a['plano'].' / '.$a['inicio'],ENT_QUOTES,'UTF-8').'</option>';
+  $f.='</select></label><label>Estado<select name="estado"><option>ATIVA</option><option>SUSPENSA</option><option>ENCERRADA</option></select></label><button>Salvar</button></form></section>';
+  $partes['assinaturas']=($partes['assinaturas']??'').$f;
+  $f='<section class="painel"><h3>Estado da organização</h3>'.$form('estado_organizacao').'<label>Organização<select name="id" required>';foreach($d['organizacoes'] as $o)$f.='<option value="'.(int)$o['id'].'">'.htmlspecialchars($o['nome'],ENT_QUOTES,'UTF-8').'</option>';
   $f.='</select></label><label>Estado<select name="ativo"><option value="1">Ativa</option><option value="0">Suspensa</option></select></label><button>Salvar</button></form></section>';
   $f.='<section class="painel"><h3>Personalização da organização</h3>'.$form('personalizar_organizacao').'<label>Organização<select name="id" required>';foreach($d['organizacoes'] as $o)$f.='<option value="'.(int)$o['id'].'">'.htmlspecialchars($o['nome'],ENT_QUOTES,'UTF-8').'</option>';
   $f.='</select></label><label>Nome de exibição (vazio para restaurar o original)<input name="nome_exibicao" maxlength="120"></label><button>Salvar</button></form></section>';
   $msg=htmlspecialchars((string)($_SESSION['mensagem_plataforma']??''),ENT_QUOTES,'UTF-8');unset($_SESSION['mensagem_plataforma']);
-  pagina('Administração da plataforma','<p><a href="/plataforma/provisionamento">Verificar provisionamento</a> · <a href="/plataforma/auditoria">Auditoria e indicadores</a></p>'.($msg!==''?'<p role="status">'.$msg.'</p>':'').$h.$f);
+  $partes['organizacoes']=$f;
+  pagina(\Fulcrum\Nucleo\Menu::SAAS[$sec],($msg!==''?'<p role="status">'.$msg.'</p>':'').$h.'<div class="grade">'.$partes[$sec].'</div>');
  }catch(DomainException $e){http_response_code(403);pagina('Acesso negado','<p>Acesso restrito à administração da plataforma.</p>');}
  catch(Throwable $e){error_log('[Fulcrum] Falha na plataforma');http_response_code(503);pagina('Plataforma','<p>Serviço indisponível.</p>');}
 });
@@ -421,7 +440,7 @@ $r->adicionar('POST','/plataforma',static function():void{
  try{\Fulcrum\Modulos\Administracao\Servicos\Plataforma::salvar($db,$u,$_POST);$_SESSION['mensagem_plataforma']='Operação realizada.';}
  catch(DomainException $e){$_SESSION['mensagem_plataforma']=$e->getMessage();}
  catch(Throwable $e){error_log('[Fulcrum] Falha ao salvar plataforma');$_SESSION['mensagem_plataforma']='Não foi possível concluir a operação.';}
- ir('/plataforma');
+ ir('/plataforma?secao='.\Fulcrum\Nucleo\Menu::secaoSaas(is_string($_POST['acao']??null)?$_POST['acao']:''));
 });
 $r->adicionar('POST','/sair',static function():void{
     if(!ProtecaoCsrf::validar(is_string($_POST['csrf']??null)?$_POST['csrf']:null)){http_response_code(403);return;}
