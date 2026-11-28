@@ -7,7 +7,7 @@ use Fulcrum\Nucleo\Permissoes;
 final class Plataforma {
  public static function consultar(PDO $db,int $u):array {
   if(!Permissoes::plataforma($db,$u))throw new DomainException('Acesso restrito à administração da plataforma.');
-  return ['organizacoes'=>$db->query('SELECT id,nome,identificador,ativa FROM organizacoes ORDER BY nome,id')->fetchAll(PDO::FETCH_ASSOC),'planos'=>$db->query('SELECT id,nome,limite_empresas,limite_usuarios,mensalidade,ativo FROM planos ORDER BY nome,id')->fetchAll(PDO::FETCH_ASSOC),'assinaturas'=>$db->query('SELECT a.id,o.nome organizacao,p.nome plano,a.inicio,a.fim,a.estado FROM assinaturas a JOIN organizacoes o ON o.id=a.organizacao_id JOIN planos p ON p.id=a.plano_id ORDER BY a.id DESC LIMIT 200')->fetchAll(PDO::FETCH_ASSOC)];
+  return ['organizacoes'=>$db->query('SELECT id,nome,nome_exibicao,identificador,ativa FROM organizacoes ORDER BY nome,id')->fetchAll(PDO::FETCH_ASSOC),'planos'=>$db->query('SELECT id,nome,limite_empresas,limite_usuarios,mensalidade,ativo FROM planos ORDER BY nome,id')->fetchAll(PDO::FETCH_ASSOC),'assinaturas'=>$db->query('SELECT a.id,o.nome organizacao,p.nome plano,a.inicio,a.fim,a.estado FROM assinaturas a JOIN organizacoes o ON o.id=a.organizacao_id JOIN planos p ON p.id=a.plano_id ORDER BY a.id DESC LIMIT 200')->fetchAll(PDO::FETCH_ASSOC)];
  }
 
  public static function salvar(PDO $db,int $u,array $d):void {
@@ -21,6 +21,10 @@ final class Plataforma {
     if($nome===''||mb_strlen($nome)>120||!is_string($valor)||!preg_match('/^\d{1,13}(?:\.\d{1,2})?$/D',$valor))throw new DomainException('Nome ou mensalidade inválida.');
     $e=$inteiro($d['limite_empresas']??null);$us=$inteiro($d['limite_usuarios']??null);
     $db->prepare('INSERT INTO planos(nome,limite_empresas,limite_usuarios,mensalidade) VALUES(?,?,?,?)')->execute([$nome,$e,$us,$valor]);$id=(int)$db->lastInsertId();
+   }elseif($acao==='personalizar_organizacao'){
+    $id=$inteiro($d['id']??null);$nome=$d['nome_exibicao']??null;if(!is_string($nome)||mb_strlen(trim($nome))>120)throw new DomainException('Nome de exibição inválido.');
+    $q=$db->prepare('SELECT id FROM organizacoes WHERE id=? FOR UPDATE');$q->execute([$id]);if(!$q->fetchColumn())throw new DomainException('Organização inexistente.');
+    $db->prepare('UPDATE organizacoes SET nome_exibicao=? WHERE id=?')->execute([trim($nome)===''?null:trim($nome),$id]);
    }elseif($acao==='estado_organizacao'){
     $id=$inteiro($d['id']??null);$estado=$d['ativo']??null;if(!in_array($estado,['0','1'],true))throw new DomainException('Estado inválido.');
     $q=$db->prepare('SELECT id FROM organizacoes WHERE id=? FOR UPDATE');$q->execute([$id]);if(!$q->fetchColumn())throw new DomainException('Organização inexistente.');
