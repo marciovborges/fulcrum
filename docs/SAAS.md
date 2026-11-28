@@ -1,0 +1,2 @@
+# Administração SaaS
+Planos e assinaturas no banco central. Limites e mensalidades são configuráveis; nenhum preço comercial predefinido. A migração não altera organizações existentes. Nesta etapa não há cobrança automática nem bloqueio por assinatura. Antes de ativar limites, cadastrar planos e vincular organizações, validar concorrência e acesso. Provisionamento Hostinger permanece manual até verificar permissões de criação de bancos.
