@@ -1,0 +1,35 @@
+<?php
+declare(strict_types=1);
+namespace Fulcrum\Nucleo;
+use PDO;
+use DomainException;
+final class ContextoEmpresa {
+    public static function banco(PDO $central, int $usuario, int $organizacao): PDO {
+        $ids=array_map('intval',array_column(GerenciadorOrganizacoes::listar($central,$usuario),'id'));
+        if (!in_array($organizacao,$ids,true)) throw new DomainException('Organização não autorizada.');
+        $prefixo='DB_ORG_'.$organizacao.'_';
+        return BancoDados::conectar(Ambiente::obter($prefixo.'HOST'),(int)Ambiente::obter($prefixo.'PORTA','3306'),Ambiente::obter($prefixo.'NOME'),Ambiente::obter($prefixo.'USUARIO'),Ambiente::obter($prefixo.'SENHA'));
+    }
+    public static function listar(PDO $banco,int $usuario): array {
+        $s=$banco->prepare('SELECT e.id,e.nome FROM empresas e JOIN usuarios_empresas ue ON ue.empresa_id=e.id WHERE ue.usuario_id=? AND ue.ativo=1 AND e.ativa=1 ORDER BY e.nome');
+        $s->execute([$usuario]);
+        return $s->fetchAll();
+    }
+    public static function validar(array $solicitadas,array $autorizadas): array {
+        $ids=[];
+        foreach($solicitadas as $id){
+            if ((!is_int($id) && !is_string($id)) || !preg_match('/^[1-9][0-9]*$/D',(string)$id) || (string)(int)$id !== (string)$id) throw new DomainException('Empresa inválida.');
+            $ids[]=(int)$id;
+        }
+        $ids=array_values(array_unique($ids));
+        if (!$ids || array_diff($ids,$autorizadas)) throw new DomainException('Seleção de empresas não autorizada.');
+        return $ids;
+    }
+    public static function selecionar(PDO $banco,int $usuario,array $ids): void {
+        $_SESSION['empresas_ids']=self::validar($ids,array_map('intval',array_column(self::listar($banco,$usuario),'id')));
+    }
+    public static function atuais(PDO $banco,int $usuario): array {
+        $autorizadas=array_map('intval',array_column(self::listar($banco,$usuario),'id'));
+        return array_values(array_intersect($_SESSION['empresas_ids']??[], $autorizadas));
+    }
+}

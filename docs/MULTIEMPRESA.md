@@ -1,0 +1,3 @@
+# Contexto multiempresa
+
+Cada organização utiliza credenciais próprias configuradas no ambiente privado com prefixo DB_ORG_<id>_. A organização é validada no banco central antes de abrir a conexão. Cadastre empresas e vínculos usuarios_empresas no banco operacional. A seleção é armazenada na sessão e revalidada nas consultas. A troca de organização limpa a seleção anterior. Não existe ainda consolidação financeira, persistência de preferências ou CRUD de empresas e permissões por operação. Teste com `php tests/contexto.php`. Use credenciais distintas e restritas a cada banco. Não publicar em produção antes dos testes de integração e segurança.

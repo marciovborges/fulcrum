@@ -5,7 +5,7 @@ use PDO;
 use RuntimeException;
 final class GerenciadorOrganizacoes {
     public static function listar(PDO $banco, int $usuario): array {
-        $stmt=$banco->prepare('SELECT o.id, o.nome FROM organizacoes o JOIN usuarios_organizacoes uo ON uo.organizacao_id=o.id WHERE uo.usuario_id=:usuario AND uo.ativo=1 AND o.ativa=1 ORDER BY o.nome');
+        $stmt=$banco->prepare('SELECT o.id, o.nome FROM organizacoes o JOIN usuarios_organizacoes uo ON uo.organizacao_id=o.id JOIN usuarios u ON u.id=uo.usuario_id AND u.ativo=1 WHERE uo.usuario_id=:usuario AND uo.ativo=1 AND o.ativa=1 ORDER BY o.nome');
         $stmt->execute(['usuario'=>$usuario]);
         return $stmt->fetchAll();
     }
@@ -13,5 +13,6 @@ final class GerenciadorOrganizacoes {
         $ids=array_map('intval',array_column(self::listar($banco,$usuario),'id'));
         if (!in_array($organizacao,$ids,true)) throw new RuntimeException('Organização não autorizada.');
         $_SESSION['organizacao_id']=$organizacao;
+        unset($_SESSION['empresas_ids']);
     }
 }

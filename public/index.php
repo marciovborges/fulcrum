@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require dirname(__DIR__) . '/bootstrap/iniciar.php';
 use Fulcrum\Nucleo\Autenticacao;
+use Fulcrum\Nucleo\ContextoEmpresa;
 use Fulcrum\Nucleo\BancoDados;
 use Fulcrum\Nucleo\GerenciadorOrganizacoes;
 use Fulcrum\Nucleo\ProtecaoCsrf;
@@ -34,9 +35,24 @@ $r->adicionar('GET','/',static function():void{
     try{
         $lista=GerenciadorOrganizacoes::listar(BancoDados::central(),(int)$_SESSION['usuario_id']);
         $opcoes='';
-        foreach($lista as $org){$opcoes.='<option value="'.(int)$org['id'].'">'.htmlspecialchars($org['nome'],ENT_QUOTES,'UTF-8').'</option>';}
+        $ids=array_map('intval',array_column($lista,'id'));
+        $atual=(int)($_SESSION['organizacao_id']??0);
+        if(!in_array($atual,$ids,true)){unset($_SESSION['organizacao_id'],$_SESSION['empresas_ids']);$atual=0;}
+        if(!$atual && count($ids)===1){GerenciadorOrganizacoes::selecionar(BancoDados::central(),(int)$_SESSION['usuario_id'],$ids[0]);$atual=$ids[0];}
+        $empresas='';
+        if($atual){
+            $banco=ContextoEmpresa::banco(BancoDados::central(),(int)$_SESSION['usuario_id'],$atual);
+            $permitidas=ContextoEmpresa::listar($banco,(int)$_SESSION['usuario_id']);
+            $selecionadas=ContextoEmpresa::atuais($banco,(int)$_SESSION['usuario_id']);
+            if(!$selecionadas && count($permitidas)===1){ContextoEmpresa::selecionar($banco,(int)$_SESSION['usuario_id'],[$permitidas[0]['id']]);$selecionadas=[(int)$permitidas[0]['id']];}
+            $empresas='<h2>Empresas em visualização</h2><form method="post" action="/empresas/selecionar"><input type="hidden" name="csrf" value="'.ProtecaoCsrf::token().'">';
+            foreach($permitidas as $e){$id=(int)$e['id'];$empresas.='<label class="empresa"><input type="checkbox" name="empresas[]" value="'.$id.'" '.(in_array($id,$selecionadas,true)?'checked':'').'> '.htmlspecialchars($e['nome'],ENT_QUOTES,'UTF-8').'</label>';}
+            $empresas.=$permitidas?'<button>Aplicar seleção</button></form>':'<p>Nenhuma empresa autorizada.</p></form>';
+            $empresas.='<p>Empresas selecionadas: '.count($selecionadas).'</p>';
+        }
+        foreach($lista as $org){$opcoes.='<option value="'.(int)$org['id'].'" '.((int)$org['id']===$atual?'selected':'').'>'.htmlspecialchars($org['nome'],ENT_QUOTES,'UTF-8').'</option>';}
         $nome=htmlspecialchars((string)$_SESSION['usuario_nome'],ENT_QUOTES,'UTF-8');
-        pagina('Painel inicial','<p>Bem-vindo(a), '.$nome.'.</p><form method="post" action="/organizacao/selecionar"><input type="hidden" name="csrf" value="'.ProtecaoCsrf::token().'"><label>Organização<select name="organizacao_id">'.$opcoes.'</select></label><button>Selecionar organização</button></form><p>Organização atual: '.(int)($_SESSION['organizacao_id']??0).'</p><form method="post" action="/sair"><input type="hidden" name="csrf" value="'.ProtecaoCsrf::token().'"><button class="secundario">Sair</button></form>');
+        pagina('Painel inicial','<p>Bem-vindo(a), '.$nome.'.</p><form method="post" action="/organizacao/selecionar"><input type="hidden" name="csrf" value="'.ProtecaoCsrf::token().'"><label>Organização<select name="organizacao_id">'.$opcoes.'</select></label><button>Selecionar organização</button></form><p>Organização atual: '.(int)($_SESSION['organizacao_id']??0).'</p>'.$empresas.'<form method="post" action="/sair"><input type="hidden" name="csrf" value="'.ProtecaoCsrf::token().'"><button class="secundario">Sair</button></form>');
     }catch(Throwable $e){error_log('[Fulcrum] Erro no painel: '.$e->getMessage());http_response_code(503);pagina('Serviço indisponível','<p>Falha ao carregar organizações.</p>');}
 });
 $r->adicionar('POST','/organizacao/selecionar',static function():void{
@@ -46,6 +62,17 @@ $r->adicionar('POST','/organizacao/selecionar',static function():void{
         GerenciadorOrganizacoes::selecionar(BancoDados::central(),(int)$_SESSION['usuario_id'],(int)($_POST['organizacao_id']??0));
         session_regenerate_id(true);ir('/');
     }catch(Throwable $e){http_response_code(403);pagina('Acesso negado','<p>Organização não autorizada.</p>');}
+});
+$r->adicionar('POST','/empresas/selecionar',static function():void{
+    if(!Autenticacao::autenticado()){http_response_code(401);return;}
+    if(!ProtecaoCsrf::validar(is_string($_POST['csrf']??null)?$_POST['csrf']:null)){http_response_code(403);return;}
+    try{
+        $usuario=(int)$_SESSION['usuario_id'];
+        $banco=ContextoEmpresa::banco(BancoDados::central(),$usuario,(int)($_SESSION['organizacao_id']??0));
+        ContextoEmpresa::selecionar($banco,$usuario,is_array($_POST['empresas']??null)?$_POST['empresas']:[]);
+        ir('/');
+    }catch(DomainException $e){http_response_code(403);pagina('Acesso negado','<p>Seleção não autorizada.</p><a href="/">Voltar</a>');}
+    catch(Throwable $e){http_response_code(503);pagina('Serviço indisponível','<a href="/">Voltar</a>');}
 });
 $r->adicionar('POST','/sair',static function():void{
     if(!ProtecaoCsrf::validar($_POST['csrf']??null)){http_response_code(403);return;}
