@@ -34,3 +34,8 @@
 - Publicação do commit 63ca2597bc027810b6148085655be930232f8273, backup backup_20261128T220919Z_3075464, nove verificações automatizadas aprovadas.
 - Operador confirmou status INATIVA, ativação ATIVA, GET /login HTTP 503 com Retry-After 300 e no-store, GET /saude HTTP 200, desativação INATIVA e GET /login HTTP 200.
 - Homologação técnica da barreira manual para o login; integração automática, drenagem de requisições, demais rotas e validação visual do menu pendentes.
+
+### Publicação com manutenção automática — 28/11/2026
+- Operador confirmou publicação dfe74ad28b53e88ff0d630bba3f47a6a6245cb50, backup backup_20261128T222043Z_3169956, nove verificações aprovadas, manutenção inicialmente e finalmente INATIVA, CSS e JS modo 644, saúde disponível, login e CSS HTTP 200.
+- Falhas iniciais de autenticação SSH ocorreram antes da publicação bem-sucedida. Correção manual do CSS e posição do usuário confirmadas anteriormente por HTTP e captura de tela.
+- Caminho de sucesso homologado; falhas durante aplicação, rollback integrado, manutenção preexistente e drenagem efetiva ainda não homologados.
