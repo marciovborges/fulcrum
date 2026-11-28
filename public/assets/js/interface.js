@@ -4,3 +4,10 @@ if (botao) botao.addEventListener('click', () => {
     const recolhido = document.body.classList.toggle('menu-recolhido');
     botao.setAttribute('aria-expanded', String(!recolhido));
 });
+
+document.querySelectorAll('.filtro-tabela').forEach(campo => campo.addEventListener('input', () => {
+    const termo = campo.value.toLocaleLowerCase('pt-BR');
+    campo.closest('.lista-admin').querySelectorAll('tbody tr').forEach(linha => {
+        linha.hidden = !linha.textContent.toLocaleLowerCase('pt-BR').includes(termo);
+    });
+}));

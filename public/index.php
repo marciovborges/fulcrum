@@ -102,7 +102,8 @@ $r->adicionar('GET','/administracao',static function():void{
             foreach($campos as $campo){$tipo=$campo==='senha'?'password':($campo==='email'?'email':'text');$html.='<label>'.htmlspecialchars(str_replace('_',' ',$campo)).'<input required type="'.$tipo.'" name="'.$campo.'"></label>';}
             $html.='<button>Salvar</button></form></section>';
         }
-        pagina('Administração',$html.'</div>');
+        $listas=\Fulcrum\Modulos\Administracao\Servicos\Consultas::listar($db,$u,$org);
+        pagina('Administração',$html.'</div>'.\Fulcrum\Modulos\Administracao\Visoes\Tabelas::renderizar($listas));
     }catch(Throwable $e){http_response_code(503);pagina('Serviço indisponível','<p>Não foi possível carregar os cadastros.</p>');}
 });
 $r->adicionar('POST','/administracao',static function():void{
