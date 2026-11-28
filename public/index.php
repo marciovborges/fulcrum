@@ -12,7 +12,22 @@ if (!is_file($raiz . '/bootstrap/iniciar.php')) {
 $manutencao = $raiz . '/.manutencao';
 $rotaSaude = ($_SERVER['REQUEST_METHOD'] ?? '') === 'GET'
     && parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) === '/saude';
-if (!$rotaSaude && is_file($manutencao)) {
+// O descritor permanece aberto ate o encerramento da requisicao.
+// Nunca remover ou substituir o arquivo de trava durante a operacao.
+$travaRequisicao = null;
+$bloqueado = false;
+if (!$rotaSaude) {
+    if (is_file($manutencao)) {
+        $bloqueado = true;
+    } else {
+        $travaRequisicao = @fopen($raiz . '/.requisicoes.lock', 'c');
+        $bloqueado = $travaRequisicao === false
+            || !flock($travaRequisicao, LOCK_SH | LOCK_NB);
+        clearstatcache(true, $manutencao);
+        $bloqueado = $bloqueado || is_file($manutencao);
+    }
+}
+if (!$rotaSaude && ($bloqueado || is_file($manutencao))) {
     http_response_code(503);
     header('Retry-After: 300');
     header('Cache-Control: no-store');
