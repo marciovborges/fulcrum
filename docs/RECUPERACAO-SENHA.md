@@ -1,0 +1,2 @@
+# Recuperação de senha — núcleo
+Tokens aleatórios de 256 bits, hash SHA-256, vigência 30 minutos, intervalo de emissão 5 minutos por conta, consumo transacional e revogação de sessões por versão. Migração central 006 obrigatória; sessões anteriores exigirão novo login. Ainda não há rotas públicas nem envio de e-mail. Antes de expor o serviço, implementar limitação por IP, resposta uniforme, transporte SMTP autenticado, URL HTTPS fixa, CSRF, política de senha e testes de concorrência. Nunca registrar tokens em logs.
