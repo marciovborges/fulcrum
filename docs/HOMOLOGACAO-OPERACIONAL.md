@@ -29,3 +29,8 @@
 
 ### Republicação — 28/11/2026
 - Commit 8eebd5606b7ec27853d98ede36aefd7b6707450c registrado, backup backup_20261128T220556Z_3050760, nove testes aprovados, vendor reinstalado e saúde disponível. Evidência do operador.
+
+### Manutenção integrada — fase 1 — 28/11/2026
+- Publicação do commit 63ca2597bc027810b6148085655be930232f8273, backup backup_20261128T220919Z_3075464, nove verificações automatizadas aprovadas.
+- Operador confirmou status INATIVA, ativação ATIVA, GET /login HTTP 503 com Retry-After 300 e no-store, GET /saude HTTP 200, desativação INATIVA e GET /login HTTP 200.
+- Homologação técnica da barreira manual para o login; integração automática, drenagem de requisições, demais rotas e validação visual do menu pendentes.
