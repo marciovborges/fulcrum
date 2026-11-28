@@ -43,3 +43,7 @@
 ### Rollback com manutenção automática — 28/11/2026
 - Operador confirmou recuperação de backup_20261128T222043Z_3169956, backup preventivo backup_20261128T222158Z_3176368, checksums aprovados, retorno 0, manutenção INATIVA, registro ROLLBACK_SEM_COMMIT_IDENTIFICADO, saúde disponível e login/CSS HTTP 200.
 - Caminho de sucesso homologado tecnicamente; comparação integral dos arquivos, testes funcionais após retorno, falhas críticas e drenagem efetiva permanecem pendentes.
+
+### Preservação da manutenção manual — 28/11/2026
+- Operador confirmou publicação 621ccc6198669c6b73e604fada71106afe3462bc, backup backup_20261128T222327Z_3186557, nove verificações aprovadas, manutenção ATIVA após publicação, login HTTP 503, saúde disponível, desativação manual INATIVA e login HTTP 200.
+- Cenário de sucesso homologado. Drenagem efetiva, falhas simuladas e testes funcionais completos permanecem pendentes.
