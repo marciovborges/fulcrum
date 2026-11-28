@@ -28,7 +28,7 @@ function pagina(string $titulo,string $conteudo): void {
     $logado=Autenticacao::autenticado();
     $menu=$logado?'<aside class="lateral" id="menu-lateral"><a class="marca" href="/">FULCRUM</a><small>GESTÃO EMPRESARIAL</small><nav><a href="/">Visão geral</a><a href="/administracao">Administração</a><span>Cadastros · em breve</span><span>Financeiro · em breve</span><span>Relatórios · em breve</span></nav></aside>':'';
     echo '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'.
-    htmlspecialchars($titulo,ENT_QUOTES,'UTF-8').' | Fulcrum</title><link rel="stylesheet" href="/assets/css/estilo.css"></head><body class="'.($logado?'aplicacao':'acesso').'">'.$menu.'<main class="'.($logado?'conteudo':'cartao').'">'.$barra.'<header><h1>FULCRUM</h1><p class="subtitulo">MXM Informática · ERP SaaS</p></header><h2>'.
+    htmlspecialchars($titulo,ENT_QUOTES,'UTF-8').' | Fulcrum</title><link rel="stylesheet" href="/assets/css/estilo.css"></head><body class="'.($logado?'aplicacao':'acesso').'">'.$menu.'<main class="'.($logado?'conteudo':'cartao').'">'.$barra.'<header><h1>FULCRUM</h1><p class="subtitulo">ERP SaaS · Gestão empresarial</p></header><h2>'.
     htmlspecialchars($titulo,ENT_QUOTES,'UTF-8').'</h2>'.$conteudo.'</main><script src="/assets/js/interface.js" defer></script></body></html>';
 }
 function ir(string $destino): void {header('Location: '.$destino,true,303);exit;}
@@ -93,10 +93,10 @@ $r->adicionar('GET','/administracao',static function():void{
     try{
         $db=BancoDados::central();$u=(int)$_SESSION['usuario_id'];$org=(int)($_SESSION['organizacao_id']??0);
         $formas=[];
-        if(Permissoes::plataforma($db,$u))$formas+=['organizacao'=>['nome','identificador'],'usuario'=>['nome','email','senha'],'vinculo_organizacao'=>['usuario_id','organizacao_id','administrador']];
-        if(Permissoes::organizacao($db,$u,$org))$formas+=['empresa'=>['nome'],'perfil'=>['nome'],'permissao'=>['perfil_id','permissao'],'vinculo_empresa'=>['usuario_id','empresa_id'],'vinculo_perfil'=>['usuario_id','empresa_id','perfil_id']];
+        if(Permissoes::plataforma($db,$u))$formas+=['organizacao'=>['nome','identificador'],'usuario'=>['nome','email','senha'],'vinculo_organizacao'=>['usuario_id','organizacao_id','administrador'],'editar_usuario'=>['id','nome','email'],'editar_organizacao'=>['id','nome']];
+        if(Permissoes::organizacao($db,$u,$org))$formas+=['empresa'=>['nome'],'perfil'=>['nome'],'permissao'=>['perfil_id','permissao'],'vinculo_empresa'=>['usuario_id','empresa_id'],'vinculo_perfil'=>['usuario_id','empresa_id','perfil_id'],'editar_empresa'=>['id','nome'],'editar_perfil'=>['id','nome'],'estado_empresa'=>['id','ativo']];
         if(!$formas){http_response_code(403);pagina('Acesso negado','<p>Sem permissão administrativa.</p>');return;}
-        $html='<div class="grade">';
+        $html=isset($_SESSION['mensagem_admin'])?'<p role="status" class="painel">'.htmlspecialchars((string)$_SESSION['mensagem_admin'],ENT_QUOTES,'UTF-8').'</p>':'';unset($_SESSION['mensagem_admin']);$html.='<div class="grade">';
         foreach($formas as $acao=>$campos){
             $html.='<section class="painel"><h3>'.htmlspecialchars(ucfirst(str_replace('_',' ',$acao))).'</h3><form method="post" action="/administracao"><input type="hidden" name="csrf" value="'.ProtecaoCsrf::token().'"><input type="hidden" name="acao" value="'.$acao.'">';
             foreach($campos as $campo){$tipo=$campo==='senha'?'password':($campo==='email'?'email':'text');$html.='<label>'.htmlspecialchars(str_replace('_',' ',$campo)).'<input required type="'.$tipo.'" name="'.$campo.'"></label>';}
@@ -110,7 +110,7 @@ $r->adicionar('POST','/administracao',static function():void{
     if(!Autenticacao::autenticado()){http_response_code(401);return;}
     if(!ProtecaoCsrf::validar(is_string($_POST['csrf']??null)?$_POST['csrf']:null)){http_response_code(403);return;}
     try{
-        Cadastros::executar(BancoDados::central(),(int)$_SESSION['usuario_id'],(int)($_SESSION['organizacao_id']??0),is_string($_POST['acao']??null)?$_POST['acao']:'',$_POST);ir('/administracao');
+        Cadastros::executar(BancoDados::central(),(int)$_SESSION['usuario_id'],(int)($_SESSION['organizacao_id']??0),is_string($_POST['acao']??null)?$_POST['acao']:'',$_POST);$_SESSION['mensagem_admin']='Operação concluída.';ir('/administracao');
     }catch(DomainException $e){http_response_code(403);pagina('Operação recusada','<p>Dados inválidos ou acesso negado.</p>');}
     catch(Throwable $e){http_response_code(409);pagina('Operação não concluída','<p>Verifique os dados e vínculos existentes.</p>');}
 });

@@ -7,7 +7,7 @@ use Throwable;
 use Fulcrum\Nucleo\Permissoes;
 final class Cadastros {
     public static function executar(PDO $central,int $usuario,int $org,string $acao,array $dados): void {
-        $plataforma=in_array($acao,['organizacao','usuario','vinculo_organizacao'],true);
+        $plataforma=in_array($acao,['organizacao','usuario','vinculo_organizacao','editar_usuario','editar_organizacao'],true);
         if($plataforma ? !Permissoes::plataforma($central,$usuario) : !Permissoes::organizacao($central,$usuario,$org)) throw new DomainException('Acesso negado.');
         $db=$plataforma?$central:\Fulcrum\Nucleo\ContextoEmpresa::banco($central,$usuario,$org);
         $texto=static function(string $campo,int $limite=180)use($dados):string{
@@ -19,6 +19,18 @@ final class Cadastros {
         $db->beginTransaction();
         try{
             switch($acao){
+                case 'editar_usuario':
+                    $alvo=$id('id');$email=mb_strtolower($texto('email',190));
+                    if(!filter_var($email,FILTER_VALIDATE_EMAIL))throw new DomainException('E-mail inválido.');
+                    $sql='UPDATE usuarios SET nome=?,email=? WHERE id=?';$args=[$texto('nome'),$email,$alvo];break;
+                case 'editar_organizacao':
+                    $sql='UPDATE organizacoes SET nome=? WHERE id=?';$args=[$texto('nome'),$id('id')];break;
+                case 'editar_empresa':
+                    $sql='UPDATE empresas SET nome=? WHERE id=?';$args=[$texto('nome'),$id('id')];break;
+                case 'editar_perfil':
+                    $sql='UPDATE perfis SET nome=? WHERE id=?';$args=[$texto('nome',100),$id('id')];break;
+                case 'estado_empresa':
+                    $sql='UPDATE empresas SET ativa=? WHERE id=?';$args=[($dados['ativo']??'')==='1'?1:0,$id('id')];break;
                 case 'organizacao':
                     $slug=$texto('identificador',100);if(!preg_match('/^[a-z0-9-]+$/D',$slug))throw new DomainException('Identificador inválido.');
                     $sql='INSERT INTO organizacoes(nome,identificador) VALUES(?,?)';$args=[$texto('nome'),$slug];break;
