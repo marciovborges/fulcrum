@@ -8,6 +8,19 @@ if (!is_file($raiz . '/bootstrap/iniciar.php')) {
     http_response_code(503);
     exit('Serviço indisponível.');
 }
+// Barreira anterior ao bootstrap, independente de banco e sessao.
+$manutencao = $raiz . '/.manutencao';
+$rotaSaude = ($_SERVER['REQUEST_METHOD'] ?? '') === 'GET'
+    && parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) === '/saude';
+if (!$rotaSaude && is_file($manutencao)) {
+    http_response_code(503);
+    header('Retry-After: 300');
+    header('Cache-Control: no-store');
+    header('Content-Type: text/html; charset=UTF-8');
+    header('X-Content-Type-Options: nosniff');
+    echo '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fulcrum em manutenção</title><main><h1>FULCRUM</h1><h2>Manutenção temporária</h2><p>Estamos realizando uma atualização. Tente novamente em alguns minutos.</p></main></html>';
+    exit;
+}
 ini_set('display_errors','0');
 require $raiz . '/bootstrap/iniciar.php';
 \Fulcrum\Nucleo\Incidentes::iniciar();

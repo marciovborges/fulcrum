@@ -26,3 +26,6 @@
 - Checksums aprovados, retorno 0, saúde disponível, .env modo 600 e .htaccess preservados, vendor ausente conforme esperado.
 - Evidência fornecida pelo operador. Comparação integral dos arquivos e navegação após rollback ainda pendentes.
 - Corrigido registro operacional para indicar rollback sem atribuir commit desconhecido; publicação interrompida fica marcada como em andamento.
+
+### Republicação — 28/11/2026
+- Commit 8eebd5606b7ec27853d98ede36aefd7b6707450c registrado, backup backup_20261128T220556Z_3050760, nove testes aprovados, vendor reinstalado e saúde disponível. Evidência do operador.
