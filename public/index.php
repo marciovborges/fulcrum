@@ -40,7 +40,7 @@ function pagina(string $titulo,string $conteudo): void {
     $usuario = htmlspecialchars((string)($_SESSION['usuario_nome'] ?? ''), ENT_QUOTES, 'UTF-8');
     $barra = Autenticacao::autenticado() ? '<div class="barra-superior"><button type="button" id="alternar-menu" aria-controls="menu-lateral" aria-expanded="true">Menu</button><span>'.$usuario.'</span><form method="post" action="/sair"><input type="hidden" name="csrf" value="'.ProtecaoCsrf::token().'"><button class="secundario">Sair</button></form></div><p class="breadcrumb">Início / '.htmlspecialchars($titulo,ENT_QUOTES,'UTF-8').'</p>' : '';
     $logado=Autenticacao::autenticado();
-    $menu=$logado?'<aside class="lateral" id="menu-lateral"><a class="marca" href="/">FULCRUM</a><small>GESTÃO EMPRESARIAL</small><nav><a href="/">Visão geral</a><a href="/administracao">Administração</a><a href="/cadastros">Cadastros</a><span>Financeiro · em breve</span><span>Relatórios · em breve</span></nav></aside>':'';
+    $menu=$logado?'<aside class="lateral" id="menu-lateral"><a class="marca" href="/">FULCRUM</a><small>GESTÃO EMPRESARIAL</small><nav><a href="/">Visão geral</a><a href="/administracao">Administração</a><a href="/cadastros">Cadastros</a><a href="/financeiro">Financeiro</a><span>Relatórios · em breve</span></nav></aside>':'';
     echo '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'.
     htmlspecialchars($titulo,ENT_QUOTES,'UTF-8').' | Fulcrum</title><link rel="stylesheet" href="/assets/css/estilo.css"></head><body class="'.($logado?'aplicacao':'acesso').'">'.$menu.'<main class="'.($logado?'conteudo':'cartao').'">'.$barra.'<header><h1>FULCRUM</h1><p class="subtitulo">ERP SaaS · Gestão empresarial</p></header><h2>'.
     htmlspecialchars($titulo,ENT_QUOTES,'UTF-8').'</h2>'.$conteudo.'</main><script src="/assets/js/interface.js" defer></script></body></html>';
@@ -153,6 +153,46 @@ $r->adicionar('POST','/cadastros',static function():void{
     try{\Fulcrum\Modulos\Financeiro\Servicos\CadastrosBasicos::salvar(BancoDados::central(),(int)$_SESSION['usuario_id'],(int)($_SESSION['organizacao_id']??0),$_POST);ir('/cadastros');}
     catch(DomainException $e){http_response_code(403);pagina('Operação recusada','<p>'.htmlspecialchars($e->getMessage(),ENT_QUOTES,'UTF-8').'</p><a href="/cadastros">Voltar</a>');}
     catch(Throwable $e){http_response_code(409);pagina('Operação não concluída','<p>Verifique os dados e registros existentes.</p><a href="/cadastros">Voltar</a>');}
+});
+$r->adicionar('GET','/financeiro',static function():void{
+    if(!Autenticacao::autenticado())ir('/login');
+    try{
+        $c=BancoDados::central();$u=(int)$_SESSION['usuario_id'];$o=(int)($_SESSION['organizacao_id']??0);
+        $n=($_GET['natureza']??'')==='RECEITA'?'RECEITA':'DESPESA';
+        [$db,$emp]=\Fulcrum\Modulos\Financeiro\Servicos\CadastrosBasicos::contexto($c,$u,$o,'financeiro.consultar');
+        [, $ed]=\Fulcrum\Modulos\Financeiro\Servicos\CadastrosBasicos::contexto($c,$u,$o,'financeiro.editar');
+        $ed=array_values(array_filter($ed,static fn($e)=>in_array((int)$e['id'],array_map('intval',array_column($emp,'id')),true)));
+        if(!$emp)throw new DomainException('Sem empresa autorizada.');
+        $p=\Fulcrum\Modulos\Financeiro\Servicos\ConsultasFinanceiras::parcelas($c,$u,$o,$n);
+        pagina($n==='RECEITA'?'Contas a receber':'Contas a pagar',\Fulcrum\Modulos\Financeiro\Visoes\Financeiro::renderizar($db,$emp,$ed,$p,$n));
+    }catch(DomainException $e){http_response_code(403);pagina('Acesso negado','<a href="/">Voltar</a>');}
+    catch(Throwable $e){error_log('[Fulcrum] Falha financeira');http_response_code(503);pagina('Serviço indisponível','<a href="/">Voltar</a>');}
+});
+$r->adicionar('POST','/financeiro',static function():void{
+    if(!Autenticacao::autenticado()){http_response_code(401);return;}
+    if(!ProtecaoCsrf::validar(is_string($_POST['csrf']??null)?$_POST['csrf']:null)){http_response_code(403);return;}
+    try{
+        $c=BancoDados::central();$u=(int)$_SESSION['usuario_id'];$o=(int)($_SESSION['organizacao_id']??0);
+        $e=filter_var($_POST['empresa_id']??null,FILTER_VALIDATE_INT);if(!$e||$e<1)throw new DomainException('Empresa inválida.');
+        [, $emp]=\Fulcrum\Modulos\Financeiro\Servicos\CadastrosBasicos::contexto($c,$u,$o,'financeiro.consultar');
+        if(!in_array($e,array_map('intval',array_column($emp,'id')),true))throw new DomainException('Empresa não autorizada.');
+        $a=$_POST['acao']??'';$n=($_POST['natureza']??'')==='RECEITA'?'RECEITA':'DESPESA';
+        if($a==='criar'){
+            $q=filter_var($_POST['quantidade']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>360]]);
+            $v=\Fulcrum\Modulos\Financeiro\Servicos\Titulos::centavos((string)($_POST['valor']??''));
+            $d=DateTimeImmutable::createFromFormat('!Y-m-d',(string)($_POST['vencimento']??''));
+            if(!$q||$v<$q||!$d||$d->format('Y-m-d')!==$_POST['vencimento'])throw new DomainException('Parcelamento inválido.');
+            $ps=[];$dia=(int)$d->format('d');$base=$d->modify('first day of this month');
+            for($i=0;$i<$q;$i++){$m=$base->modify('+'.$i.' months');$dt=$m->setDate((int)$m->format('Y'),(int)$m->format('m'),min($dia,(int)$m->format('t')));$ps[]=['vencimento'=>$dt->format('Y-m-d'),'valor'=>\Fulcrum\Modulos\Financeiro\Servicos\Titulos::decimal(intdiv($v,$q)+($i<$v%$q?1:0))];}
+            \Fulcrum\Modulos\Financeiro\Servicos\Titulos::criar($c,$u,$o,$e,$_POST,$ps);
+        }elseif(in_array($a,['baixa','estorno'],true)){
+            $p=filter_var($_POST['parcela_id']??null,FILTER_VALIDATE_INT);$b=$a==='estorno'?filter_var($_POST['estorno_id']??null,FILTER_VALIDATE_INT):null;
+            if(!$p||$p<1||($a==='estorno'&&(!$b||$b<1)))throw new DomainException('Registro inválido.');
+            \Fulcrum\Modulos\Financeiro\Servicos\Baixas::registrar($c,$u,$o,$e,$p,$_POST,$b);
+        }else throw new DomainException('Operação inválida.');
+        ir('/financeiro?natureza='.$n);
+    }catch(DomainException $e){http_response_code(400);pagina('Operação recusada','<p>'.htmlspecialchars($e->getMessage(),ENT_QUOTES,'UTF-8').'</p><a href="/financeiro">Voltar</a>');}
+    catch(Throwable $e){error_log('[Fulcrum] Falha ao gravar operação financeira');http_response_code(409);pagina('Operação não concluída','<a href="/financeiro">Voltar</a>');}
 });
 $r->adicionar('POST','/sair',static function():void{
     if(!ProtecaoCsrf::validar(is_string($_POST['csrf']??null)?$_POST['csrf']:null)){http_response_code(403);return;}

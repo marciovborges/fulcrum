@@ -1,0 +1,40 @@
+<?php
+declare(strict_types=1);
+namespace Fulcrum\Modulos\Financeiro\Visoes;
+use Fulcrum\Nucleo\ProtecaoCsrf;
+final class Financeiro {
+    private static function e($v):string{return htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');}
+    private static function inicio(string $acao,int $empresa,string $natureza):string{return '<form method="post" action="/financeiro"><input type="hidden" name="csrf" value="'.self::e(ProtecaoCsrf::token()).'"><input type="hidden" name="acao" value="'.$acao.'"><input type="hidden" name="empresa_id" value="'.$empresa.'"><input type="hidden" name="natureza" value="'.$natureza.'">';}
+    private static function select(string $campo,string $rotulo,array $linhas,bool $opcional=false):string{
+        $h='<label>'.self::e($rotulo).'<select name="'.$campo.'" '.($opcional?'':'required').'><option value="">Selecione</option>';
+        foreach($linhas as $l)$h.='<option value="'.(int)$l['id'].'">'.self::e($l['nome']).'</option>';
+        return $h.'</select></label>';
+    }
+    public static function renderizar(\PDO $db,array $empresas,array $editaveis,array $parcelas,string $natureza):string{
+        $h='<p><a href="/financeiro?natureza=DESPESA">Contas a pagar</a> | <a href="/financeiro?natureza=RECEITA">Contas a receber</a></p>';
+        $nomes=array_column($empresas,'nome','id');$ids=array_map('intval',array_column($editaveis,'id'));$contas=[];
+        foreach($editaveis as $e){
+            $id=(int)$e['id'];$listas=[];
+            foreach(['pessoas'=>"ativa=1 AND ".($natureza==='RECEITA'?'cliente':'fornecedor')."=1",'categorias_financeiras'=>"ativa=1 AND natureza=".$db->quote($natureza),'centros_custo'=>'ativo=1','contas_financeiras'=>'ativa=1'] as $t=>$f){
+                $s=$db->prepare("SELECT id,nome FROM $t WHERE empresa_id=? AND $f ORDER BY nome");$s->execute([$id]);$listas[$t]=$s->fetchAll(\PDO::FETCH_ASSOC);
+            }
+            $contas[$id]=$listas['contas_financeiras'];
+            $h.='<details class="painel"><summary>Novo título — '.self::e($e['nome']).'</summary>'.self::inicio('criar',$id,$natureza).
+            self::select('pessoa_id','Pessoa',$listas['pessoas']).self::select('categoria_id','Categoria',$listas['categorias_financeiras']).self::select('centro_custo_id','Centro de custo',$listas['centros_custo'],true).
+            '<label>Descrição<input name="descricao" maxlength="250" required></label><label>Emissão<input type="date" name="data_emissao" required></label><label>Competência<input type="date" name="data_competencia" required></label><label>Valor total (R$)<input name="valor" type="number" min="0.01" step="0.01" required></label><label>Número de parcelas<input name="quantidade" type="number" min="1" max="360" value="1" required></label><label>Primeiro vencimento<input type="date" name="vencimento" required></label><button>Salvar título</button></form></details>';
+        }
+        $h.='<p>Até 200 parcelas, ordenadas por vencimento.</p><div class="painel">';
+        foreach($parcelas as $p){
+            $id=(int)$p['empresa_id'];$pid=(int)$p['id'];
+            $h.='<section class="painel"><h3>'.self::e($p['descricao']).' — parcela '.(int)$p['numero'].'</h3><p>'.self::e($nomes[$id]??'').' | '.self::e($p['pessoa']).' | Vencimento: '.self::e($p['vencimento']).' | Valor: R$ '.self::e($p['valor']).' | Saldo: R$ '.self::e($p['saldo']).'</p>';
+            if(in_array($id,$ids,true)&&!$p['cancelado']){
+                if((float)$p['saldo']>0)$h.='<details><summary>Registrar baixa</summary>'.self::inicio('baixa',$id,$natureza).'<input type="hidden" name="parcela_id" value="'.$pid.'">'.self::select('conta_id','Conta',$contas[$id]).'<label>Data<input type="date" name="data_baixa" required></label><label>Principal<input type="number" name="principal" min="0.01" step="0.01" max="'.self::e($p['saldo']).'" required></label>';
+                if((float)$p['saldo']>0){foreach(['juros','multa','desconto'] as $c)$h.='<label>'.ucfirst($c).'<input type="number" name="'.$c.'" min="0" step="0.01" value="0" required></label>';$h.='<button>Registrar</button></form></details>';}
+                $s=$db->prepare('SELECT b.id,b.data_baixa,b.principal FROM baixas_financeiras b WHERE b.empresa_id=? AND b.parcela_id=? AND b.estorno_de IS NULL AND NOT EXISTS(SELECT 1 FROM baixas_financeiras x WHERE x.estorno_de=b.id)');$s->execute([$id,$pid]);
+                foreach($s->fetchAll(\PDO::FETCH_ASSOC) as $b)$h.='<details><summary>Estornar baixa de R$ '.self::e($b['principal']).' em '.self::e($b['data_baixa']).'</summary>'.self::inicio('estorno',$id,$natureza).'<input type="hidden" name="parcela_id" value="'.$pid.'"><input type="hidden" name="estorno_id" value="'.(int)$b['id'].'"><label>Data do estorno<input type="date" name="data_baixa" required></label><button>Confirmar estorno</button></form></details>';
+            }
+            $h.='</section>';
+        }
+        return $h.'</div>';
+    }
+}
