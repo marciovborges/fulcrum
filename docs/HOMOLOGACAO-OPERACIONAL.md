@@ -71,3 +71,6 @@ Commit bd33b63, sintaxe e nove testes aprovados. Backup backup_20261128T224639Z_
 
 ### Interoperabilidade GPG — 28/11/2026
 Operador confirmou importação pública RSA3072, ausência de chaves secretas no ambiente dedicado, cifragem AES256 na Hostinger 2.2.20 e recuperação no Mac 2.5.24, ambos retorno 0. SHA256 original e recuperado 352a66abd4750b899736ecddbf7f8af000e251c239f8a2d664b96b2ef273a526; cifrado em ambos 8b775afdfaea2de1087bdbcb2bceb8b3abaefe85f04dda58a7ad1cb52aae21be. Teste com texto sem dados reais; recuperação de backup integral e cópia offline da chave pendentes.
+
+### Primeiro backup real cifrado — 28/11/2026
+Commit 9b0dedf: sintaxe Bash e nove testes aprovados. Backup backup_20261128T224639Z_3376735 cifrado com retorno 0, cinco hashes originais e manifesto cifrado aprovados. Arquivo GPG 213K, modo 600, original preservado e saúde disponível. Evidência fornecida pelo operador. Descriptografia integral, restauração isolada e cópia offline da chave ainda pendentes.
