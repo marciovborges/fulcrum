@@ -1,6 +1,14 @@
 <?php
 declare(strict_types=1);
-require dirname(__DIR__) . '/bootstrap/iniciar.php';
+$raiz = dirname(__DIR__);
+if (!is_file($raiz . '/bootstrap/iniciar.php')) {
+    $raiz = dirname(__DIR__, 2) . '/fulcrum_app';
+}
+if (!is_file($raiz . '/bootstrap/iniciar.php')) {
+    http_response_code(503);
+    exit('Serviço indisponível.');
+}
+require $raiz . '/bootstrap/iniciar.php';
 use Fulcrum\Nucleo\Autenticacao;
 use Fulcrum\Nucleo\Permissoes;
 use Fulcrum\Modulos\Administracao\Servicos\Cadastros;
@@ -15,11 +23,13 @@ header('X-Content-Type-Options: nosniff');
 header('X-Frame-Options: DENY');
 header("Content-Security-Policy: default-src 'self'; style-src 'self'; script-src 'self'; object-src 'none'; frame-ancestors 'none'");
 function pagina(string $titulo,string $conteudo): void {
+    $usuario = htmlspecialchars((string)($_SESSION['usuario_nome'] ?? ''), ENT_QUOTES, 'UTF-8');
+    $barra = Autenticacao::autenticado() ? '<div class="barra-superior"><button type="button" id="alternar-menu" aria-controls="menu-lateral" aria-expanded="true">Menu</button><span>'.$usuario.'</span><form method="post" action="/sair"><input type="hidden" name="csrf" value="'.ProtecaoCsrf::token().'"><button class="secundario">Sair</button></form></div><p class="breadcrumb">Início / '.htmlspecialchars($titulo,ENT_QUOTES,'UTF-8').'</p>' : '';
     $logado=Autenticacao::autenticado();
-    $menu=$logado?'<aside class="lateral"><a class="marca" href="/">FULCRUM</a><small>GESTÃO EMPRESARIAL</small><nav><a href="/">Visão geral</a><a href="/administracao">Administração</a><span>Financeiro · em breve</span></nav></aside>':'';
+    $menu=$logado?'<aside class="lateral" id="menu-lateral"><a class="marca" href="/">FULCRUM</a><small>GESTÃO EMPRESARIAL</small><nav><a href="/">Visão geral</a><a href="/administracao">Administração</a><span>Cadastros · em breve</span><span>Financeiro · em breve</span><span>Relatórios · em breve</span></nav></aside>':'';
     echo '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'.
-    htmlspecialchars($titulo,ENT_QUOTES,'UTF-8').' | Fulcrum</title><link rel="stylesheet" href="/assets/css/estilo.css"></head><body class="'.($logado?'aplicacao':'acesso').'">'.$menu.'<main class="'.($logado?'conteudo':'cartao').'"><header><h1>FULCRUM</h1><p class="subtitulo">MXM Informática · ERP SaaS</p></header><h2>'.
-    htmlspecialchars($titulo,ENT_QUOTES,'UTF-8').'</h2>'.$conteudo.'</main></body></html>';
+    htmlspecialchars($titulo,ENT_QUOTES,'UTF-8').' | Fulcrum</title><link rel="stylesheet" href="/assets/css/estilo.css"></head><body class="'.($logado?'aplicacao':'acesso').'">'.$menu.'<main class="'.($logado?'conteudo':'cartao').'">'.$barra.'<header><h1>FULCRUM</h1><p class="subtitulo">MXM Informática · ERP SaaS</p></header><h2>'.
+    htmlspecialchars($titulo,ENT_QUOTES,'UTF-8').'</h2>'.$conteudo.'</main><script src="/assets/js/interface.js" defer></script></body></html>';
 }
 function ir(string $destino): void {header('Location: '.$destino,true,303);exit;}
 $r=new Roteador();
