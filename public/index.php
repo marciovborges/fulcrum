@@ -269,6 +269,55 @@ $r->adicionar('GET','/financeiro/fluxo',static function():void{
  }catch(DomainException $e){http_response_code(400);pagina('Consulta recusada','<a href="/financeiro">Voltar</a>');}
  catch(Throwable $e){error_log('[Fulcrum] Falha no fluxo de caixa');http_response_code(503);pagina('Serviço indisponível','<a href="/financeiro">Voltar</a>');}
 });
+$r->adicionar('GET','/financeiro/conciliacao',static function():void{
+ if(!Autenticacao::autenticado())ir('/login');
+ try{
+ $c=BancoDados::central();$u=(int)$_SESSION['usuario_id'];$o=(int)($_SESSION['organizacao_id']??0);
+ [$db,$emp]=\Fulcrum\Modulos\Financeiro\Servicos\CadastrosBasicos::contexto($c,$u,$o,'financeiro.consultar');
+ [, $ed]=\Fulcrum\Modulos\Financeiro\Servicos\CadastrosBasicos::contexto($c,$u,$o,'financeiro.editar');
+ if(!$emp)throw new DomainException('Sem empresa autorizada.');
+ $e=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
+ $a=filter_var($_GET['conta']??0,FILTER_VALIDATE_INT);if($a===false||$a<0)throw new DomainException('Conta inválida.');
+ $h='<p><a href="/financeiro">Voltar ao financeiro</a></p><form method="get"><label>Conta<select name="conta" required><option value="">Selecione</option>';
+ $es=0;$ativa=false;
+ foreach($emp as $x){$s=$db->prepare('SELECT id,nome,ativa FROM contas_financeiras WHERE empresa_id=? ORDER BY nome');$s->execute([$x['id']]);foreach($s->fetchAll(PDO::FETCH_ASSOC) as $l){$id=(int)$l['id'];$h.='<option value="'.$id.'" '.($a===$id?'selected':'').'>'.$e($x['nome'].' — '.$l['nome']).'</option>';if($a===$id){$es=(int)$x['id'];$ativa=(bool)$l['ativa'];}}}
+ $h.='</select></label><button>Consultar</button></form>';
+ if($a&&!$es)throw new DomainException('Conta não autorizada.');
+ if($es){
+ $edit=in_array($es,array_map('intval',array_column($ed,'id')),true);
+ $form=static fn($acao,$multi=false)=>'<form method="post" action="/financeiro/conciliacao" '.($multi?'enctype="multipart/form-data"':'').'><input type="hidden" name="csrf" value="'.htmlspecialchars(ProtecaoCsrf::token(),ENT_QUOTES,'UTF-8').'"><input type="hidden" name="acao" value="'.$acao.'"><input type="hidden" name="empresa" value="'.$es.'"><input type="hidden" name="conta" value="'.$a.'">';
+ if($edit&&$ativa)$h.=$form('importar',true).'<p>Confirme que o arquivo pertence à conta selecionada. CSV UTF-8: data,valor,descricao,id; data ISO e decimal com ponto.</p><label>Formato<select name="tipo"><option>OFX</option><option>CSV</option></select></label><label>Separador CSV<select name="sep"><option value=";">Ponto e vírgula</option><option value=",">Vírgula</option><option value="tab">Tabulação</option></select></label><label>Arquivo<input type="file" name="arquivo" accept=".ofx,.csv" required></label><button>Importar</button></form>';
+ $h.='<h3>Pendentes (até 50)</h3>';
+ foreach(\Fulcrum\Modulos\Financeiro\Servicos\Conciliacao::pendentes($c,$u,$o,$es,$a) as $l){$h.='<section class="painel"><p>'.$e($l['data_movimento'].' — '.$l['descricao'].' — R$ '.$l['valor']).'</p>';if(!$l['candidatos'])$h.='<p>Sem correspondência.</p>';foreach($l['candidatos'] as $m){$h.='<p>'.$e($m['dia'].' — '.$m['descricao'].' — R$ '.$m['valor']).'</p>';if($edit)$h.=$form('confirmar').'<input type="hidden" name="extrato" value="'.(int)$l['id'].'"><input type="hidden" name="tipo" value="'.$e($m['tipo']).'"><input type="hidden" name="movimento" value="'.(int)$m['movimento_id'].'"><button>Confirmar correspondência</button></form>';}$h.='</section>';}
+ $h.='<h3>Conciliados (últimos 50)</h3>';
+ foreach(\Fulcrum\Modulos\Financeiro\Servicos\Conciliacao::conciliados($c,$u,$o,$es,$a) as $l){$h.='<p>'.$e($l['data_movimento'].' — '.$l['descricao'].' — R$ '.$l['valor'].' — '.$l['tipo'].' #'.$l['movimento_id']).'</p>';if($edit)$h.=$form('desfazer').'<input type="hidden" name="extrato" value="'.(int)$l['id'].'"><button>Desfazer conciliação</button></form>';}
+ }
+ pagina('Conciliação bancária',$h);
+ }catch(DomainException $x){http_response_code(400);pagina('Consulta recusada','<a href="/financeiro/conciliacao">Voltar</a>');}
+ catch(Throwable $x){error_log('[Fulcrum] Falha na conciliação');http_response_code(503);pagina('Serviço indisponível','<a href="/financeiro">Voltar</a>');}
+});
+$r->adicionar('POST','/financeiro/conciliacao',static function():void{
+ if(!Autenticacao::autenticado()){http_response_code(401);return;}
+ if(!ProtecaoCsrf::validar(is_string($_POST['csrf']??null)?$_POST['csrf']:null)){http_response_code(403);return;}
+ try{
+ $c=BancoDados::central();$u=(int)$_SESSION['usuario_id'];$o=(int)($_SESSION['organizacao_id']??0);
+ $id=static function($k){$v=filter_var($_POST[$k]??null,FILTER_VALIDATE_INT);if(!$v||$v<1)throw new DomainException('Identificador inválido.');return $v;};
+ $e=$id('empresa');$a=$id('conta');[, $emp]=\Fulcrum\Modulos\Financeiro\Servicos\CadastrosBasicos::contexto($c,$u,$o,'financeiro.consultar');if(!in_array($e,array_map('intval',array_column($emp,'id')),true))throw new DomainException('Empresa não autorizada.');
+ $tipo=$_POST['tipo']??'';if(!is_string($tipo))throw new DomainException('Tipo inválido.');
+ switch($_POST['acao']??''){
+ case 'importar':
+ $f=$_FILES['arquivo']??null;if(!is_array($f)||($f['error']??null)!==UPLOAD_ERR_OK||!is_string($f['tmp_name']??null)||!is_uploaded_file($f['tmp_name'])||($f['size']??0)>5000000)throw new DomainException('Arquivo inválido ou acima do limite.');
+ $s=$_POST['sep']??';';if(!is_string($s))throw new DomainException('Separador inválido.');$s=$s==='tab'?"\t":$s;
+ $b=file_get_contents($f['tmp_name'],false,null,0,5000001);if($b===false)throw new DomainException('Falha na leitura.');
+ $res=\Fulcrum\Modulos\Financeiro\Servicos\Conciliacao::importar($c,$u,$o,$e,$a,$tipo,$b,$s);
+ pagina('Importação concluída','<p>Novos: '.(int)$res['novos'].'; duplicados: '.(int)$res['duplicados'].'</p><a href="/financeiro/conciliacao?conta='.$a.'">Continuar</a>');return;
+ case 'confirmar':\Fulcrum\Modulos\Financeiro\Servicos\Conciliacao::confirmar($c,$u,$o,$e,$a,$id('extrato'),$tipo,$id('movimento'));break;
+ case 'desfazer':\Fulcrum\Modulos\Financeiro\Servicos\Conciliacao::desfazer($c,$u,$o,$e,$a,$id('extrato'));break;
+ default:throw new DomainException('Operação inválida.');
+ }ir('/financeiro/conciliacao?conta='.$a);
+ }catch(DomainException $x){http_response_code(400);pagina('Operação recusada','<p>'.htmlspecialchars($x->getMessage(),ENT_QUOTES,'UTF-8').'</p><a href="/financeiro/conciliacao">Voltar</a>');}
+ catch(Throwable $x){error_log('[Fulcrum] Falha ao gravar conciliação');http_response_code(409);pagina('Operação não concluída','<a href="/financeiro/conciliacao">Voltar</a>');}
+});
 $r->adicionar('POST','/sair',static function():void{
     if(!ProtecaoCsrf::validar(is_string($_POST['csrf']??null)?$_POST['csrf']:null)){http_response_code(403);return;}
     Sessao::encerrar();ir('/login');

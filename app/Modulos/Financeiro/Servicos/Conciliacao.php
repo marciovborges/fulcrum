@@ -39,4 +39,15 @@ final class Conciliacao {
    Permissoes::auditar($db,$u,'financeiro.conciliacao','empresa='.$e.' extrato='.$extrato.' movimento='.$tipo.':'.$movimento);$db->commit();
   }catch(\Throwable $x){if($db->inTransaction())$db->rollBack();throw $x;}
  }
+
+ public static function desfazer(PDO $c,int $u,int $o,int $e,int $a,int $extrato):void {
+  $db=self::banco($c,$u,$o,$e,$a,'financeiro.editar');$db->beginTransaction();try{
+   $s=$db->prepare('SELECT id FROM conciliacoes_bancarias WHERE empresa_id=? AND conta_id=? AND extrato_id=? FOR UPDATE');$s->execute([$e,$a,$extrato]);$id=$s->fetchColumn();if(!$id)throw new DomainException('Conciliação indisponível.');
+   $db->prepare('DELETE FROM conciliacoes_bancarias WHERE id=? AND empresa_id=? AND conta_id=?')->execute([$id,$e,$a]);
+   Permissoes::auditar($db,$u,'financeiro.desfazer_conciliacao','empresa='.$e.' conta='.$a.' extrato='.$extrato.' conciliacao='.$id);$db->commit();
+  }catch(\Throwable $x){if($db->inTransaction())$db->rollBack();throw $x;}
+ }
+ public static function conciliados(PDO $c,int $u,int $o,int $e,int $a):array {
+  $db=self::banco($c,$u,$o,$e,$a,'financeiro.consultar');$s=$db->prepare('SELECT x.id,x.data_movimento,x.descricao,x.valor,k.tipo,k.movimento_id FROM extratos_importados x JOIN conciliacoes_bancarias k ON k.extrato_id=x.id AND k.empresa_id=x.empresa_id AND k.conta_id=x.conta_id WHERE x.empresa_id=? AND x.conta_id=? ORDER BY x.data_movimento DESC,x.id DESC LIMIT 50');$s->execute([$e,$a]);return $s->fetchAll(PDO::FETCH_ASSOC);
+ }
 }

@@ -11,7 +11,7 @@ final class Financeiro {
         return $h.'</select></label>';
     }
     public static function renderizar(\PDO $db,array $empresas,array $editaveis,array $parcelas,string $natureza):string{
-        $h='<p><a href="/financeiro?natureza=DESPESA">Contas a pagar</a> | <a href="/financeiro?natureza=RECEITA">Contas a receber</a> | <a href="/financeiro/extrato">Extrato</a> | <a href="/financeiro/disponibilidades">Disponibilidades</a> | <a href="/financeiro/fluxo">Fluxo de caixa</a></p>';
+        $h='<p><a href="/financeiro?natureza=DESPESA">Contas a pagar</a> | <a href="/financeiro?natureza=RECEITA">Contas a receber</a> | <a href="/financeiro/extrato">Extrato</a> | <a href="/financeiro/disponibilidades">Disponibilidades</a> | <a href="/financeiro/fluxo">Fluxo de caixa</a> | <a href="/financeiro/conciliacao">Conciliação bancária</a></p>';
         $nomes=array_column($empresas,'nome','id');$ids=array_map('intval',array_column($editaveis,'id'));$contas=[];
         foreach($editaveis as $e){
             $id=(int)$e['id'];$listas=[];
