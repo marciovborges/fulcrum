@@ -1,0 +1,2 @@
+# Desafio MFA
+Senha válida com MFA cadastrado cria somente sessão pendente de cinco minutos, máximo cinco tentativas, mais limite por IP e usuário. Segundo fator consome contador ou código de recuperação em transação, verifica versão de sessão e usuário ativo. Não cadastrar MFA manualmente: interface de ativação ainda pendente. Testar concorrência, expiração, revogação e ausência de acesso antes do segundo fator. Código não executado nesta etapa.

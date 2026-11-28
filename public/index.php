@@ -65,10 +65,24 @@ $r->adicionar('POST','/login',static function(): void {
             http_response_code(429);pagina('Acesso temporariamente limitado','<p>Aguarde alguns minutos e tente novamente.</p>');return;
         }
         if(Autenticacao::entrar($db,$email,$senha))ir('/');
+        if(isset($_SESSION['mfa_pendente']))ir('/login/mfa');
     }catch(Throwable $e){error_log('[Fulcrum] Falha de login: '.$e->getMessage());}
     http_response_code(401);pagina('Acesso não autorizado','<p>Credenciais inválidas ou serviço indisponível.</p><a href="/login">Tentar novamente</a>');
 });
 require $raiz.'/app/Modulos/Administracao/Rotas/recuperacao.php';
+$r->adicionar('GET','/login/mfa',static function():void{
+ if(Autenticacao::autenticado())ir('/');
+ if(!isset($_SESSION['mfa_pendente']))ir('/login');
+ pagina('Verificação em duas etapas','<form method="post"><input type="hidden" name="csrf" value="'.ProtecaoCsrf::token().'"><label>Código autenticador ou de recuperação<input name="codigo" autocomplete="one-time-code" maxlength="32" required></label><button>Verificar</button></form><a href="/login">Voltar</a>');
+});
+$r->adicionar('POST','/login/mfa',static function():void{
+ if(!ProtecaoCsrf::validar(is_string($_POST['csrf']??null)?$_POST['csrf']:null)){http_response_code(403);return;}
+ try{
+  $db=BancoDados::central();$p=$_SESSION['mfa_pendente']??null;
+  if(is_array($p)&&\Fulcrum\Nucleo\LimiteLogin::reservar($db,(string)($_SERVER['REMOTE_ADDR']??''),'mfa:'.$p['id'])&&Autenticacao::concluirMfa($db,is_string($_POST['codigo']??null)?trim($_POST['codigo']):''))ir('/');
+ }catch(Throwable $e){error_log('[Fulcrum] Falha MFA');}
+ http_response_code(401);pagina('Verificação não concluída','<p>Código inválido ou desafio expirado.</p><a href="/login/mfa">Tentar novamente</a> | <a href="/login">Novo acesso</a>');
+});
 $r->adicionar('GET','/',static function():void{
     if(!Autenticacao::autenticado())ir('/login');
     try{
