@@ -3,13 +3,15 @@ declare(strict_types=1);
 namespace Fulcrum\Modulos\Financeiro\Servicos;
 use PDO;
 final class ConsultasFinanceiras {
-    public static function parcelas(PDO $central,int $u,int $org,string $natureza):array {
+    public static function parcelas(PDO $central,int $u,int $org,string $natureza,int $pagina=1):array {
+        if($pagina<1||$pagina>100000)throw new \DomainException('Página inválida.');
+        $offset=($pagina-1)*50;
         if(!in_array($natureza,['RECEITA','DESPESA'],true))throw new \DomainException('Natureza inválida.');
         [$db,$empresas]=CadastrosBasicos::contexto($central,$u,$org,'financeiro.consultar');
         if(!$empresas)return [];
         $ids=array_map('intval',array_column($empresas,'id'));
         $marcas=implode(',',array_fill(0,count($ids),'?'));
-        $s=$db->prepare("SELECT p.id,p.titulo_id,p.empresa_id,p.numero,p.vencimento,p.valor,t.descricao,t.cancelado,pe.nome AS pessoa,p.valor-COALESCE((SELECT SUM(CASE WHEN b.estorno_de IS NULL THEN b.principal ELSE -b.principal END) FROM baixas_financeiras b WHERE b.empresa_id=p.empresa_id AND b.parcela_id=p.id),0) AS saldo FROM parcelas_financeiras p JOIN titulos_financeiros t ON t.id=p.titulo_id AND t.empresa_id=p.empresa_id JOIN pessoas pe ON pe.id=t.pessoa_id AND pe.empresa_id=t.empresa_id WHERE p.empresa_id IN ($marcas) AND t.natureza=? ORDER BY p.vencimento,p.id LIMIT 200");
+        $s=$db->prepare("SELECT p.id,p.titulo_id,p.empresa_id,p.numero,p.vencimento,p.valor,t.descricao,t.cancelado,pe.nome AS pessoa,p.valor-COALESCE((SELECT SUM(CASE WHEN b.estorno_de IS NULL THEN b.principal ELSE -b.principal END) FROM baixas_financeiras b WHERE b.empresa_id=p.empresa_id AND b.parcela_id=p.id),0) AS saldo FROM parcelas_financeiras p JOIN titulos_financeiros t ON t.id=p.titulo_id AND t.empresa_id=p.empresa_id JOIN pessoas pe ON pe.id=t.pessoa_id AND pe.empresa_id=t.empresa_id WHERE p.empresa_id IN ($marcas) AND t.natureza=? ORDER BY p.vencimento,p.id LIMIT 51 OFFSET $offset");
         $s->execute([...$ids,$natureza]);return $s->fetchAll(PDO::FETCH_ASSOC);
     }
 }

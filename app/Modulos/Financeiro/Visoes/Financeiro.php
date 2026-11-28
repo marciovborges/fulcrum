@@ -10,7 +10,7 @@ final class Financeiro {
         foreach($linhas as $l)$h.='<option value="'.(int)$l['id'].'">'.self::e($l['nome']).'</option>';
         return $h.'</select></label>';
     }
-    public static function renderizar(\PDO $db,array $empresas,array $editaveis,array $parcelas,string $natureza):string{
+    public static function renderizar(\PDO $db,array $empresas,array $editaveis,array $parcelas,string $natureza,int $pagina=1,bool $mais=false):string{
         $h='<p><a href="/financeiro?natureza=DESPESA">Contas a pagar</a> | <a href="/financeiro?natureza=RECEITA">Contas a receber</a> | <a href="/financeiro/extrato">Extrato</a> | <a href="/financeiro/disponibilidades">Disponibilidades</a> | <a href="/financeiro/fluxo">Fluxo de caixa</a> | <a href="/financeiro/conciliacao">Conciliação bancária</a></p>';
         $nomes=array_column($empresas,'nome','id');$ids=array_map('intval',array_column($editaveis,'id'));$contas=[];
         foreach($editaveis as $e){
@@ -23,7 +23,15 @@ final class Financeiro {
             self::select('pessoa_id','Pessoa',$listas['pessoas']).self::select('categoria_id','Categoria',$listas['categorias_financeiras']).self::select('centro_custo_id','Centro de custo',$listas['centros_custo'],true).
             '<label>Descrição<input name="descricao" maxlength="250" required></label><label>Emissão<input type="date" name="data_emissao" required></label><label>Competência<input type="date" name="data_competencia" required></label><label>Valor total (R$)<input name="valor" type="number" min="0.01" step="0.01" required></label><label>Número de parcelas<input name="quantidade" type="number" min="1" max="360" value="1" required></label><label>Primeiro vencimento<input type="date" name="vencimento" required></label><button>Salvar título</button></form></details>';
         }
-        $h.='<p>Até 200 parcelas, ordenadas por vencimento.</p><div class="painel">';
+        $baixas=[];$pids=[];
+        foreach($parcelas as $p)if(in_array((int)$p['empresa_id'],$ids,true)&&!$p['cancelado'])$pids[]=(int)$p['id'];
+        if($pids&&$ids){
+            $mp=implode(',',array_fill(0,count($pids),'?'));$me=implode(',',array_fill(0,count($ids),'?'));
+            $s=$db->prepare("SELECT b.id,b.empresa_id,b.parcela_id,b.data_baixa,b.principal FROM baixas_financeiras b WHERE b.empresa_id IN ($me) AND b.parcela_id IN ($mp) AND b.estorno_de IS NULL AND NOT EXISTS(SELECT 1 FROM baixas_financeiras x WHERE x.estorno_de=b.id AND x.empresa_id=b.empresa_id) ORDER BY b.data_baixa,b.id");
+            $s->execute([...$ids,...$pids]);
+            foreach($s->fetchAll(\PDO::FETCH_ASSOC) as $b)$baixas[$b['empresa_id']][$b['parcela_id']][]=$b;
+        }
+        $h.='<p>Página '.$pagina.' — até 50 parcelas, ordenadas por vencimento.</p><div class="painel">';
         foreach($parcelas as $p){
             $id=(int)$p['empresa_id'];$pid=(int)$p['id'];
             $h.='<section class="painel"><h3>'.self::e($p['descricao']).' — parcela '.(int)$p['numero'].'</h3><p>'.self::e($nomes[$id]??'').' | '.self::e($p['pessoa']).' | Vencimento: '.self::e($p['vencimento']).' | Valor: R$ '.self::e($p['valor']).' | Saldo: R$ '.self::e($p['saldo']).'</p>';
@@ -32,11 +40,11 @@ final class Financeiro {
                 $h.='<details><summary>Cancelar título inteiro</summary>'.self::inicio('cancelar',$id,$natureza).'<input type="hidden" name="titulo_id" value="'.(int)$p['titulo_id'].'"><p>Todas as parcelas serão canceladas. Estorne previamente as baixas.</p><button>Confirmar cancelamento</button></form></details>';
                 if((float)$p['saldo']>0)$h.='<details><summary>Registrar baixa</summary>'.self::inicio('baixa',$id,$natureza).'<input type="hidden" name="parcela_id" value="'.$pid.'">'.self::select('conta_id','Conta',$contas[$id]).'<label>Data<input type="date" name="data_baixa" required></label><label>Principal<input type="number" name="principal" min="0.01" step="0.01" max="'.self::e($p['saldo']).'" required></label>';
                 if((float)$p['saldo']>0){foreach(['juros','multa','desconto'] as $c)$h.='<label>'.ucfirst($c).'<input type="number" name="'.$c.'" min="0" step="0.01" value="0" required></label>';$h.='<button>Registrar</button></form></details>';}
-                $s=$db->prepare('SELECT b.id,b.data_baixa,b.principal FROM baixas_financeiras b WHERE b.empresa_id=? AND b.parcela_id=? AND b.estorno_de IS NULL AND NOT EXISTS(SELECT 1 FROM baixas_financeiras x WHERE x.estorno_de=b.id)');$s->execute([$id,$pid]);
-                foreach($s->fetchAll(\PDO::FETCH_ASSOC) as $b)$h.='<details><summary>Estornar baixa de R$ '.self::e($b['principal']).' em '.self::e($b['data_baixa']).'</summary>'.self::inicio('estorno',$id,$natureza).'<input type="hidden" name="parcela_id" value="'.$pid.'"><input type="hidden" name="estorno_id" value="'.(int)$b['id'].'"><label>Data do estorno<input type="date" name="data_baixa" required></label><button>Confirmar estorno</button></form></details>';
+                foreach(($baixas[$id][$pid]??[]) as $b)$h.='<details><summary>Estornar baixa de R$ '.self::e($b['principal']).' em '.self::e($b['data_baixa']).'</summary>'.self::inicio('estorno',$id,$natureza).'<input type="hidden" name="parcela_id" value="'.$pid.'"><input type="hidden" name="estorno_id" value="'.(int)$b['id'].'"><label>Data do estorno<input type="date" name="data_baixa" required></label><button>Confirmar estorno</button></form></details>';
             }
             $h.='</section>';
         }
-        return $h.'</div>';
+        $url='/financeiro?natureza='.$natureza.'&amp;pagina=';
+        return $h.'</div><p>'.($pagina>1?'<a href="'.$url.($pagina-1).'">Anterior</a> | ':'').($mais&&$pagina<100000?'<a href="'.$url.($pagina+1).'">Próxima</a>':'').'</p>';
     }
 }
