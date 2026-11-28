@@ -1,0 +1,2 @@
+# Cadastros básicos
+Importar organização/003_cadastros_basicos.sql antes de atualizar o código. Administrador da organização com vínculo ativo à empresa pode consultar e editar. Demais usuários precisam de cadastros.consultar e cadastros.editar nos perfis correspondentes. Testar CRUD sem exclusão física, duas empresas, tentativa de alteração de ID de outra empresa, CSRF e auditoria. Limite provisório de 200 registros. CPF/CNPJ valida apenas formato, não dígitos verificadores. Não há saldos nem lançamentos financeiros nesta versão.

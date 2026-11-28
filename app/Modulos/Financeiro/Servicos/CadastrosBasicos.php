@@ -1,0 +1,74 @@
+<?php
+declare(strict_types=1);
+namespace Fulcrum\Modulos\Financeiro\Servicos;
+use PDO;
+use DomainException;
+use Fulcrum\Nucleo\ContextoEmpresa;
+use Fulcrum\Nucleo\Permissoes;
+final class CadastrosBasicos {
+    public const TIPOS=[
+        'pessoas'=>['Pessoas','ativa',['nome','tipo','documento','email','telefone','cliente','fornecedor']],
+        'contas_financeiras'=>['Contas financeiras','ativa',['nome','tipo']],
+        'categorias_financeiras'=>['Categorias financeiras','ativa',['nome','natureza']],
+        'centros_custo'=>['Centros de custo','ativo',['nome']]
+    ];
+    public static function contexto(PDO $central,int $u,int $org,string $permissao): array {
+        $db=ContextoEmpresa::banco($central,$u,$org);
+        $ids=ContextoEmpresa::atuais($db,$u);
+        $admin=Permissoes::organizacao($central,$u,$org);
+        $empresas=array_filter(ContextoEmpresa::listar($db,$u),static fn($e)=>in_array((int)$e['id'],$ids,true)&&($admin||Permissoes::empresa($central,$u,$org,(int)$e['id'],$permissao)));
+        return [$db,array_values($empresas)];
+    }
+    public static function listar(PDO $db,string $tipo,array $empresas): array {
+        if(!isset(self::TIPOS[$tipo]))throw new DomainException('Cadastro inválido.');
+        if(!$empresas)return [];
+        $ids=array_map('intval',array_column($empresas,'id'));
+        $campos=implode(',',self::TIPOS[$tipo][2]);
+        $estado=self::TIPOS[$tipo][1];
+        $s=$db->prepare("SELECT id,empresa_id,$campos,$estado FROM $tipo WHERE empresa_id IN (".implode(',',array_fill(0,count($ids),'?')).") ORDER BY nome,id LIMIT 200");
+        $s->execute($ids);return $s->fetchAll(PDO::FETCH_ASSOC);
+    }
+    public static function salvar(PDO $central,int $u,int $org,array $dados): void {
+        $tipo=$dados['tipo_cadastro']??null;
+        if(!is_string($tipo)||!isset(self::TIPOS[$tipo]))throw new DomainException('Cadastro inválido.');
+        [$db,$empresas]=self::contexto($central,$u,$org,'cadastros.editar');
+        $empresa=filter_var($dados['empresa_id']??null,FILTER_VALIDATE_INT);
+        if(!$empresa||!in_array($empresa,array_map('intval',array_column($empresas,'id')),true))throw new DomainException('Empresa não autorizada.');
+        $id=filter_var($dados['id']??0,FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);
+        if($id===false)throw new DomainException('Registro inválido.');
+        $acao=$dados['operacao']??'salvar';
+        $estado=self::TIPOS[$tipo][1];
+        $db->beginTransaction();
+        try{
+            if($id){
+                $s=$db->prepare("SELECT id FROM $tipo WHERE id=? AND empresa_id=? FOR UPDATE");
+                $s->execute([$id,$empresa]);if(!$s->fetchColumn())throw new DomainException('Registro não autorizado.');
+            }
+            if($acao==='estado'&&$id){
+                $v=$dados['ativo']??null;if(!in_array($v,['0','1'],true))throw new DomainException('Estado inválido.');
+                $db->prepare("UPDATE $tipo SET $estado=? WHERE id=? AND empresa_id=?")->execute([(int)$v,$id,$empresa]);
+            }elseif($acao==='salvar'){
+                $campos=self::TIPOS[$tipo][2];$valores=[];
+                foreach($campos as $campo){
+                    $v=$dados[$campo]??'';
+                    if(!is_string($v))throw new DomainException('Campo inválido.');
+                    $v=trim($v);
+                    if(in_array($campo,['cliente','fornecedor'],true)){$valores[]=$v==='1'?1:0;continue;}
+                    if($campo==='nome'&&($v===''||mb_strlen($v)>($tipo==='pessoas'?180:150)))throw new DomainException('Nome inválido.');
+                    if($campo==='tipo'&&!in_array($v,$tipo==='pessoas'?['FISICA','JURIDICA']:['CAIXA','BANCO','CARTEIRA'],true))throw new DomainException('Tipo inválido.');
+                    if($campo==='natureza'&&!in_array($v,['RECEITA','DESPESA'],true))throw new DomainException('Natureza inválida.');
+                    if($campo==='documento'){$v=preg_replace('/[.\-\/\s]/','',$v);if($v!==''&&!preg_match('/^\d{11}$|^\d{14}$/D',$v))throw new DomainException('Documento inválido.');}
+                    if($campo==='email'&&$v!==''&&(!filter_var($v,FILTER_VALIDATE_EMAIL)||mb_strlen($v)>190))throw new DomainException('E-mail inválido.');
+                    if($campo==='telefone'&&mb_strlen($v)>40)throw new DomainException('Telefone inválido.');
+                    $valores[]=$v===''?null:$v;
+                }
+                if($id){$sql="UPDATE $tipo SET ".implode('=?,',$campos)."=? WHERE id=? AND empresa_id=?";$valores[]=$id;$valores[]=$empresa;}
+                else{$sql="INSERT INTO $tipo (empresa_id,".implode(',',$campos).") VALUES (".implode(',',array_fill(0,count($campos)+1,'?')).")";array_unshift($valores,$empresa);}
+                $db->prepare($sql)->execute($valores);
+                if(!$id)$id=(int)$db->lastInsertId();
+            }else throw new DomainException('Operação inválida.');
+            Permissoes::auditar($db,$u,'cadastros.'.$acao,$tipo.' empresa='.$empresa.' registro='.$id);
+            $db->commit();
+        }catch(\Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
+    }
+}

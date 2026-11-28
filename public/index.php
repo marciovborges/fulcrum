@@ -40,7 +40,7 @@ function pagina(string $titulo,string $conteudo): void {
     $usuario = htmlspecialchars((string)($_SESSION['usuario_nome'] ?? ''), ENT_QUOTES, 'UTF-8');
     $barra = Autenticacao::autenticado() ? '<div class="barra-superior"><button type="button" id="alternar-menu" aria-controls="menu-lateral" aria-expanded="true">Menu</button><span>'.$usuario.'</span><form method="post" action="/sair"><input type="hidden" name="csrf" value="'.ProtecaoCsrf::token().'"><button class="secundario">Sair</button></form></div><p class="breadcrumb">Início / '.htmlspecialchars($titulo,ENT_QUOTES,'UTF-8').'</p>' : '';
     $logado=Autenticacao::autenticado();
-    $menu=$logado?'<aside class="lateral" id="menu-lateral"><a class="marca" href="/">FULCRUM</a><small>GESTÃO EMPRESARIAL</small><nav><a href="/">Visão geral</a><a href="/administracao">Administração</a><span>Cadastros · em breve</span><span>Financeiro · em breve</span><span>Relatórios · em breve</span></nav></aside>':'';
+    $menu=$logado?'<aside class="lateral" id="menu-lateral"><a class="marca" href="/">FULCRUM</a><small>GESTÃO EMPRESARIAL</small><nav><a href="/">Visão geral</a><a href="/administracao">Administração</a><a href="/cadastros">Cadastros</a><span>Financeiro · em breve</span><span>Relatórios · em breve</span></nav></aside>':'';
     echo '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'.
     htmlspecialchars($titulo,ENT_QUOTES,'UTF-8').' | Fulcrum</title><link rel="stylesheet" href="/assets/css/estilo.css"></head><body class="'.($logado?'aplicacao':'acesso').'">'.$menu.'<main class="'.($logado?'conteudo':'cartao').'">'.$barra.'<header><h1>FULCRUM</h1><p class="subtitulo">ERP SaaS · Gestão empresarial</p></header><h2>'.
     htmlspecialchars($titulo,ENT_QUOTES,'UTF-8').'</h2>'.$conteudo.'</main><script src="/assets/js/interface.js" defer></script></body></html>';
@@ -133,6 +133,26 @@ $r->adicionar('POST','/administracao',static function():void{
         Cadastros::executar(BancoDados::central(),(int)$_SESSION['usuario_id'],(int)($_SESSION['organizacao_id']??0),is_string($_POST['acao']??null)?$_POST['acao']:'',$_POST);$_SESSION['mensagem_admin']='Operação concluída.';ir('/administracao');
     }catch(DomainException $e){http_response_code(403);pagina('Operação recusada','<p>Dados inválidos ou acesso negado.</p>');}
     catch(Throwable $e){http_response_code(409);pagina('Operação não concluída','<p>Verifique os dados e vínculos existentes.</p>');}
+});
+$r->adicionar('GET','/cadastros',static function():void{
+    if(!Autenticacao::autenticado())ir('/login');
+    try{
+        $central=BancoDados::central();$u=(int)$_SESSION['usuario_id'];$org=(int)($_SESSION['organizacao_id']??0);
+        [$db,$empresas]=\Fulcrum\Modulos\Financeiro\Servicos\CadastrosBasicos::contexto($central,$u,$org,'cadastros.consultar');
+        [, $editaveis]=\Fulcrum\Modulos\Financeiro\Servicos\CadastrosBasicos::contexto($central,$u,$org,'cadastros.editar');
+        $editaveis=array_values(array_filter($editaveis,static fn($e)=>in_array((int)$e['id'],array_map('intval',array_column($empresas,'id')),true)));
+        if(!$empresas){http_response_code(403);pagina('Cadastros','<p>Selecione uma empresa autorizada.</p><a href="/">Voltar</a>');return;}
+        $listas=[];foreach(\Fulcrum\Modulos\Financeiro\Servicos\CadastrosBasicos::TIPOS as $tipo=>$def)$listas[$tipo]=\Fulcrum\Modulos\Financeiro\Servicos\CadastrosBasicos::listar($db,$tipo,$empresas);
+        pagina('Cadastros',\Fulcrum\Modulos\Financeiro\Visoes\Cadastros::renderizar($listas,$empresas,$editaveis));
+    }catch(DomainException $e){http_response_code(403);pagina('Acesso negado','<a href="/">Voltar</a>');}
+    catch(Throwable $e){error_log('[Fulcrum] Falha nos cadastros');http_response_code(503);pagina('Serviço indisponível','<a href="/">Voltar</a>');}
+});
+$r->adicionar('POST','/cadastros',static function():void{
+    if(!Autenticacao::autenticado()){http_response_code(401);return;}
+    if(!ProtecaoCsrf::validar(is_string($_POST['csrf']??null)?$_POST['csrf']:null)){http_response_code(403);return;}
+    try{\Fulcrum\Modulos\Financeiro\Servicos\CadastrosBasicos::salvar(BancoDados::central(),(int)$_SESSION['usuario_id'],(int)($_SESSION['organizacao_id']??0),$_POST);ir('/cadastros');}
+    catch(DomainException $e){http_response_code(403);pagina('Operação recusada','<p>'.htmlspecialchars($e->getMessage(),ENT_QUOTES,'UTF-8').'</p><a href="/cadastros">Voltar</a>');}
+    catch(Throwable $e){http_response_code(409);pagina('Operação não concluída','<p>Verifique os dados e registros existentes.</p><a href="/cadastros">Voltar</a>');}
 });
 $r->adicionar('POST','/sair',static function():void{
     if(!ProtecaoCsrf::validar(is_string($_POST['csrf']??null)?$_POST['csrf']:null)){http_response_code(403);return;}
