@@ -11,7 +11,7 @@ final class Financeiro {
         return $h.'</select></label>';
     }
     public static function renderizar(\PDO $db,array $empresas,array $editaveis,array $parcelas,string $natureza):string{
-        $h='<p><a href="/financeiro?natureza=DESPESA">Contas a pagar</a> | <a href="/financeiro?natureza=RECEITA">Contas a receber</a></p>';
+        $h='<p><a href="/financeiro?natureza=DESPESA">Contas a pagar</a> | <a href="/financeiro?natureza=RECEITA">Contas a receber</a> | <a href="/financeiro/extrato">Extrato</a></p>';
         $nomes=array_column($empresas,'nome','id');$ids=array_map('intval',array_column($editaveis,'id'));$contas=[];
         foreach($editaveis as $e){
             $id=(int)$e['id'];$listas=[];
@@ -27,7 +27,9 @@ final class Financeiro {
         foreach($parcelas as $p){
             $id=(int)$p['empresa_id'];$pid=(int)$p['id'];
             $h.='<section class="painel"><h3>'.self::e($p['descricao']).' — parcela '.(int)$p['numero'].'</h3><p>'.self::e($nomes[$id]??'').' | '.self::e($p['pessoa']).' | Vencimento: '.self::e($p['vencimento']).' | Valor: R$ '.self::e($p['valor']).' | Saldo: R$ '.self::e($p['saldo']).'</p>';
+            if($p['cancelado'])$h.='<p>Título cancelado</p>';
             if(in_array($id,$ids,true)&&!$p['cancelado']){
+                $h.='<details><summary>Cancelar título inteiro</summary>'.self::inicio('cancelar',$id,$natureza).'<input type="hidden" name="titulo_id" value="'.(int)$p['titulo_id'].'"><p>Todas as parcelas serão canceladas. Estorne previamente as baixas.</p><button>Confirmar cancelamento</button></form></details>';
                 if((float)$p['saldo']>0)$h.='<details><summary>Registrar baixa</summary>'.self::inicio('baixa',$id,$natureza).'<input type="hidden" name="parcela_id" value="'.$pid.'">'.self::select('conta_id','Conta',$contas[$id]).'<label>Data<input type="date" name="data_baixa" required></label><label>Principal<input type="number" name="principal" min="0.01" step="0.01" max="'.self::e($p['saldo']).'" required></label>';
                 if((float)$p['saldo']>0){foreach(['juros','multa','desconto'] as $c)$h.='<label>'.ucfirst($c).'<input type="number" name="'.$c.'" min="0" step="0.01" value="0" required></label>';$h.='<button>Registrar</button></form></details>';}
                 $s=$db->prepare('SELECT b.id,b.data_baixa,b.principal FROM baixas_financeiras b WHERE b.empresa_id=? AND b.parcela_id=? AND b.estorno_de IS NULL AND NOT EXISTS(SELECT 1 FROM baixas_financeiras x WHERE x.estorno_de=b.id)');$s->execute([$id,$pid]);
