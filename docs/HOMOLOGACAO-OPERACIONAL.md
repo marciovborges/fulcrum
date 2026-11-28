@@ -59,3 +59,6 @@ Operador confirmou publicação d29d7ae, backup backup_20261128T222714Z_3215209,
 
 ### Tempo limite de drenagem — 28/11/2026
 Teste isolado retornou 1 com mensagem de timeout, manutenção ATIVA, saúde disponível e login 503. Após término da operação simulada, operador desativou manutenção e confirmou INATIVA, login 200 e saúde disponível. Instante exato do timeout não registrado.
+
+### Backup independente integrado — 28/11/2026
+Commit cd27a0e: cinco scripts com sintaxe aprovada, nove testes automatizados aprovados. Backup backup_20261128T224204Z_3330475 com bloqueio exclusivo, cinco hashes OK, retorno 0, manutenção INATIVA, saúde disponível e login HTTP 200. Pendentes: exclusão efetiva dos marcadores no arquivo tar, disputa entre operações administrativas, restauração do arquivo completo, criptografia e cópia externa.
