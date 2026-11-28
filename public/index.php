@@ -8,7 +8,9 @@ if (!is_file($raiz . '/bootstrap/iniciar.php')) {
     http_response_code(503);
     exit('Serviço indisponível.');
 }
+ini_set('display_errors','0');
 require $raiz . '/bootstrap/iniciar.php';
+\Fulcrum\Nucleo\Incidentes::iniciar();
 use Fulcrum\Nucleo\Autenticacao;
 use Fulcrum\Nucleo\Permissoes;
 use Fulcrum\Modulos\Administracao\Servicos\Cadastros;
@@ -51,6 +53,12 @@ function pagina(string $titulo,string $conteudo): void {
 }
 function ir(string $destino): void {header('Location: '.$destino,true,303);exit;}
 $r=new Roteador();
+$r->adicionar('GET','/saude',static function():void{
+ header('Content-Type: application/json; charset=UTF-8');
+ try{BancoDados::central()->query('SELECT 1')->fetchColumn();echo '{"estado":"disponivel"}';}
+ catch(Throwable $e){\Fulcrum\Nucleo\Incidentes::registrar('saude.central',$e);http_response_code(503);echo '{"estado":"indisponivel"}';}
+});
+
 $r->adicionar('GET','/login',static function(): void {
     if(Autenticacao::autenticado())ir('/');
     pagina('Acesso ao sistema','<form method="post" action="/login"><input type="hidden" name="csrf" value="'.ProtecaoCsrf::token().'"><label>E-mail<input name="email" type="email" required></label><label>Senha<input name="senha" type="password" required></label><button>Entrar</button></form>'.(\Fulcrum\Nucleo\Ambiente::obter('RECUPERACAO_HABILITADA','false')==='true'?'<p><a href="/recuperar">Esqueci minha senha</a></p>':''));
@@ -66,7 +74,7 @@ $r->adicionar('POST','/login',static function(): void {
         }
         if(Autenticacao::entrar($db,$email,$senha))ir('/');
         if(isset($_SESSION['mfa_pendente']))ir('/login/mfa');
-    }catch(Throwable $e){error_log('[Fulcrum] Falha de login: '.$e->getMessage());}
+    }catch(Throwable $e){\Fulcrum\Nucleo\Incidentes::registrar('login',$e);}
     http_response_code(401);pagina('Acesso não autorizado','<p>Credenciais inválidas ou serviço indisponível.</p><a href="/login">Tentar novamente</a>');
 });
 require $raiz.'/app/Modulos/Administracao/Rotas/recuperacao.php';
