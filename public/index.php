@@ -85,8 +85,12 @@ $r->adicionar('GET','/',static function():void{
             $empresas.='<p>Empresas selecionadas: '.count($selecionadas).'</p>';
         }
         foreach($lista as $org){$opcoes.='<option value="'.(int)$org['id'].'" '.((int)$org['id']===$atual?'selected':'').'>'.htmlspecialchars($org['nome'],ENT_QUOTES,'UTF-8').'</option>';}
-        $nome=htmlspecialchars((string)$_SESSION['usuario_nome'],ENT_QUOTES,'UTF-8');
-        pagina('Painel inicial','<p>Bem-vindo(a), '.$nome.'.</p><form method="post" action="/organizacao/selecionar"><input type="hidden" name="csrf" value="'.ProtecaoCsrf::token().'"><label>Organização<select name="organizacao_id">'.$opcoes.'</select></label><button>Selecionar organização</button></form><p>Organização atual: '.htmlspecialchars((string)(array_column($lista,'nome','id')[$atual]??'Nenhuma'),ENT_QUOTES,'UTF-8').'</p>'.$empresas.'<form method="post" action="/sair"><input type="hidden" name="csrf" value="'.ProtecaoCsrf::token().'"><button class="secundario">Sair</button></form>');
+        $painel='';
+        if($atual&&$selecionadas){
+            try{$painel=\Fulcrum\Modulos\Financeiro\Visoes\Painel::renderizar(\Fulcrum\Modulos\Financeiro\Servicos\Painel::consultar(BancoDados::central(),(int)$_SESSION['usuario_id'],$atual));}
+            catch(Throwable $x){error_log('[Fulcrum] Falha no dashboard');$painel='<p>Indicadores temporariamente indisponíveis.</p>';}
+        }
+        pagina('Visão geral',$painel.'<details class="painel" open><summary>Organização e empresas</summary><form method="post" action="/organizacao/selecionar"><input type="hidden" name="csrf" value="'.ProtecaoCsrf::token().'"><label>Organização<select name="organizacao_id">'.$opcoes.'</select></label><button>Selecionar organização</button></form><p>Organização atual: '.htmlspecialchars((string)(array_column($lista,'nome','id')[$atual]??'Nenhuma'),ENT_QUOTES,'UTF-8').'</p>'.$empresas.'</details>');
     }catch(Throwable $e){error_log('[Fulcrum] Erro no painel: '.$e->getMessage());http_response_code(503);pagina('Serviço indisponível','<p>Falha ao carregar organizações.</p>');}
 });
 $r->adicionar('POST','/organizacao/selecionar',static function():void{
