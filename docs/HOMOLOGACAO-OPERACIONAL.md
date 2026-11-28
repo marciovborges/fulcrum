@@ -50,3 +50,9 @@
 
 ### Concorrência web/CLI — 28/11/2026
 Operador confirmou publicação d29d7ae, backup backup_20261128T222714Z_3215209, GET e POST 503 sob bloqueio exclusivo CLI, saúde disponível, GET 200 após liberação e manutenção INATIVA. Drenagem de requisições em andamento ainda não demonstrada.
+
+### Drenagem e operações integradas — 28/11/2026
+- Teste CLI: bloqueio compartilhado de 30 segundos, exclusivo aguardou 29 segundos e foi adquirido após liberação.
+- Publicação 699f42e com bloqueio exclusivo, nove testes aprovados, backup backup_20261128T223047Z_3255921, manutenção INATIVA e saúde disponível.
+- Rollback desse backup com bloqueio exclusivo, backup preventivo backup_20261128T223145Z_3261887, retorno 0, manutenção INATIVA, saúde disponível e login HTTP 200.
+- Drenagem web real, timeout operacional, falhas críticas e backup independente ainda pendentes.
