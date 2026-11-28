@@ -1,5 +1,7 @@
 <?php
 declare(strict_types=1);
+$vendor=dirname(__DIR__).'/vendor/autoload.php';
+if(is_file($vendor))require_once $vendor;
 spl_autoload_register(static function (string $classe): void {
     $prefixo = 'Fulcrum\\';
     if (!str_starts_with($classe, $prefixo)) return;

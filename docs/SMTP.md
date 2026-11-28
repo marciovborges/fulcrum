@@ -1,0 +1,2 @@
+# Transporte SMTP
+Dependência PHPMailer via Composer, sem framework. Executar composer install --no-dev após gerar e revisar composer.lock em ambiente de desenvolvimento; manter vendor no diretório privado. Configurar SMTP_HOST, SMTP_PORTA, SMTP_SEGURANCA (tls ou ssl), SMTP_USUARIO, SMTP_SENHA, SMTP_REMETENTE, SMTP_NOME no .env privado. Certificados TLS devem ser válidos. Não publicar credenciais. RECUPERACAO_HABILITADA=false até integração e teste. APP_URL deve ser origem HTTPS fixa. Não há envio automático nesta etapa. Dependência e envio ainda não testados.
