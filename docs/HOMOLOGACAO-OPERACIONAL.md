@@ -62,3 +62,6 @@ Teste isolado retornou 1 com mensagem de timeout, manutenção ATIVA, saúde dis
 
 ### Backup independente integrado — 28/11/2026
 Commit cd27a0e: cinco scripts com sintaxe aprovada, nove testes automatizados aprovados. Backup backup_20261128T224204Z_3330475 com bloqueio exclusivo, cinco hashes OK, retorno 0, manutenção INATIVA, saúde disponível e login HTTP 200. Pendentes: exclusão efetiva dos marcadores no arquivo tar, disputa entre operações administrativas, restauração do arquivo completo, criptografia e cópia externa.
+
+### Verificação complementar — 28/11/2026
+Backup backup_20261128T224204Z_3330475: cinco hashes OK, gzip e tar legíveis, marcadores operacionais ausentes, arquivos modo 600. Cron disponível via alias, sem tarefas cadastradas; relógio UTC. GPG, OpenSSL, flock, PHP e timeout disponíveis; rclone e quota não localizados. Cota individual e fuso efetivo do Cron pendentes.
