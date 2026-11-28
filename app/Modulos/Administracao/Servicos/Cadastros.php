@@ -16,8 +16,12 @@ final class Cadastros {
         $id=static function(string $campo)use($dados):int{
             $v=filter_var($dados[$campo]??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);if($v===false)throw new DomainException('Identificador inválido.');return $v;
         };
-        $db->beginTransaction();
+        $bloqueioExterno=false;
         try{
+            if(in_array($acao,['empresa','estado_empresa'],true)){
+                $central->beginTransaction();$bloqueioExterno=true;Limites::bloquear($central,$org);
+            }
+            $db->beginTransaction();
             switch($acao){
                 case 'editar_usuario':
                     $alvo=$id('id');$email=mb_strtolower($texto('email',190));
@@ -30,6 +34,11 @@ final class Cadastros {
                 case 'editar_perfil':
                     $sql='UPDATE perfis SET nome=? WHERE id=?';$args=[$texto('nome',100),$id('id')];break;
                 case 'estado_empresa':
+                    if(($dados['ativo']??'')==='1'){
+                        $q=$db->prepare('SELECT ativa FROM empresas WHERE id=? FOR UPDATE');$q->execute([$id('id')]);$estado=$q->fetchColumn();
+                        if($estado===false)throw new DomainException('Empresa inexistente.');
+                        if((int)$estado===0)Limites::verificar($central,$db,$org,'empresa');
+                    }
                     $sql='UPDATE empresas SET ativa=? WHERE id=?';$args=[($dados['ativo']??'')==='1'?1:0,$id('id')];break;
                 case 'organizacao':
                     $slug=$texto('identificador',100);if(!preg_match('/^[a-z0-9-]+$/D',$slug))throw new DomainException('Identificador inválido.');
@@ -39,8 +48,10 @@ final class Cadastros {
                     if(!filter_var($email,FILTER_VALIDATE_EMAIL)||!is_string($senha)||strlen($senha)<12||strlen($senha)>72)throw new DomainException('E-mail ou senha inválidos.');
                     $sql='INSERT INTO usuarios(nome,email,senha_hash) VALUES(?,?,?)';$args=[$texto('nome'),$email,password_hash($senha,PASSWORD_DEFAULT)];break;
                 case 'vinculo_organizacao':
+                    Limites::bloquear($central,$id('organizacao_id'));Limites::verificar($central,$db,$id('organizacao_id'),'usuario');
                     $sql='INSERT INTO usuarios_organizacoes(usuario_id,organizacao_id,administrador) VALUES(?,?,?)';$args=[$id('usuario_id'),$id('organizacao_id'),($dados['administrador']??'')==='1'?1:0];break;
                 case 'empresa':
+                    Limites::verificar($central,$db,$org,'empresa');
                     $sql='INSERT INTO empresas(nome) VALUES(?)';$args=[$texto('nome')];break;
                 case 'perfil':
                     $sql='INSERT INTO perfis(nome) VALUES(?)';$args=[$texto('nome',100)];break;
@@ -55,7 +66,7 @@ final class Cadastros {
             }
             $db->prepare($sql)->execute($args);
             Permissoes::auditar($db,$usuario,$acao,'Cadastro administrativo realizado');
-            $db->commit();
-        }catch(Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
+            $db->commit();if($bloqueioExterno)$central->commit();
+        }catch(Throwable $e){if($db->inTransaction())$db->rollBack();if($bloqueioExterno&&$central->inTransaction())$central->rollBack();throw $e;}
     }
 }
