@@ -22,3 +22,6 @@ body.aplicacao{--largura-menu:240px}body.aplicacao.menu-recolhido{--largura-menu
 .evolucao meter{display:block;width:100%;height:12px;margin-top:5px}.evolucao meter.receita::-webkit-meter-optimum-value{background:#237b80}.evolucao meter.despesa::-webkit-meter-optimum-value{background:#64748b}.evolucao{width:100%}
 
 @media print{.lateral,.alternar-menu,.breadcrumb,.acoes-relatorios,main form,main a[href*="formato=csv"]{display:none!important}body.aplicacao{display:block!important;background:white!important}main.conteudo{margin:0!important;padding:0!important;width:100%!important;color:black!important}table{width:100%;border-collapse:collapse}tr{break-inside:avoid}th,td{border:1px solid #bbb;padding:6px}thead{display:table-header-group}}
+
+/* Recolhimento integral: somente o controle de expansão permanece. */
+@media screen{body.aplicacao.menu-recolhido{--largura-menu:0px;grid-template-columns:minmax(0,1fr)}body.aplicacao.menu-recolhido .lateral{display:none}body.aplicacao.menu-recolhido .alternar-menu{left:0;transform:translateY(-50%);border-radius:0 8px 8px 0}body.aplicacao.menu-recolhido .conteudo{padding-left:36px}}
