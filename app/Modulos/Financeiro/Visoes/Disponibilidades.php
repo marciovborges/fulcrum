@@ -1,0 +1,25 @@
+<?php
+declare(strict_types=1);
+namespace Fulcrum\Modulos\Financeiro\Visoes;
+use Fulcrum\Nucleo\ProtecaoCsrf;
+final class Disponibilidades {
+ private static function e($v):string{return htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');}
+ private static function form(string $a,int $e):string{return '<form method="post" action="/financeiro/disponibilidades"><input type="hidden" name="csrf" value="'.self::e(ProtecaoCsrf::token()).'"><input type="hidden" name="acao" value="'.$a.'"><input type="hidden" name="empresa_id" value="'.$e.'">';}
+ private static function contas(array $ls,string $campo):string{$h='<label>'.self::e($campo).'<select name="'.$campo.'" required><option value="">Selecione</option>';foreach($ls as $l)if($l['ativa'])$h.='<option value="'.(int)$l['id'].'">'.self::e($l['nome']).'</option>';return $h.'</select></label>';}
+ public static function renderizar(\PDO $db,array $emp,array $ed,array $ls,string $data):string{
+  $h='<p><a href="/financeiro">Voltar ao financeiro</a></p><form method="get"><label>Data de referência<input type="date" name="data" value="'.self::e($data).'" required></label><button>Consultar</button></form>';
+  $nomes=array_column($emp,'nome','id');$edit=array_map('intval',array_column($ed,'id'));$faltam=0;$total=0;
+  foreach($ls as $l){if($l['saldo']===null){$faltam++;continue;}$v=(string)$l['saldo'];$neg=str_starts_with($v,'-');$total+=($neg?-1:1)*\Fulcrum\Modulos\Financeiro\Servicos\Titulos::centavos(ltrim($v,'-'));}
+  $h.='<p>'.($faltam?'Subtotal conhecido ('.$faltam.' contas sem saldo disponível): ':'Saldo consolidado: ').'R$ '.($total<0?'-':'').self::e(\Fulcrum\Modulos\Financeiro\Servicos\Titulos::decimal(abs($total))).'</p>';
+  foreach($ls as $l){$id=(int)$l['empresa_id'];$h.='<section class="painel"><h3>'.self::e($nomes[$id]??'').' — '.self::e($l['nome']).'</h3><p>Saldo: '.($l['saldo']===null?'Não disponível':'R$ '.self::e($l['saldo'])).'</p>';
+   if($l['data_base']===null&&$l['ativa']&&in_array($id,$edit,true))$h.=self::form('abertura',$id).'<input type="hidden" name="conta_id" value="'.(int)$l['id'].'"><label>Data de abertura<input type="date" name="data" required></label><label>Saldo inicial<input type="number" step="0.01" name="valor" required></label><button>Registrar abertura</button></form>';
+   $h.='</section>';
+  }
+  foreach($ed as $e){$id=(int)$e['id'];$contas=array_filter($ls,static fn($l)=>(int)$l['empresa_id']===$id);$h.='<section class="painel"><h3>Transferências — '.self::e($e['nome']).'</h3>'.self::form('transferir',$id).self::contas($contas,'origem').self::contas($contas,'destino').'<label>Data<input type="date" name="data" required></label><label>Valor<input type="number" name="valor" min="0.01" step="0.01" required></label><button>Transferir</button></form>';
+   $s=$db->prepare('SELECT t.id,t.data_movimento,t.valor,a.nome origem,b.nome destino FROM transferencias_financeiras t JOIN contas_financeiras a ON a.id=t.conta_origem_id AND a.empresa_id=t.empresa_id JOIN contas_financeiras b ON b.id=t.conta_destino_id AND b.empresa_id=t.empresa_id WHERE t.empresa_id=? AND t.estorno_de IS NULL AND NOT EXISTS(SELECT 1 FROM transferencias_financeiras x WHERE x.estorno_de=t.id) ORDER BY t.data_movimento DESC,t.id DESC LIMIT 200');$s->execute([$id]);
+   foreach($s->fetchAll(\PDO::FETCH_ASSOC) as $t)$h.='<details><summary>'.self::e($t['data_movimento'].' '.$t['origem'].' → '.$t['destino'].' R$ '.$t['valor']).'</summary>'.self::form('estorno',$id).'<input type="hidden" name="estorno_id" value="'.(int)$t['id'].'"><label>Data do estorno<input type="date" name="data" required></label><button>Confirmar estorno</button></form></details>';
+   $h.='</section>';
+  }
+  return $h;
+ }
+}

@@ -217,6 +217,39 @@ $r->adicionar('GET','/financeiro/extrato',static function():void{
     }catch(DomainException $e){http_response_code(400);pagina('Consulta recusada','<a href="/financeiro">Voltar</a>');}
     catch(Throwable $e){error_log('[Fulcrum] Falha no extrato');http_response_code(503);pagina('Serviço indisponível','<a href="/financeiro">Voltar</a>');}
 });
+$r->adicionar('GET','/financeiro/disponibilidades',static function():void{
+ if(!Autenticacao::autenticado())ir('/login');
+ try{
+ $c=BancoDados::central();$u=(int)$_SESSION['usuario_id'];$o=(int)($_SESSION['organizacao_id']??0);
+ [$db,$emp]=\Fulcrum\Modulos\Financeiro\Servicos\CadastrosBasicos::contexto($c,$u,$o,'financeiro.consultar');
+ [, $ed]=\Fulcrum\Modulos\Financeiro\Servicos\CadastrosBasicos::contexto($c,$u,$o,'financeiro.editar');
+ if(!$emp)throw new DomainException('Sem empresa autorizada.');
+ $ed=array_values(array_filter($ed,static fn($e)=>in_array((int)$e['id'],array_map('intval',array_column($emp,'id')),true)));
+ $d=$_GET['data']??date('Y-m-d');if(!is_string($d))throw new DomainException('Data inválida.');
+ $ls=\Fulcrum\Modulos\Financeiro\Servicos\Disponibilidades::saldos($c,$u,$o,$d);
+ pagina('Disponibilidades financeiras',\Fulcrum\Modulos\Financeiro\Visoes\Disponibilidades::renderizar($db,$emp,$ed,$ls,$d));
+ }catch(DomainException $e){http_response_code(400);pagina('Consulta recusada','<a href="/financeiro">Voltar</a>');}
+ catch(Throwable $e){error_log('[Fulcrum] Falha nas disponibilidades');http_response_code(503);pagina('Serviço indisponível','<a href="/financeiro">Voltar</a>');}
+});
+$r->adicionar('POST','/financeiro/disponibilidades',static function():void{
+ if(!Autenticacao::autenticado()){http_response_code(401);return;}
+ if(!ProtecaoCsrf::validar(is_string($_POST['csrf']??null)?$_POST['csrf']:null)){http_response_code(403);return;}
+ try{
+ $c=BancoDados::central();$u=(int)$_SESSION['usuario_id'];$o=(int)($_SESSION['organizacao_id']??0);
+ $id=static function(string $k):int{$v=filter_var($_POST[$k]??null,FILTER_VALIDATE_INT);if(!$v||$v<1)throw new DomainException('Identificador inválido.');return $v;};
+ $e=$id('empresa_id');[, $emp]=\Fulcrum\Modulos\Financeiro\Servicos\CadastrosBasicos::contexto($c,$u,$o,'financeiro.consultar');
+ if(!in_array($e,array_map('intval',array_column($emp,'id')),true))throw new DomainException('Empresa não autorizada.');
+ $d=$_POST['data']??null;$v=$_POST['valor']??'';if(!is_string($d)||!is_string($v))throw new DomainException('Dados inválidos.');
+ switch($_POST['acao']??''){
+ case 'abertura':\Fulcrum\Modulos\Financeiro\Servicos\Disponibilidades::saldoInicial($c,$u,$o,$e,$id('conta_id'),$d,$v);break;
+ case 'transferir':\Fulcrum\Modulos\Financeiro\Servicos\Disponibilidades::transferir($c,$u,$o,$e,$id('origem'),$id('destino'),$d,$v);break;
+ case 'estorno':\Fulcrum\Modulos\Financeiro\Servicos\Disponibilidades::transferir($c,$u,$o,$e,0,0,$d,'0',$id('estorno_id'));break;
+ default:throw new DomainException('Operação inválida.');
+ }
+ ir('/financeiro/disponibilidades');
+ }catch(DomainException $e){http_response_code(400);pagina('Operação recusada','<p>'.htmlspecialchars($e->getMessage(),ENT_QUOTES,'UTF-8').'</p><a href="/financeiro/disponibilidades">Voltar</a>');}
+ catch(Throwable $e){error_log('[Fulcrum] Falha ao gravar disponibilidades');http_response_code(409);pagina('Operação não concluída','<a href="/financeiro/disponibilidades">Voltar</a>');}
+});
 $r->adicionar('POST','/sair',static function():void{
     if(!ProtecaoCsrf::validar(is_string($_POST['csrf']??null)?$_POST['csrf']:null)){http_response_code(403);return;}
     Sessao::encerrar();ir('/login');
