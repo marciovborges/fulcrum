@@ -29,11 +29,24 @@ aplicar(){
   if [ -f "$origem/fulcrum_app/$f" ]; then cp "$origem/fulcrum_app/$f" "$APP/$f" || return 1
   else rm -f -- "$APP/$f" || return 1; fi
  done
- mkdir -p "$PUB/assets"
- rsync -a --delete "$origem/public_html/fulcrum/assets/" "$PUB/assets/" || return 1
+ mkdir -p "$PUB/assets" || return 1
+ rsync -a --chmod=D755,F644 --delete "$origem/public_html/fulcrum/assets/" "$PUB/assets/" || return 1
  cp "$origem/public_html/fulcrum/index.php" "$PUB/index.php" || return 1
+ chmod 644 "$PUB/index.php" || return 1
 }
-saude(){ curl --fail --silent --show-error --max-time 20 https://fulcrum.mxminformatica.com.br/saude | grep -q '"estado":"disponivel"'; }
+saude(){
+ url=https://fulcrum.mxminformatica.com.br
+ curl --fail --silent --show-error --max-time 20 "$url/saude" > "$TMP/saude.json" || return 1
+ grep -q '"estado":"disponivel"' "$TMP/saude.json" || return 1
+ for recurso in css/estilo.css js/interface.js; do
+  hash=$(sha256sum "$PUB/assets/$recurso") || return 1
+  hash=${hash%% *}
+  versao=$(printf '%s' "$hash" | cut -c1-16)
+  tipo=$(curl --fail --silent --show-error --max-time 20 -o "$TMP/recurso" -w '%{content_type}' "$url/assets/$recurso?v=$versao") || return 1
+  case "$recurso:$tipo" in css/*:text/css*|js/*:application/javascript*|js/*:application/x-javascript*|js/*:text/javascript*) ;; *) echo "Tipo invalido: $recurso" >&2; return 1;; esac
+  cmp -s "$PUB/assets/$recurso" "$TMP/recurso" || { echo "Recurso HTTP divergente: $recurso" >&2; return 1; }
+ done
+}
 extrair(){
  b="$1"
  (cd "$b" && sha256sum -c SHA256SUMS) || return 1
