@@ -364,7 +364,7 @@ $r->adicionar('GET','/plataforma',static function():void{
   $f.='<section class="painel"><h3>Personalização da organização</h3>'.$form('personalizar_organizacao').'<label>Organização<select name="id" required>';foreach($d['organizacoes'] as $o)$f.='<option value="'.(int)$o['id'].'">'.htmlspecialchars($o['nome'],ENT_QUOTES,'UTF-8').'</option>';
   $f.='</select></label><label>Nome de exibição (vazio para restaurar o original)<input name="nome_exibicao" maxlength="120"></label><button>Salvar</button></form></section>';
   $msg=htmlspecialchars((string)($_SESSION['mensagem_plataforma']??''),ENT_QUOTES,'UTF-8');unset($_SESSION['mensagem_plataforma']);
-  pagina('Administração da plataforma','<p><a href="/plataforma/provisionamento">Verificar provisionamento</a></p>'.($msg!==''?'<p role="status">'.$msg.'</p>':'').$h.$f);
+  pagina('Administração da plataforma','<p><a href="/plataforma/provisionamento">Verificar provisionamento</a> · <a href="/plataforma/auditoria">Auditoria e indicadores</a></p>'.($msg!==''?'<p role="status">'.$msg.'</p>':'').$h.$f);
  }catch(DomainException $e){http_response_code(403);pagina('Acesso negado','<p>Acesso restrito à administração da plataforma.</p>');}
  catch(Throwable $e){error_log('[Fulcrum] Falha na plataforma');http_response_code(503);pagina('Plataforma','<p>Serviço indisponível.</p>');}
 });
@@ -377,6 +377,17 @@ $r->adicionar('GET','/plataforma/provisionamento',static function():void{
  $id=filter_var($_GET['organizacao_id']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
  if($id!==false&&$id!==null){try{$v=\Fulcrum\Modulos\Administracao\Servicos\Provisionamento::verificar($db,$u,$id);$h.='<section class="painel"><h2>Organização #'.$id.'</h2><p>'.($v['conexao']?'Conexão estabelecida.':'Conexão indisponível. Revise a configuração privada.').'</p><p>'.($v['faltantes']?'Tabelas não verificadas: '.htmlspecialchars(implode(', ',$v['faltantes']),ENT_QUOTES,'UTF-8'):'Todas as tabelas esperadas estão presentes.').'</p></section>';}catch(Throwable $e){$h.='<p>Não foi possível verificar a organização.</p>';}}
  pagina('Provisionamento',$h);
+});
+$r->adicionar('GET','/plataforma/auditoria',static function():void{
+ if(!Autenticacao::autenticado())ir('/login');
+ $db=BancoDados::central();$u=(int)$_SESSION['usuario_id'];if(!Permissoes::plataforma($db,$u)){http_response_code(403);return;}
+ try{
+ $h='<section class="painel"><h3>Indicadores administrativos</h3><ul>';
+ foreach(['Organizações ativas'=>'SELECT COUNT(*) FROM organizacoes WHERE ativa=1','Organizações suspensas'=>'SELECT COUNT(*) FROM organizacoes WHERE ativa=0','Usuários ativos'=>'SELECT COUNT(*) FROM usuarios WHERE ativo=1','Assinaturas ativas e vigentes'=>"SELECT COUNT(*) FROM assinaturas WHERE estado='ATIVA' AND inicio<=CURRENT_DATE AND (fim IS NULL OR fim>=CURRENT_DATE)"] as $n=>$sql)$h.='<li>'.$n.': '.(int)$db->query($sql)->fetchColumn().'</li>';
+ $h.='</ul></section><section class="painel"><h3>Últimos 200 eventos administrativos</h3><div class="tabela-rolagem"><table><thead><tr><th>Data</th><th>Usuário</th><th>Ação</th></tr></thead><tbody>';
+ foreach($db->query('SELECT a.criado_em,a.usuario_id,a.acao FROM auditoria a ORDER BY a.id DESC LIMIT 200') as $l){$h.='<tr>';foreach($l as $v)$h.='<td>'.htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8').'</td>';$h.='</tr>';}
+ pagina('Auditoria da plataforma',$h.'</tbody></table></div></section>');
+ }catch(Throwable $e){http_response_code(503);pagina('Auditoria','<p>Consulta indisponível.</p>');}
 });
 $r->adicionar('POST','/plataforma',static function():void{
  if(!Autenticacao::autenticado())ir('/login');
