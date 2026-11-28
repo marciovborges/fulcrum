@@ -355,6 +355,8 @@ $r->adicionar('GET','/plataforma',static function():void{
   $f.='</select></label><label>Estado<select name="ativo"><option value="1">Ativo</option><option value="0">Inativo</option></select></label><button>Salvar</button></form></section>';
   $f.='<section class="painel"><h3>Estado da assinatura</h3>'.$form('estado_assinatura').'<label>Assinatura<select name="id" required>';foreach($d['assinaturas'] as $a)if($a['estado']!=='ENCERRADA')$f.='<option value="'.(int)$a['id'].'">'.htmlspecialchars($a['organizacao'].' / '.$a['plano'].' / '.$a['inicio'],ENT_QUOTES,'UTF-8').'</option>';
   $f.='</select></label><label>Estado<select name="estado"><option>ATIVA</option><option>SUSPENSA</option><option>ENCERRADA</option></select></label><button>Salvar</button></form></section></div>';
+  $f.='<section class="painel"><h3>Estado da organização</h3>'.$form('estado_organizacao').'<label>Organização<select name="id" required>';foreach($d['organizacoes'] as $o)$f.='<option value="'.(int)$o['id'].'">'.htmlspecialchars($o['nome'],ENT_QUOTES,'UTF-8').'</option>';
+  $f.='</select></label><label>Estado<select name="ativo"><option value="1">Ativa</option><option value="0">Suspensa</option></select></label><button>Salvar</button></form></section>';
   $msg=htmlspecialchars((string)($_SESSION['mensagem_plataforma']??''),ENT_QUOTES,'UTF-8');unset($_SESSION['mensagem_plataforma']);
   pagina('Administração da plataforma',($msg!==''?'<p role="status">'.$msg.'</p>':'').$h.$f);
  }catch(DomainException $e){http_response_code(403);pagina('Acesso negado','<p>Acesso restrito à administração da plataforma.</p>');}

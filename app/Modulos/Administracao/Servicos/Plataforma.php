@@ -21,6 +21,10 @@ final class Plataforma {
     if($nome===''||mb_strlen($nome)>120||!is_string($valor)||!preg_match('/^\d{1,13}(?:\.\d{1,2})?$/D',$valor))throw new DomainException('Nome ou mensalidade inválida.');
     $e=$inteiro($d['limite_empresas']??null);$us=$inteiro($d['limite_usuarios']??null);
     $db->prepare('INSERT INTO planos(nome,limite_empresas,limite_usuarios,mensalidade) VALUES(?,?,?,?)')->execute([$nome,$e,$us,$valor]);$id=(int)$db->lastInsertId();
+   }elseif($acao==='estado_organizacao'){
+    $id=$inteiro($d['id']??null);$estado=$d['ativo']??null;if(!in_array($estado,['0','1'],true))throw new DomainException('Estado inválido.');
+    $q=$db->prepare('SELECT id FROM organizacoes WHERE id=? FOR UPDATE');$q->execute([$id]);if(!$q->fetchColumn())throw new DomainException('Organização inexistente.');
+    $db->prepare('UPDATE organizacoes SET ativa=? WHERE id=?')->execute([$estado,$id]);
    }elseif($acao==='estado_plano'){
     $id=$inteiro($d['id']??null);$estado=$d['ativo']??null;if(!in_array($estado,['0','1'],true))throw new DomainException('Estado inválido.');
     $q=$db->prepare('SELECT id FROM planos WHERE id=? FOR UPDATE');$q->execute([$id]);if(!$q->fetchColumn())throw new DomainException('Plano inexistente.');

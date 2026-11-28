@@ -7,7 +7,7 @@ final class Permissoes {
         $s=$db->prepare('SELECT 1 FROM usuarios WHERE id=? AND ativo=1 AND administrador_plataforma=1');$s->execute([$usuario]);return (bool)$s->fetchColumn();
     }
     public static function organizacao(PDO $db,int $usuario,int $org): bool {
-        $s=$db->prepare('SELECT 1 FROM usuarios_organizacoes v JOIN usuarios u ON u.id=v.usuario_id JOIN organizacoes o ON o.id=v.organizacao_id WHERE v.usuario_id=? AND v.organizacao_id=? AND v.ativo=1 AND v.administrador=1 AND u.ativo=1 AND o.ativa=1');$s->execute([$usuario,$org]);return (bool)$s->fetchColumn();
+        $s=$db->prepare("SELECT 1 FROM usuarios_organizacoes v JOIN usuarios u ON u.id=v.usuario_id JOIN organizacoes o ON o.id=v.organizacao_id WHERE v.usuario_id=? AND v.organizacao_id=? AND v.ativo=1 AND v.administrador=1 AND u.ativo=1 AND o.ativa=1 AND (NOT EXISTS (SELECT 1 FROM assinaturas ax WHERE ax.organizacao_id=o.id) OR EXISTS (SELECT 1 FROM assinaturas av WHERE av.organizacao_id=o.id AND av.estado='ATIVA' AND av.inicio<=CURRENT_DATE AND (av.fim IS NULL OR av.fim>=CURRENT_DATE)))");$s->execute([$usuario,$org]);return (bool)$s->fetchColumn();
     }
     public static function empresa(PDO $central,int $usuario,int $org,int $empresa,string $permissao): bool {
         $db=ContextoEmpresa::banco($central,$usuario,$org);
