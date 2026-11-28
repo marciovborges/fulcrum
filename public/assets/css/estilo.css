@@ -38,3 +38,7 @@ body.aplicacao{--largura-menu:240px}body.aplicacao.menu-recolhido{--largura-menu
 .lateral nav .menu-subitens a{font-size:13px;min-height:34px;padding:7px 8px;line-height:1.35}
 .lateral nav a:hover{background:#29465d}.lateral nav a[aria-current=page]{background:#237b80;color:white;font-weight:600}
 .estado-vazio{text-align:center;padding:28px 16px;color:#64748b}.estado-vazio strong{display:block;color:#182d40;font-size:16px}.estado-vazio p{margin:8px 0 0}
+
+/* Alinhamento superior da marca e do cabeçalho da aplicação. */
+@media screen and (min-width:721px){body.aplicacao .conteudo{padding-top:20px}.conteudo header h1{line-height:1.15}}
+.estado-vazio{margin-top:12px}
