@@ -54,3 +54,25 @@ extrair(){
  tar -xzf "$b/arquivos.tar.gz" -C "$TMP/anterior" || return 1
  [ -f "$TMP/anterior/fulcrum_app/bootstrap/iniciar.php" ] && [ -f "$TMP/anterior/public_html/fulcrum/index.php" ] && [ -d "$TMP/anterior/public_html/fulcrum/assets" ]
 }
+
+# Preserva manutencao manual preexistente; falhas deixam o marcador ativo.
+manutencao_iniciar(){
+ MANUTENCAO_PROPRIA=0
+ if [ ! -f "$APP/.manutencao" ]; then
+  touch "$APP/.manutencao" || return 1
+  MANUTENCAO_PROPRIA=1
+ fi
+ manutencao_verificar
+}
+manutencao_verificar(){
+ codigo=$(curl --silent --show-error --max-time 20 -o "$TMP/manutencao.html" -w '%{http_code}' https://fulcrum.mxminformatica.com.br/login) || return 1
+ [ "$codigo" = 503 ] && grep -q 'Manutenção temporária' "$TMP/manutencao.html"
+}
+manutencao_finalizar(){
+ manutencao_verificar || return 1
+ if [ "$MANUTENCAO_PROPRIA" = 1 ]; then rm -f "$APP/.manutencao" || return 1; fi
+}
+# Recusa arquivos anteriores ao mecanismo de bloqueio.
+suporta_manutencao(){
+ grep -Fq "is_file(\$manutencao)" "$1/public_html/fulcrum/index.php"
+}

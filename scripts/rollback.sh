@@ -7,10 +7,16 @@ case "$2" in backup_*) ;; *) exit 1;; esac
 case "$2" in */*|*..*) exit 1;; esac
 B="$DEST/$2"
 extrair "$B"
+suporta_manutencao "$TMP/anterior" || { echo "Backup anterior a barreira de manutencao; rollback recusado." >&2; exit 1; }
+manutencao_iniciar
+sleep 10
+manutencao_verificar
 # Preserva estado atual antes de qualquer retorno.
 sh "$REPO/scripts/backup.sh" --confirmo-escritas-suspensas
 printf '%s\n%s\n' "ROLLBACK_EM_ANDAMENTO" "$B" > "$DEST/ultima-publicacao.txt"
 aplicar "$TMP/anterior"
+manutencao_verificar
 saude
 printf '%s\n%s\n' "ROLLBACK_SEM_COMMIT_IDENTIFICADO" "$B" > "$DEST/ultima-publicacao.txt"
+manutencao_finalizar
 echo "Rollback de arquivos concluido; bancos e .env preservados. Confira compatibilidade das migracoes e testes funcionais."
