@@ -27,3 +27,28 @@ jobs:
         run: composer install --no-interaction --prefer-dist
       - name: Executar testes
         run: sh tests/executar.sh
+  integracao:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      mariadb:
+        image: mariadb:11.8
+        env:
+          MARIADB_ROOT_PASSWORD: fulcrum_ci_local
+        ports:
+          - 3306:3306
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo_mysql, mbstring, sodium, fileinfo
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist
+      - name: Migracoes e integracao comercial
+        env:
+          FULCRUM_CI: '1'
+        run: php tests/integracao_comercial.php
