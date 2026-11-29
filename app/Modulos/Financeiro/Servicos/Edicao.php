@@ -78,6 +78,8 @@ final class Edicao {
                     $reduzir->execute([Titulos::decimal($p['pago']),$e,$p['id']]);
                     Permissoes::auditar($db,$u,'financeiro.reparcelar_parcial','titulo='.$id.' parcela='.$p['id'].' antes='.$p['valor'].' depois='.Titulos::decimal($p['pago']));
                 }
+                $q=$db->prepare('SELECT 1 FROM financeiro_documentos WHERE empresa_id=? AND parcela_id=? LIMIT 1');
+                foreach($livres as $p){$q->execute([$e,$p['id']]);if($q->fetchColumn())throw new DomainException('Parcela com documento vinculado: reparcelamento indisponível até revisão do vínculo.');}
                 $del=$db->prepare('DELETE FROM parcelas_financeiras WHERE empresa_id=? AND id=?');
                 foreach($livres as $p){Permissoes::auditar($db,$u,'financeiro.reparcelar_anterior','titulo='.$id.' parcela='.$p['id'].' valor='.$p['valor'].' vencimento='.$p['vencimento']);$del->execute([$e,$p['id']]);}
                 $ins=$db->prepare('INSERT INTO parcelas_financeiras(empresa_id,titulo_id,numero,vencimento,valor) VALUES(?,?,?,?,?)');

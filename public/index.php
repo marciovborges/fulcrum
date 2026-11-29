@@ -230,6 +230,7 @@ $r->adicionar('POST','/cadastros',static function():void{
 });
 require $raiz.'/app/Modulos/Financeiro/Rotas/edicao.php';
 require $raiz.'/app/Modulos/Comercial/Rotas/documentos.php';
+require $raiz.'/app/Modulos/Financeiro/Rotas/documentos.php';
 $r->adicionar('GET','/financeiro',static function():void{
     if(!Autenticacao::autenticado())ir('/login');
     try{

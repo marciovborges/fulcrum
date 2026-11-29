@@ -1,0 +1,23 @@
+CREATE TABLE financeiro_documentos (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ empresa_id BIGINT UNSIGNED NOT NULL,
+ titulo_id BIGINT UNSIGNED NOT NULL,
+ parcela_id BIGINT UNSIGNED NULL,
+ baixa_id BIGINT UNSIGNED NULL,
+ tipo ENUM('NOTA_FISCAL','FATURA','BOLETO','COMPROVANTE','COBRANCA','OUTRO') NOT NULL,
+ descricao VARCHAR(180) NOT NULL,
+ nome_original VARCHAR(255) NOT NULL,
+ mime VARCHAR(100) NOT NULL,
+ tamanho INT UNSIGNED NOT NULL,
+ sha256 CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ conteudo MEDIUMBLOB NOT NULL,
+ usuario_id BIGINT UNSIGNED NOT NULL,
+ criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ arquivado_em DATETIME NULL,
+ FOREIGN KEY(empresa_id,titulo_id) REFERENCES titulos_financeiros(empresa_id,id),
+ FOREIGN KEY(empresa_id,parcela_id) REFERENCES parcelas_financeiras(empresa_id,id),
+ FOREIGN KEY(empresa_id,baixa_id) REFERENCES baixas_financeiras(empresa_id,id),
+ CHECK(baixa_id IS NULL OR parcela_id IS NOT NULL),
+ INDEX idx_documentos_contrato(empresa_id,titulo_id,arquivado_em),
+ CHECK(tamanho BETWEEN 1 AND 10485760)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
