@@ -73,6 +73,13 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  $h.='<details><summary>Histórico de cobranças (até 60)</summary>';
  foreach($s->fetchAll(PDO::FETCH_ASSOC) as $x)$h.='<p>'.$esc($x['competencia']).' — título #'.(int)$x['titulo_id'].' — R$ '.$esc($x['valor']).' — '.($x['cancelado']?'Cancelado':'Emitido').'</p>';
  $h.='</details>';
+ $s=$db->prepare('SELECT termino_anterior,termino_novo,motivo,criado_em FROM contratos_renovacoes WHERE empresa_id=? AND contrato_id=? ORDER BY id DESC LIMIT 50');$s->execute([$e,$id]);
+ $h.='<details><summary>Histórico de renovações</summary>';
+ foreach($s->fetchAll(PDO::FETCH_ASSOC) as $x)$h.='<p>'.$esc($x['criado_em']).' — '.$esc($x['termino_anterior']).' → '.$esc($x['termino_novo']??'Indeterminado').' — '.$esc($x['motivo']).'</p>';
+ $h.='</details>';
+ if($editar&&$v['termino']!==null&&in_array($v['situacao'],['ATIVO','SUSPENSO'],true)){
+ $h.='<details><summary>Renovar contrato</summary>'.$form('renovar',$id).'<label>Novo término (vazio para prazo indeterminado)<input type="date" name="termino_novo"></label><label>Motivo<textarea name="motivo" maxlength="250" required></textarea></label>'.$anexo.'<p>A renovação não reativa contratos suspensos nem altera cobranças emitidas.</p><label><input type="checkbox" name="confirmar" value="1" required> Confirmo a nova vigência.</label><button>Renovar</button></form></details>';
+ }
  $h.='<details><summary>Documentos e anexos</summary>';
  foreach(\Fulcrum\Modulos\Comercial\Servicos\Documentos::listar($c,$u,$o,$e,$id) as $doc){
  $did=(int)$doc['id'];$h.='<p>'.$esc($doc['nome_original']).' — '.$esc($doc['tipo']).' — '.$esc($doc['descricao']).' — '.($doc['arquivado_em']?'Arquivado':'Ativo').' <a href="/comercial/documentos/baixar?empresa='.$e.'&amp;contrato='.$id.'&amp;documento='.$did.'">Baixar</a></p>';
@@ -111,6 +118,11 @@ $r->adicionar('POST','/comercial/contratos',static function():void{
  \Fulcrum\Nucleo\Permissoes::auditar($db,$u,'comercial.'.$acao,'empresa='.$e.' data='.$data);
  $db->commit();
  }catch(\Throwable $x){if($db->inTransaction())$db->rollBack();throw $x;}
+ }
+ elseif($acao==='renovar'&&$id){
+ if(($_POST['confirmar']??'')!=='1')throw new DomainException('Confirme a renovação.');
+ $fim=(string)($_POST['termino_novo']??'');
+ Contratos::renovar($c,$u,$o,$e,$id,$fim===''?null:$fim,(string)($_POST['motivo']??''),\Fulcrum\Modulos\Comercial\Servicos\Documentos::opcional($_FILES['arquivo']??[],$_POST));
  }
  elseif($acao==='situacao'&&$id){if(($_POST['confirmar']??'')!=='1')throw new DomainException('Confirme a alteração.');Contratos::situacao($c,$u,$o,$e,$id,(string)($_POST['situacao']??''),(string)($_POST['motivo']??''));}
  elseif($acao==='reajustar'&&$id)Contratos::reajustar($c,$u,$o,$e,$id,(string)($_POST['competencia']??''),(string)($_POST['valor']??''));
