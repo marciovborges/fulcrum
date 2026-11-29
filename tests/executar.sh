@@ -2,4 +2,4 @@
 set -eu
 cd "$(dirname "$0")/.."
 find app bootstrap public tests scripts -type f -name '*.php' | while IFS= read -r arquivo; do php -l "$arquivo" >/dev/null || exit 1; done
-for teste in verificar contexto financeiro totp seguranca menu contratos; do php "tests/$teste.php"; done
+for teste in verificar contexto financeiro totp seguranca menu contratos parcelamento; do php "tests/$teste.php"; done
