@@ -48,4 +48,25 @@ $db->exec("INSERT INTO contratos_situacoes(empresa_id,contrato_id,anterior,nova,
 conferir(Cobrancas::pendencias($db,2,$hoje)['contagens']['REVISAO']===1,'Suspensao exige revisao');
 conferir(Cobrancas::processar($db,1,2,2,$mes,$hoje,true)===null,'Lote bloqueia suspensao anterior');
 conferir((int)$db->query('SELECT COUNT(*) FROM contratos_cobrancas')->fetchColumn()===1,'Sem gravacoes indevidas');
+// Mantém o contrato bloqueado até iniciar dois processos independentes.
+$db->beginTransaction();
+$db->query('SELECT id FROM contratos WHERE empresa_id=1 AND id=1 FOR UPDATE')->fetchColumn();
+$processos=[];
+try{
+ for($n=0;$n<2;$n++){
+  $p=proc_open([PHP_BINARY,__DIR__.'/concorrencia_cobrancas_worker.php'],[0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']],$pipes);
+  if(!is_resource($p))throw new RuntimeException('Falha ao iniciar worker');
+  fclose($pipes[0]);$processos[]=[$p,$pipes];
+ }
+ usleep(500000);
+ $db->commit();
+ $resultados=[];
+ foreach($processos as [$p,$pipes]){
+  $saida=stream_get_contents($pipes[1]);$erro=stream_get_contents($pipes[2]);fclose($pipes[1]);fclose($pipes[2]);
+  conferir(proc_close($p)===0,'Worker falhou: '.$erro);$resultados[]=trim($saida);
+ }
+ sort($resultados);
+ conferir($resultados===['EMITIDA','IGNORADA'],'Resultado concorrente inesperado');
+ conferir((int)$db->query("SELECT COUNT(*) FROM contratos_cobrancas WHERE empresa_id=1 AND contrato_id=1 AND competencia='2026-02-01'")->fetchColumn()===1,'Duplicidade concorrente');
+}finally{if($db->inTransaction())$db->rollBack();}
 echo "Integracao comercial: OK\n";
