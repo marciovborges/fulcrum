@@ -7,6 +7,16 @@ try{
  $id=filter_var($argv[1]??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
  $modo=$argv[2]??'';
  if(!$id||!in_array($modo,['--verificar','--aplicar'],true))throw new RuntimeException('Argumentos invalidos');
+ if($modo==='--aplicar'){
+  $app=realpath((string)getenv('FULCRUM_MIGRACAO_APP'));
+  $backup=realpath((string)getenv('FULCRUM_MIGRACAO_BACKUP'));
+  $candidato=realpath(dirname(__DIR__));
+  if(!$app||!$backup||!$candidato||basename($app)!=='fulcrum_app'||dirname($backup)!==dirname($app).'/fulcrum_backups'||dirname(dirname($candidato))!==dirname($backup)||basename($candidato)!=='candidato'||!is_file($app.'/.manutencao')||!is_file($backup.'/SHA256SUMS'))throw new RuntimeException('Contexto operacional ausente');
+  $fd=fopen('php://fd/9','r');
+  $trava=stat($app.'/.requisicoes.lock');
+  $herdada=$fd?fstat($fd):false;
+  if(!$trava||!$herdada||$trava['ino']!==$herdada['ino']||$trava['dev']!==$herdada['dev']||!flock($fd,LOCK_EX|LOCK_NB))throw new RuntimeException('Trava exclusiva ausente');
+ }
  $p='DB_ORG_'.$id.'_';
  if(Ambiente::obter($p.'NOME')===Ambiente::obter('DB_CENTRAL_NOME'))throw new RuntimeException('Banco invalido');
  $db=BancoDados::conectar(Ambiente::obter($p.'HOST'),(int)Ambiente::obter($p.'PORTA','3306'),Ambiente::obter($p.'NOME'),Ambiente::obter($p.'USUARIO'),Ambiente::obter($p.'SENHA'));

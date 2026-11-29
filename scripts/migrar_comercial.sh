@@ -1,6 +1,7 @@
 #!/bin/sh
 set -eu
 umask 077
+[ "$#" -eq 2 ] || { echo "Uso: migrar_comercial.sh --verificar|--confirmo-manutencao ID" >&2; exit 2; }
 modo="$1"
 org="$2"
 case "$modo" in --verificar|--confirmo-manutencao) ;; *) exit 2;; esac
@@ -24,5 +25,5 @@ B=$(sed -n 's/^Backup concluido: //p' "$TMP/backup.log")
 case "$B" in "$DEST"/backup_*) ;; *) exit 1;; esac
 (cd "$B" && sha256sum -c SHA256SUMS)
 manutencao_verificar
-php "$TMP/candidato/scripts/migrar_comercial.php" "$org" --aplicar
+FULCRUM_MIGRACAO_APP="$APP" FULCRUM_MIGRACAO_BACKUP="$B" php "$TMP/candidato/scripts/migrar_comercial.php" "$org" --aplicar
 echo "Migracoes concluidas. Manutencao preservada para publicacao e verificacao."

@@ -25,6 +25,13 @@ jobs:
           php -r 'foreach (["pdo", "pdo_mysql", "pdo_sqlite", "mbstring", "sodium", "fileinfo"] as $e) { if (!extension_loaded($e)) { fwrite(STDERR, "Extensao ausente: $e\n"); exit(1); } }'
       - name: Instalar dependencias
         run: composer install --no-interaction --prefer-dist
+      - name: Validar scripts operacionais
+        run: |
+          for arquivo in scripts/*.sh tests/*.sh; do sh -n "$arquivo"; done
+          if php scripts/migrar_comercial.php 1 --aplicar; then
+            echo "Executor aceitou chamada desprotegida"
+            exit 1
+          fi
       - name: Executar testes
         run: sh tests/executar.sh
   integracao:
