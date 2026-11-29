@@ -1,0 +1,22 @@
+name: Validacao Fulcrum
+on:
+  push:
+    branches: ['desenvolvimento/**']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verificar PHP e extensoes
+        run: |
+          php -v
+          php -r 'foreach (["pdo", "pdo_mysql", "pdo_sqlite", "mbstring", "sodium", "fileinfo"] as $e) { if (!extension_loaded($e)) { fwrite(STDERR, "Extensao ausente: $e\n"); exit(1); } }'
+      - name: Instalar dependencias
+        run: composer install --no-interaction --prefer-dist
+      - name: Executar testes
+        run: sh tests/executar.sh

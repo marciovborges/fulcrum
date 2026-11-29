@@ -1,0 +1,2 @@
+# Validação contínua
+Workflow de lint e testes em pushes da branch de desenvolvimento e pull requests. Não utiliza segredos, não publica aplicação nem conecta aos bancos de clientes. O runner utiliza PHP disponível na imagem Ubuntu; a homologação específica em PHP 8.2 e MariaDB permanece necessária. A execução depende de GitHub Actions habilitado e permissões do repositório. Consulte o resultado antes de publicar.
