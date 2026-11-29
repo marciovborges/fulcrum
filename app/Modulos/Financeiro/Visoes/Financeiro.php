@@ -11,8 +11,10 @@ final class Financeiro {
         return $h.'</select></label>';
     }
     private static function periodicidade():string{return '<label>Periodicidade<select name="modo"><option value="mensal">Mensal</option><option value="semanal">Semanal</option><option value="quinzenal">Quinzenal (15 dias)</option><option value="intervalo">Intervalo personalizado</option><option value="prazos">Prazos negociados</option><option value="datas">Datas e valores individuais</option></select></label><label>Intervalo personalizado (dias)<input name="intervalo" type="number" min="1" max="365" value="30"></label><label>Prazos em dias a partir da data-base (ex.: 30/60/90)<input name="prazos"></label><label>Parcelas individuais (uma por linha: AAAA-MM-DD;valor)<textarea name="parcelas_personalizadas" rows="5" placeholder="2026-12-10;500,00"></textarea></label><div class="previa-parcelas"></div><button type="button" class="gerar-previa">Gerar prévia editável</button>'; }
-    public static function renderizar(\PDO $db,array $empresas,array $editaveis,array $parcelas,string $natureza,int $pagina=1,bool $mais=false):string{
-        $h='';
+    public static function renderizar(\PDO $db,array $empresas,array $editaveis,array $parcelas,string $natureza,int $pagina=1,bool $mais=false,string $anexos='todos'):string{
+        $h='<form method="get" action="/financeiro"><input type="hidden" name="natureza" value="'.$natureza.'"><label>Documentos<select name="anexos">';
+        foreach(['todos'=>'Todos','com'=>'Com anexos','sem'=>'Sem anexos'] as $k=>$rotulo)$h.='<option value="'.$k.'"'.($anexos===$k?' selected':'').'>'.$rotulo.'</option>';
+        $h.='</select></label><button>Filtrar</button></form>';
         $nomes=array_column($empresas,'nome','id');$ids=array_map('intval',array_column($editaveis,'id'));$contas=[];
         foreach($editaveis as $e){
             $id=(int)$e['id'];$listas=[];
@@ -35,14 +37,14 @@ final class Financeiro {
         if(!$parcelas){
             $rotulo=$natureza==='RECEITA'?'a receber':'a pagar';
             $h.='<div class="painel estado-vazio"><strong>'.($pagina===1?'Nenhuma conta '.$rotulo.' encontrada':'Nenhum registro nesta página').'</strong><p>'.($pagina===1?($editaveis?'Utilize a opção Novo título para cadastrar uma conta.':'Não há registros para as empresas selecionadas.'):'Retorne à página anterior.').'</p></div>';
-            return $h.($pagina>1?'<p><a href="/financeiro?natureza='.$natureza.'&amp;pagina='.($pagina-1).'">Anterior</a></p>':'');
+            return $h.($pagina>1?'<p><a href="/financeiro?natureza='.$natureza.'&amp;anexos='.$anexos.'&amp;pagina='.($pagina-1).'">Anterior</a></p>':'');
         }
         $h.='<p>Página '.$pagina.' — até 50 parcelas, ordenadas por vencimento.</p><div class="painel">';
         foreach($parcelas as $p){
             $id=(int)$p['empresa_id'];$pid=(int)$p['id'];
             $h.='<section class="painel"><h3>'.self::e($p['descricao']).' — parcela '.(int)$p['numero'].'</h3><p>'.self::e($nomes[$id]??'').' | '.self::e($p['pessoa']).' | Vencimento: '.self::e($p['vencimento']).' | Valor: R$ '.self::e($p['valor']).' | Saldo: R$ '.self::e($p['saldo']).'</p>';
             if($p['cancelado'])$h.='<p>Título cancelado</p>';
-            $h.='<p><a href="/financeiro/documentos?empresa='.$id.'&amp;titulo='.(int)$p['titulo_id'].'">Documentos e anexos</a></p>';
+            $h.='<p><a href="/financeiro/documentos?empresa='.$id.'&amp;titulo='.(int)$p['titulo_id'].'" class="indicador-anexos">'.((int)$p['anexos']>0?'📎 '.(int)$p['anexos'].' anexo(s)':'⚠ Sem anexos').'</a></p>';
             if(in_array($id,$ids,true)&&!$p['cancelado']){
                 if((float)$p['saldo']>0)$h.='<details><summary>Editar parcela</summary>'.self::inicio('editar_parcela',$id,$natureza).'<input type="hidden" name="parcela_id" value="'.$pid.'"><label>Vencimento<input type="date" name="vencimento" value="'.self::e($p['vencimento']).'" required></label><label>Valor<input type="number" name="valor" min="0.01" step="0.01" value="'.self::e($p['valor']).'" required></label><button>Salvar parcela</button></form></details>';
                 $h.='<p><a href="/financeiro/editar?empresa='.$id.'&amp;titulo='.(int)$p['titulo_id'].'">Editar título / reparcelar</a> | <a href="/financeiro/duplicar?empresa='.$id.'&amp;titulo='.(int)$p['titulo_id'].'">Duplicar título</a></p>';
@@ -53,7 +55,7 @@ final class Financeiro {
             }
             $h.='</section>';
         }
-        $url='/financeiro?natureza='.$natureza.'&amp;pagina=';
+        $url='/financeiro?natureza='.$natureza.'&amp;anexos='.$anexos.'&amp;pagina=';
         return $h.'</div><p>'.($pagina>1?'<a href="'.$url.($pagina-1).'">Anterior</a> | ':'').($mais&&$pagina<100000?'<a href="'.$url.($pagina+1).'">Próxima</a>':'').'</p>';
     }
 }
