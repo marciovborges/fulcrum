@@ -1,2 +1,2 @@
 # Validação contínua
-Execução 46313114891 aprovada, incluindo migrações, indicadores, baixa parcial, estorno e suspensão. Novo teste inicia dois processos PHP independentes para disputar a emissão da mesma competência, com bloqueio inicial do contrato. Espera uma emissão e uma operação ignorada. Resultado da ampliação pendente. Não comprova concorrência em todas as operações, autenticação HTTP ou atualização de bancos existentes.
+Execuções 46313204791 e 46313199800 aprovadas, inclusive concorrência de duas emissões. Ampliação testa contexto central e tenant real, perfis distintos, escopo comercial e financeiro, seleção, revogação e usuário inativo. Não simula login HTTP nem valida migração de bancos existentes. Resultado da ampliação pendente.

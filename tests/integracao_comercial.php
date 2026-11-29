@@ -69,4 +69,32 @@ try{
  conferir($resultados===['EMITIDA','IGNORADA'],'Resultado concorrente inesperado');
  conferir((int)$db->query("SELECT COUNT(*) FROM contratos_cobrancas WHERE empresa_id=1 AND contrato_id=1 AND competencia='2026-02-01'")->fetchColumn()===1,'Duplicidade concorrente');
 }finally{if($db->inTransaction())$db->rollBack();}
+// Contexto real dos serviços, com perfis diferentes por empresa.
+$central=new PDO('mysql:host=127.0.0.1;port=3306;dbname=fulcrum_ci_central;charset=utf8mb4','root','fulcrum_ci_local',[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
+$central->exec("INSERT INTO usuarios(id,nome,email,senha_hash) VALUES(1,'Operador','operador@example.invalid','teste')");
+$central->exec("INSERT INTO organizacoes(id,nome,identificador) VALUES(1,'Organizacao A','a'),(2,'Organizacao B','b')");
+$central->exec("INSERT INTO usuarios_organizacoes(usuario_id,organizacao_id) VALUES(1,1)");
+$db->exec("INSERT INTO identidade_organizacao VALUES(1,1)");
+$db->exec("INSERT INTO usuarios_empresas(usuario_id,empresa_id) VALUES(1,1),(1,2)");
+$db->exec("INSERT INTO perfis(id,nome) VALUES(1,'Comercial e financeiro'),(2,'Somente comercial')");
+$db->exec("INSERT INTO perfis_permissoes VALUES(1,'comercial.consultar'),(1,'comercial.cobrar'),(1,'financeiro.consultar'),(1,'financeiro.editar'),(2,'comercial.consultar')");
+$db->exec("INSERT INTO usuarios_empresas_perfis VALUES(1,1,1),(1,2,2)");
+foreach(['HOST'=>'127.0.0.1','PORTA'=>'3306','NOME'=>'fulcrum_ci_organizacao','USUARIO'=>'root','SENHA'=>'fulcrum_ci_local'] as $k=>$v)putenv('DB_ORG_1_'.$k.'='.$v);
+$_SESSION=['empresas_ids'=>[1,2]];
+$ctx=\Fulcrum\Modulos\Financeiro\Servicos\CadastrosBasicos::class;
+[, $com]=$ctx::contexto($central,1,1,'comercial.consultar');
+[, $fin]=$ctx::contexto($central,1,1,'financeiro.consultar');
+conferir(array_map('intval',array_column($com,'id'))===[1,2],'Escopo comercial');
+conferir(array_map('intval',array_column($fin,'id'))===[1],'Escopo financeiro');
+try{Cobrancas::gerar($central,1,1,2,2,$mes);throw new RuntimeException('Emissao sem permissao');}catch(DomainException $e){}
+try{\Fulcrum\Nucleo\ContextoEmpresa::banco($central,1,2);throw new RuntimeException('Organizacao indevida');}catch(DomainException $e){}
+$_SESSION['empresas_ids']=[2];
+[, $fin]=$ctx::contexto($central,1,1,'financeiro.consultar');
+conferir($fin===[],'Selecao restringe permissao');
+$_SESSION['empresas_ids']=[1,2];
+$db->exec('UPDATE usuarios_empresas SET ativo=0 WHERE usuario_id=1 AND empresa_id=1');
+[, $fin]=$ctx::contexto($central,1,1,'financeiro.consultar');
+conferir($fin===[],'Revogacao imediata de vinculo');
+$central->exec('UPDATE usuarios SET ativo=0 WHERE id=1');
+try{$ctx::contexto($central,1,1,'comercial.consultar');throw new RuntimeException('Usuario inativo aceito');}catch(DomainException $e){}
 echo "Integracao comercial: OK\n";
