@@ -26,7 +26,7 @@ final class Contratos {
         if(!$pessoa||$pessoa<1||!$categoria||$categoria<1||$centro===false||$centro<0)throw new DomainException('Cadastro inválido.');
         return [$pessoa,$categoria,$centro?:null,$numero,$descricao,$inicio,$fim,$primeira,$geracao,$vencimento,$mes,empty($d['proporcional'])?0:1];
     }
-    public static function salvar(PDO $central,int $u,int $org,int $empresa,array $d,?int $id=null):int {
+    public static function salvar(PDO $central,int $u,int $org,int $empresa,array $d,?int $id=null,?array $anexo=null):int {
         $db=self::contexto($central,$u,$org,$empresa,'comercial.editar');$dados=self::dados($d);
         $db->beginTransaction();
         try{
@@ -49,6 +49,7 @@ final class Contratos {
                 $db->prepare('UPDATE contratos SET pessoa_id=?,categoria_id=?,centro_custo_id=?,numero=?,descricao=?,inicio=?,termino=?,primeira_competencia=?,dia_geracao=?,dia_vencimento=?,mes_cobranca=?,proporcional=? WHERE empresa_id=? AND id=?')->execute([...$dados,$empresa,$id]);
             }
             Permissoes::auditar($db,$u,'comercial.salvar_contrato','empresa='.$empresa.' contrato='.$id);
+            if($anexo!==null)Documentos::inserirNaTransacao($db,$u,$empresa,$id,$anexo);
             $db->commit();return $id;
         }catch(\Throwable $x){if($db->inTransaction())$db->rollBack();throw $x;}
     }

@@ -7,6 +7,18 @@ use Fulcrum\Nucleo\Permissoes;
 final class Documentos {
     public static function anexar(PDO $central,int $u,int $org,int $empresa,int $contrato,array $arquivo,string $tipo,string $descricao):int {
         $db=Contratos::contexto($central,$u,$org,$empresa,'comercial.editar');
+        $preparado=self::preparar($arquivo,$tipo,$descricao);
+        $db->beginTransaction();
+        try{
+            $id=self::inserirNaTransacao($db,$u,$empresa,$contrato,$preparado);
+            $db->commit();return $id;
+        }catch(\Throwable $x){if($db->inTransaction())$db->rollBack();throw $x;}
+    }
+    public static function opcional(array $arquivo,array $dados):?array {
+        if(!$arquivo||($arquivo['error']??null)===UPLOAD_ERR_NO_FILE)return null;
+        return self::preparar($arquivo,(string)($dados['anexo_tipo']??'CONTRATO'),(string)($dados['anexo_descricao']??''));
+    }
+    private static function preparar(array $arquivo,string $tipo,string $descricao):array {
         $descricao=trim($descricao);
         if(!in_array($tipo,['CONTRATO','ADITIVO','PROPOSTA','RENOVACAO','DISTRATO','OUTRO'],true)||$descricao===''||mb_strlen($descricao)>180)throw new DomainException('Classificação inválida.');
         $tmp=$arquivo['tmp_name']??'';
@@ -20,15 +32,17 @@ final class Documentos {
         if(!in_array([$ext,$mime],[['pdf','application/pdf'],['jpg','image/jpeg'],['jpeg','image/jpeg'],['png','image/png']],true))throw new DomainException('Formato não permitido.');
         $bytes=file_get_contents($tmp);
         if($bytes===false||strlen($bytes)!==$n)throw new DomainException('Falha na leitura.');
-        $db->beginTransaction();
-        try{
+        return [$tipo,$descricao,$nome,$mime,$n,$bytes];
+    }
+    public static function inserirNaTransacao(PDO $db,int $u,int $empresa,int $contrato,array $preparado):int {
+        if(!$db->inTransaction())throw new \LogicException('Transação obrigatória.');
+        [$tipo,$descricao,$nome,$mime,$n,$bytes]=$preparado;
             $s=$db->prepare('SELECT id FROM contratos WHERE empresa_id=? AND id=? FOR UPDATE');$s->execute([$empresa,$contrato]);if(!$s->fetchColumn())throw new DomainException('Contrato indisponível.');
             $s=$db->prepare('INSERT INTO contratos_documentos(empresa_id,contrato_id,tipo,descricao,nome_original,mime,tamanho,sha256,conteudo,usuario_id) VALUES(?,?,?,?,?,?,?,?,?,?)');
             $s->execute([$empresa,$contrato,$tipo,$descricao,$nome,$mime,$n,hash('sha256',$bytes),$bytes,$u]);
             $id=(int)$db->lastInsertId();
             Permissoes::auditar($db,$u,'comercial.anexar_documento','empresa='.$empresa.' contrato='.$contrato.' documento='.$id);
-            $db->commit();return $id;
-        }catch(\Throwable $x){if($db->inTransaction())$db->rollBack();throw $x;}
+        return $id;
     }
     public static function listar(PDO $central,int $u,int $org,int $empresa,int $contrato):array {
         $db=Contratos::contexto($central,$u,$org,$empresa,'comercial.consultar');

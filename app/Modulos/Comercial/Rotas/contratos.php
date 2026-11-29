@@ -20,7 +20,7 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  $h='<form method="get"><label>Empresa<select name="empresa">';
  foreach($emp as $x)$h.='<option value="'.(int)$x['id'].'"'.((int)$x['id']===$e?' selected':'').'>'.$esc($x['nome']).'</option>';
  $h.='</select></label><button>Consultar</button></form>';
- $form=static fn($acao,$id=0)=>'<form method="post" action="/comercial/contratos"><input type="hidden" name="csrf" value="'.$esc(ProtecaoCsrf::token()).'"><input type="hidden" name="empresa" value="'.$e.'"><input type="hidden" name="acao" value="'.$acao.'"><input type="hidden" name="id" value="'.$id.'">';
+ $form=static fn($acao,$id=0)=>'<form method="post" enctype="multipart/form-data" action="/comercial/contratos"><input type="hidden" name="csrf" value="'.$esc(ProtecaoCsrf::token()).'"><input type="hidden" name="empresa" value="'.$e.'"><input type="hidden" name="acao" value="'.$acao.'"><input type="hidden" name="id" value="'.$id.'">';
  $campos=static function(array $v)use($db,$e,$esc):string{
  $h='';
  foreach(['pessoa_id'=>['Cliente','pessoas','ativa=1 AND cliente=1'],'categoria_id'=>['Categoria de receita','categorias_financeiras',"ativa=1 AND natureza='RECEITA'"],'centro_custo_id'=>['Centro de custo','centros_custo','ativo=1']] as $k=>[$label,$tab,$where]){
@@ -36,7 +36,10 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  foreach(['PROPRIO'=>'Próprio mês','SEGUINTE'=>'Mês seguinte'] as $k=>$l)$h.='<option value="'.$k.'"'.(($v['mes_cobranca']??'PROPRIO')===$k?' selected':'').'>'.$l.'</option>';
  return $h.'</select></label><label><input type="checkbox" name="proporcional" value="1"'.(!empty($v['proporcional'])?' checked':'').'> Cobrança proporcional</label>';
  };
- if($editar)$h.='<details class="painel"><summary>Novo contrato</summary>'.$form('salvar').$campos(['dia_geracao'=>1,'dia_vencimento'=>10]).'<label>Mensalidade<input name="valor" type="number" min="0.01" step="0.01" required></label><button>Salvar contrato</button></form></details>';
+ $anexo='<fieldset><legend>Documento opcional</legend><label>Tipo<select name="anexo_tipo">';
+ foreach(['CONTRATO'=>'Contrato','ADITIVO'=>'Aditivo','PROPOSTA'=>'Proposta','RENOVACAO'=>'Renovação','DISTRATO'=>'Distrato','OUTRO'=>'Outro'] as $k=>$l)$anexo.='<option value="'.$k.'">'.$l.'</option>';
+ $anexo.='</select></label><label>Descrição<input name="anexo_descricao" maxlength="180"></label><label>Arquivo PDF/JPEG/PNG até 10 MiB<input type="file" name="arquivo" accept=".pdf,.jpg,.jpeg,.png"></label></fieldset>';
+ if($editar)$h.='<details class="painel"><summary>Novo contrato</summary>'.$form('salvar').$campos(['dia_geracao'=>1,'dia_vencimento'=>10]).'<label>Mensalidade<input name="valor" type="number" min="0.01" step="0.01" required></label>'.$anexo.'<button>Salvar contrato</button></form></details>';
  $q=$db->prepare('SELECT c.*,p.nome cliente FROM contratos c JOIN pessoas p ON p.empresa_id=c.empresa_id AND p.id=c.pessoa_id WHERE c.empresa_id=? ORDER BY c.id DESC LIMIT 201');$q->execute([$e]);$linhas=$q->fetchAll(PDO::FETCH_ASSOC);
  if(count($linhas)>200)$h.='<p>Exibindo os 200 contratos mais recentes.</p>';
  foreach(array_slice($linhas,0,200) as $v){
@@ -45,10 +48,16 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  foreach($s->fetchAll(PDO::FETCH_ASSOC) as $x)$h.='<p>'.$esc($x['competencia']).' — R$ '.$esc($x['valor']).'</p>';
  $h.='</details>';
  if($editar&&in_array($v['situacao'],['ATIVO','SUSPENSO'],true)){
- $h.='<details><summary>Editar contrato</summary>'.$form('salvar',$id).$campos($v).'<button>Salvar alterações</button></form></details><details><summary>Reajustar mensalidade</summary>'.$form('reajustar',$id).'<label>Competência (dia 01)<input type="date" name="competencia" required></label><label>Novo valor<input type="number" name="valor" min="0.01" step="0.01" required></label><button>Registrar reajuste</button></form></details>';
+ $h.='<details><summary>Editar contrato</summary>'.$form('salvar',$id).$campos($v).$anexo.'<button>Salvar alterações</button></form></details><details><summary>Reajustar mensalidade</summary>'.$form('reajustar',$id).'<label>Competência (dia 01)<input type="date" name="competencia" required></label><label>Novo valor<input type="number" name="valor" min="0.01" step="0.01" required></label><button>Registrar reajuste</button></form></details>';
  }
  if($cobrar&&$v['situacao']==='ATIVO')$h.='<details><summary>Gerar cobrança</summary>'.$form('cobrar',$id).'<label>Competência (dia 01)<input type="date" name="competencia" required></label><button>Gerar cobrança</button></form></details>';
- $h.='</section>';
+ $h.='<details><summary>Documentos e anexos</summary>';
+ foreach(\Fulcrum\Modulos\Comercial\Servicos\Documentos::listar($c,$u,$o,$e,$id) as $doc){
+ $did=(int)$doc['id'];$h.='<p>'.$esc($doc['nome_original']).' — '.$esc($doc['tipo']).' — '.$esc($doc['descricao']).' — '.($doc['arquivado_em']?'Arquivado':'Ativo').' <a href="/comercial/documentos/baixar?empresa='.$e.'&amp;contrato='.$id.'&amp;documento='.$did.'">Baixar</a></p>';
+ if($editar)$h.=$form($doc['arquivado_em']?'restaurar':'arquivar',$id).'<input type="hidden" name="documento" value="'.$did.'"><button>'.($doc['arquivado_em']?'Restaurar':'Arquivar').'</button></form>';
+ }
+ if($editar)$h.=$form('anexar',$id).$anexo.'<button>Anexar documento</button></form>';
+ $h.='</details></section>';
  }
  pagina('Contratos',$h);
  }catch(DomainException $x){http_response_code(403);pagina('Consulta indisponível','<a href="/">Voltar</a>');}
@@ -62,7 +71,12 @@ $r->adicionar('POST','/comercial/contratos',static function():void{
  $c=BancoDados::central();$u=(int)$_SESSION['usuario_id'];$o=(int)($_SESSION['organizacao_id']??0);
  Contratos::contexto($c,$u,$o,$e,'comercial.consultar');
  $acao=$_POST['acao']??'';
- if($acao==='salvar')Contratos::salvar($c,$u,$o,$e,$_POST,$id?:null);
+ if($acao==='salvar')Contratos::salvar($c,$u,$o,$e,$_POST,$id?:null,\Fulcrum\Modulos\Comercial\Servicos\Documentos::opcional($_FILES['arquivo']??[],$_POST));
+ elseif($acao==='anexar'&&$id)\Fulcrum\Modulos\Comercial\Servicos\Documentos::anexar($c,$u,$o,$e,$id,$_FILES['arquivo']??[],(string)($_POST['anexo_tipo']??''),(string)($_POST['anexo_descricao']??''));
+ elseif(in_array($acao,['arquivar','restaurar'],true)&&$id){
+ $did=filter_var($_POST['documento']??null,FILTER_VALIDATE_INT);if(!$did||$did<1)throw new DomainException('Documento inválido.');
+ \Fulcrum\Modulos\Comercial\Servicos\Documentos::arquivar($c,$u,$o,$e,$id,$did,$acao==='arquivar');
+ }
  elseif($acao==='reajustar'&&$id)Contratos::reajustar($c,$u,$o,$e,$id,(string)($_POST['competencia']??''),(string)($_POST['valor']??''));
  elseif($acao==='cobrar'&&$id){$t=Cobrancas::gerar($c,$u,$o,$e,$id,(string)($_POST['competencia']??''));pagina('Resultado da cobrança','<p>'.($t===null?'Nenhuma nova cobrança elegível.':'Título financeiro #'.(int)$t).'</p><a href="/comercial/contratos?empresa='.$e.'">Voltar</a>');return;}
  else throw new DomainException('Operação inválida.');
