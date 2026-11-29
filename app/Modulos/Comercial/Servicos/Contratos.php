@@ -33,6 +33,7 @@ final class Contratos {
             if($id!==null){
                 $s=$db->prepare('SELECT * FROM contratos WHERE empresa_id=? AND id=? FOR UPDATE');$s->execute([$empresa,$id]);$anterior=$s->fetch(PDO::FETCH_ASSOC);
                 if(!$anterior||in_array($anterior['situacao'],['CANCELADO','ENCERRADO'],true))throw new DomainException('Contrato indisponível.');
+                if($anterior['termino']!==$dados[6])throw new DomainException('Use a renovação para alterar o término contratual.');
                 $s=$db->prepare('SELECT MAX(competencia) FROM contratos_cobrancas WHERE empresa_id=? AND contrato_id=?');$s->execute([$empresa,$id]);$ultima=$s->fetchColumn();
                 if($ultima!==null&&$ultima!==false&&((int)$anterior['pessoa_id']!==$dados[0]||$anterior['inicio']!==$dados[5]||$anterior['primeira_competencia']!==$dados[7]||($dados[6]!==null&&substr($dados[6],0,7)<substr($ultima,0,7))))throw new DomainException('Alteração incompatível com cobranças existentes.');
             }

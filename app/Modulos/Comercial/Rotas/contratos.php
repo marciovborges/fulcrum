@@ -54,7 +54,7 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  $h.='</select></label>';
  }
  foreach(['numero'=>['Número','text',80],'descricao'=>['Descrição','text',180],'inicio'=>['Início','date',0],'termino'=>['Término (opcional)','date',0],'primeira_competencia'=>['Primeira competência (dia 01)','date',0],'dia_geracao'=>['Dia de geração','number',0],'dia_vencimento'=>['Dia de vencimento','number',0]] as $k=>[$label,$tipo,$max]){
- $h.='<label>'.$label.'<input name="'.$k.'" type="'.$tipo.'" value="'.$esc($v[$k]??'').'"'.($max?' maxlength="'.$max.'"':'').($tipo==='number'?' min="1" max="31"':'').($k==='termino'?'':' required').'></label>';
+ $h.='<label>'.$label.'<input name="'.$k.'" type="'.$tipo.'" value="'.$esc($v[$k]??'').'"'.($max?' maxlength="'.$max.'"':'').($tipo==='number'?' min="1" max="31"':'').($k==='termino'?'':' required').(isset($v['id'])&&in_array($k,['termino','primeira_competencia'],true)?' readonly':'').'></label>';
  }
  $h.='<label>Mês de cobrança<select name="mes_cobranca">';
  foreach(['PROPRIO'=>'Próprio mês','SEGUINTE'=>'Mês seguinte'] as $k=>$l)$h.='<option value="'.$k.'"'.(($v['mes_cobranca']??'PROPRIO')===$k?' selected':'').'>'.$l.'</option>';
@@ -64,9 +64,30 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  foreach(['CONTRATO'=>'Contrato','ADITIVO'=>'Aditivo','PROPOSTA'=>'Proposta','RENOVACAO'=>'Renovação','DISTRATO'=>'Distrato','OUTRO'=>'Outro'] as $k=>$l)$anexo.='<option value="'.$k.'">'.$l.'</option>';
  $anexo.='</select></label><label>Descrição<input name="anexo_descricao" maxlength="180"></label><label>Arquivo PDF/JPEG/PNG até 10 MiB<input type="file" name="arquivo" accept=".pdf,.jpg,.jpeg,.png"></label></fieldset>';
  if($editar)$h.='<details class="painel"><summary>Novo contrato</summary>'.$form('salvar').$campos(['dia_geracao'=>1,'dia_vencimento'=>10]).'<label>Mensalidade<input name="valor" type="number" min="0.01" step="0.01" required></label>'.$anexo.'<button>Salvar contrato</button></form></details>';
- $q=$db->prepare('SELECT c.*,p.nome cliente FROM contratos c JOIN pessoas p ON p.empresa_id=c.empresa_id AND p.id=c.pessoa_id WHERE c.empresa_id=? ORDER BY c.id DESC LIMIT 201');$q->execute([$e]);$linhas=$q->fetchAll(PDO::FETCH_ASSOC);
- if(count($linhas)>200)$h.='<p>Exibindo os 200 contratos mais recentes.</p>';
- foreach(array_slice($linhas,0,200) as $v){
+ $pagina=filter_var($_GET['pagina']??1,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>100000]]);
+ if($pagina===false)throw new DomainException('Página inválida.');
+ $busca=trim((string)($_GET['busca']??''));$estado=(string)($_GET['estado']??'');
+ if(mb_strlen($busca)>100||!in_array($estado,['','ATIVO','SUSPENSO','ENCERRADO','CANCELADO'],true))throw new DomainException('Filtro inválido.');
+ $detalhe=filter_var($_GET['contrato']??0,FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);
+ if($detalhe===false)throw new DomainException('Contrato inválido.');
+ $base='/comercial/contratos?'.http_build_query(['empresa'=>$e,'busca'=>$busca,'estado'=>$estado,'pagina'=>$pagina]);
+ $h.='<form method="get"><input type="hidden" name="empresa" value="'.$e.'"><label>Pesquisar contrato ou cliente<input name="busca" maxlength="100" value="'.$esc($busca).'"></label><label>Situação<select name="estado">';
+ foreach([''=>'Todas','ATIVO'=>'Ativo','SUSPENSO'=>'Suspenso','ENCERRADO'=>'Encerrado','CANCELADO'=>'Cancelado'] as $k=>$l)$h.='<option value="'.$k.'"'.($estado===$k?' selected':'').'>'.$l.'</option>';
+ $h.='</select></label><button>Pesquisar</button></form>';
+ $sql='SELECT c.*,p.nome cliente FROM contratos c JOIN pessoas p ON p.empresa_id=c.empresa_id AND p.id=c.pessoa_id WHERE c.empresa_id=?';$args=[$e];
+ if($detalhe){$sql.=' AND c.id=?';$args[]=$detalhe;}
+ else{
+ if($estado!==''){$sql.=' AND c.situacao=?';$args[]=$estado;}
+ if($busca!==''){$sql.=' AND (LOCATE(?,c.numero)>0 OR LOCATE(?,c.descricao)>0 OR LOCATE(?,p.nome)>0)';array_push($args,$busca,$busca,$busca);}
+ }
+ $offset=$detalhe?0:($pagina-1)*20;
+ $q=$db->prepare($sql.' ORDER BY c.id DESC LIMIT 21 OFFSET '.$offset);$q->execute($args);$linhas=$q->fetchAll(PDO::FETCH_ASSOC);
+ if($detalhe)$h.='<p><a href="'.$esc($base).'">Voltar à carteira</a></p>';
+ if(!$linhas)$h.='<p>Nenhum contrato encontrado.</p>';
+ foreach(array_slice($linhas,0,20) as $v){
+ if(!$detalhe){
+ $h.='<section class="painel"><h3>'.$esc($v['numero']).' — '.$esc($v['descricao']).'</h3><p>'.$esc($v['cliente']).' | '.$esc($v['situacao']).'</p><a href="'.$esc($base.'&contrato='.(int)$v['id']).'">Abrir contrato</a></section>';continue;
+ }
  $id=(int)$v['id'];$h.='<section class="painel"><h3>'.$esc($v['numero']).' — '.$esc($v['descricao']).'</h3><p>'.$esc($v['cliente']).' | '.$esc($v['situacao']).' | '.$esc($v['inicio']).' a '.$esc($v['termino']??'prazo indeterminado').'</p>';
  $s=$db->prepare('SELECT competencia,valor FROM contratos_valores WHERE empresa_id=? AND contrato_id=? ORDER BY competencia DESC LIMIT 24');$s->execute([$e,$id]);$h.='<details><summary>Histórico de mensalidades (até 24)</summary>';
  foreach($s->fetchAll(PDO::FETCH_ASSOC) as $x)$h.='<p>'.$esc($x['competencia']).' — R$ '.$esc($x['valor']).'</p>';
@@ -102,6 +123,11 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  }
  if($editar)$h.=$form('anexar',$id).$anexo.'<button>Anexar documento</button></form>';
  $h.='</details></section>';
+ }
+ if(!$detalhe){
+ $h.='<p>Página '.$pagina.'</p>';
+ if($pagina>1)$h.='<a href="'.$esc('/comercial/contratos?'.http_build_query(['empresa'=>$e,'busca'=>$busca,'estado'=>$estado,'pagina'=>$pagina-1])).'">Anterior</a> ';
+ if(count($linhas)>20)$h.='<a href="'.$esc('/comercial/contratos?'.http_build_query(['empresa'=>$e,'busca'=>$busca,'estado'=>$estado,'pagina'=>$pagina+1])).'">Próxima</a>';
  }
  pagina('Contratos',$h);
  }catch(DomainException $x){http_response_code(403);pagina('Consulta indisponível','<a href="/">Voltar</a>');}
