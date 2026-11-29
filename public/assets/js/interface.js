@@ -31,3 +31,29 @@ if (selecao) {
 }
 
 document.addEventListener('DOMContentLoaded',()=>{const b=document.getElementById('imprimir-relatorio');if(b)b.addEventListener('click',()=>window.print());});
+
+document.querySelectorAll('.gerar-previa').forEach(botao=>{
+ const f=botao.closest('form'), c=f.querySelector('.previa-parcelas'), campo=f.elements.parcelas_personalizadas, modo=f.elements.modo, base=f.elements.vencimento;
+ const cents=v=>{if(!/^\d{1,13}(?:[.,]\d{1,2})?$/.test(v))throw Error('Valor inválido.');const [a,b='']=v.replace(',','.').split('.');return BigInt(a)*100n+BigInt(b.padEnd(2,'0'));};
+ const dec=v=>String(v/100n)+'.'+String(v%100n).padStart(2,'0');
+ const date=v=>{const d=new Date(v+'T00:00:00Z');if(!/^\d{4}-\d{2}-\d{2}$/.test(v)||!Number.isFinite(+d)||d.toISOString().slice(0,10)!==v||v<'1000-01-01')throw Error('Data inválida.');return d;};
+ const ajustar=()=>{base.required=modo.value!=='datas';f.elements.quantidade.required=!['datas','prazos'].includes(modo.value);};
+ modo.addEventListener('change',ajustar);ajustar();
+ botao.addEventListener('click',()=>{
+ try{
+ const total=cents(f.elements.valor.value);let linhas=[];
+ if(modo.value==='datas'){linhas=campo.value.trim().split(/\r?\n/).map(l=>{const a=l.split(';');if(a.length!==2)throw Error('Informe data;valor.');date(a[0].trim());return [a[0].trim(),dec(cents(a[1].trim()))];});}
+ else{
+ const d=date(base.value),m=modo.value;let q=Number(f.elements.quantidade.value),pr=[];
+ if(m==='prazos'){if(!/^\d{1,5}(?:\/\d{1,5})*$/.test(f.elements.prazos.value))throw Error('Prazos inválidos.');pr=f.elements.prazos.value.split('/').map(Number);q=pr.length;if(pr.some((v,i)=>v>36500||(i>0&&v<=pr[i-1])))throw Error('Prazos inválidos.');}
+ const intervalo=Number(f.elements.intervalo.value);
+ if(!Number.isInteger(q)||q<1||q>360||total<BigInt(q)||(m==='intervalo'&&(!Number.isInteger(intervalo)||intervalo<1||intervalo>365)))throw Error('Parcelamento inválido.');
+ for(let i=0;i<q;i++){const dt=new Date(d);if(m==='mensal'){dt.setUTCDate(1);dt.setUTCMonth(dt.getUTCMonth()+i);const fim=new Date(dt);fim.setUTCMonth(fim.getUTCMonth()+1,0);dt.setUTCDate(Math.min(d.getUTCDate(),fim.getUTCDate()));}else dt.setUTCDate(dt.getUTCDate()+(m==='prazos'?pr[i]:i*(m==='semanal'?7:m==='quinzenal'?15:intervalo)));linhas.push([dt.toISOString().slice(0,10),dec(total/BigInt(q)+(BigInt(i)<total%BigInt(q)?1n:0n))]);}
+ }
+ if(!linhas.length||linhas.length>360)throw Error('Quantidade inválida.');
+ c.replaceChildren();const tabela=document.createElement('table'),corpo=document.createElement('tbody'),aviso=document.createElement('p');tabela.append(corpo);c.append(tabela,aviso);
+ const sync=()=>{try{let soma=0n;const arr=Array.from(corpo.rows).map(row=>{const [d,v]=row.querySelectorAll('input');date(d.value);const n=cents(v.value);if(n<=0n)throw Error('Valor inválido.');soma+=n;return d.value+';'+dec(n);});campo.value=arr.join('\n');modo.value='datas';ajustar();aviso.textContent='Total: R$ '+dec(soma)+(soma===cents(f.elements.valor.value)?' — conferido':' — divergente');}catch(e){campo.value='';aviso.textContent=e.message;}};
+ linhas.forEach(([d,v],i)=>{const row=corpo.insertRow();row.insertCell().textContent=String(i+1);for(const [tipo,val] of [['date',d],['number',v]]){const input=document.createElement('input');input.type=tipo;input.value=val;if(tipo==='number'){input.min='0.01';input.step='0.01';}input.setAttribute('aria-label',(tipo==='date'?'Vencimento':'Valor')+' da parcela '+(i+1));input.addEventListener('input',sync);row.insertCell().append(input);}});sync();
+ }catch(e){c.textContent=e.message;}
+ });
+});
