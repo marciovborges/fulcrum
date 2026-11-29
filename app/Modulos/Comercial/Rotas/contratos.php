@@ -36,6 +36,18 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  }
  $form=static fn($acao,$id=0)=>'<form method="post" enctype="multipart/form-data" action="/comercial/contratos"><input type="hidden" name="csrf" value="'.$esc(ProtecaoCsrf::token()).'"><input type="hidden" name="empresa" value="'.$e.'"><input type="hidden" name="acao" value="'.$acao.'"><input type="hidden" name="id" value="'.$id.'">';
  if($cobrar)$h.='<details class="painel"><summary>Processar cobranças do mês</summary><p>Processa competências com geração prevista neste mês. Contratos com registro de suspensão desde a competência são ignorados para revisão manual. Cada cobrança é gravada separadamente.</p>'.$form('lote').'<label><input type="checkbox" name="confirmar" value="1" required> Confirmo a emissão em lote.</label><button>Processar cobranças</button></form></details>';
+ if($cobrar&&($_GET['pendencias']??'')==='1'){
+ $p=Cobrancas::pendencias($db,$e,date('Y-m-d'));
+ $h.='<section class="painel"><h3>Diagnóstico de cobranças do mês</h3><p>Consulta sem emissão; a elegibilidade será revalidada ao gerar.</p>';
+ if($p['limite'])$h.='<p>Carteira superior ao limite de mil contratos para diagnóstico.</p>';
+ else{
+ $rotulos=['EMITIDA'=>'Já vinculada a título','FORA_VIGENCIA'=>'Fora da vigência','AGUARDANDO'=>'Aguardando data','REVISAO'=>'Revisão de suspensão','ELEGIVEL'=>'Pendente de emissão (calendário)','FALHA'=>'Falha de validação'];
+ foreach($p['contagens'] as $k=>$n)$h.='<p>'.$esc($rotulos[$k]).': '.(int)$n.'</p>';
+ foreach($p['detalhes'] as $x)$h.='<p><a href="/comercial/contratos?empresa='.$e.'&amp;contrato='.$x['id'].'">'.$esc($x['numero']).'</a> — '.$esc($x['competencia']).' — '.$esc($rotulos[$x['estado']]).'</p>';
+ }
+ $h.='</section>';
+ }
+ if($cobrar)$h.='<p><a href="/comercial/contratos?empresa='.$e.'&amp;pendencias=1">Diagnosticar cobranças do mês</a></p>';
  $q=$db->prepare('SELECT data,descricao FROM feriados_empresas WHERE empresa_id=? AND data>=? ORDER BY data LIMIT 366');$q->execute([$e,date('Y-01-01')]);
  $h.='<details class="painel"><summary>Calendário de feriados da empresa</summary><p>Feriados cadastrados a partir do início deste ano. Vencimentos são deslocados para o próximo dia útil.</p>';
  foreach($q->fetchAll(PDO::FETCH_ASSOC) as $x){
