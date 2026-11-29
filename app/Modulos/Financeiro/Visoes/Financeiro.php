@@ -42,6 +42,7 @@ final class Financeiro {
             $id=(int)$p['empresa_id'];$pid=(int)$p['id'];
             $h.='<section class="painel"><h3>'.self::e($p['descricao']).' — parcela '.(int)$p['numero'].'</h3><p>'.self::e($nomes[$id]??'').' | '.self::e($p['pessoa']).' | Vencimento: '.self::e($p['vencimento']).' | Valor: R$ '.self::e($p['valor']).' | Saldo: R$ '.self::e($p['saldo']).'</p>';
             if($p['cancelado'])$h.='<p>Título cancelado</p>';
+            $h.='<p><a href="/financeiro/documentos?empresa='.$id.'&amp;titulo='.(int)$p['titulo_id'].'">Documentos e anexos</a></p>';
             if(in_array($id,$ids,true)&&!$p['cancelado']){
                 if((float)$p['saldo']>0)$h.='<details><summary>Editar parcela</summary>'.self::inicio('editar_parcela',$id,$natureza).'<input type="hidden" name="parcela_id" value="'.$pid.'"><label>Vencimento<input type="date" name="vencimento" value="'.self::e($p['vencimento']).'" required></label><label>Valor<input type="number" name="valor" min="0.01" step="0.01" value="'.self::e($p['valor']).'" required></label><button>Salvar parcela</button></form></details>';
                 $h.='<p><a href="/financeiro/editar?empresa='.$id.'&amp;titulo='.(int)$p['titulo_id'].'">Editar título / reparcelar</a> | <a href="/financeiro/duplicar?empresa='.$id.'&amp;titulo='.(int)$p['titulo_id'].'">Duplicar título</a></p>';
