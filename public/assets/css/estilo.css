@@ -50,3 +50,10 @@ body.aplicacao{--largura-menu:240px}body.aplicacao.menu-recolhido{--largura-menu
 .lateral nav .menu-usuario-nome{padding:0;opacity:1;color:inherit;overflow-wrap:anywhere}
 .lateral nav .menu-rodape small{margin:0 8px 4px 42px;overflow-wrap:anywhere}
 .lateral nav .menu-sair{border-top:0;margin:0;padding-top:0}
+
+/* Ajuda contextual: sem JavaScript, sem perda de dados do formulário. */
+.ajuda-contextual{position:relative;margin:0 0 1rem;display:flow-root;}
+.ajuda-contextual>summary{float:right;display:grid;place-items:center;width:2rem;height:2rem;border:1px solid currentColor;border-radius:50%;cursor:pointer;font-weight:bold;list-style:none;}
+.ajuda-contextual>summary::-webkit-details-marker{display:none;}
+.ajuda-contextual>summary:focus-visible{outline:2px solid currentColor;outline-offset:3px;}
+.ajuda-conteudo{clear:both;padding:1rem;border:1px solid #aab5bf;border-radius:8px;margin-top:2.5rem;}
