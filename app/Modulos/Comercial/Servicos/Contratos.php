@@ -1,0 +1,69 @@
+<?php
+declare(strict_types=1);
+namespace Fulcrum\Modulos\Comercial\Servicos;
+use PDO;
+use DomainException;
+use Fulcrum\Modulos\Financeiro\Servicos\CadastrosBasicos;
+use Fulcrum\Modulos\Financeiro\Servicos\Titulos;
+use Fulcrum\Nucleo\Permissoes;
+final class Contratos {
+    public static function contexto(PDO $central,int $u,int $org,int $empresa,string $permissao):PDO {
+        [$db,$empresas]=CadastrosBasicos::contexto($central,$u,$org,$permissao);
+        if(!in_array($empresa,array_map('intval',array_column($empresas,'id')),true))throw new DomainException('Empresa não autorizada.');
+        return $db;
+    }
+    public static function dados(array $d):array {
+        $numero=trim((string)($d['numero']??''));$descricao=trim((string)($d['descricao']??''));
+        if($numero===''||mb_strlen($numero)>80||$descricao===''||mb_strlen($descricao)>180)throw new DomainException('Número ou descrição inválidos.');
+        $inicio=CalendarioContratual::data((string)($d['inicio']??''))->format('Y-m-d');
+        $fim=empty($d['termino'])?null:CalendarioContratual::data((string)$d['termino'])->format('Y-m-d');
+        $primeira=CalendarioContratual::data((string)($d['primeira_competencia']??''))->format('Y-m-d');
+        if(($fim!==null&&$fim<$inicio)||substr($primeira,8)!=='01'||substr($primeira,0,7)<substr($inicio,0,7)||($fim!==null&&substr($primeira,0,7)>substr($fim,0,7)))throw new DomainException('Vigência ou competência inválida.');
+        $geracao=filter_var($d['dia_geracao']??null,FILTER_VALIDATE_INT);$vencimento=filter_var($d['dia_vencimento']??null,FILTER_VALIDATE_INT);
+        $mes=$d['mes_cobranca']??'';
+        if(!$geracao||$geracao>31||$geracao<1||!$vencimento||$vencimento>31||$vencimento<1||$geracao>$vencimento||!in_array($mes,['PROPRIO','SEGUINTE'],true))throw new DomainException('Calendário inválido.');
+        $pessoa=filter_var($d['pessoa_id']??null,FILTER_VALIDATE_INT);$categoria=filter_var($d['categoria_id']??null,FILTER_VALIDATE_INT);$centro=filter_var(($d['centro_custo_id']??0)?:0,FILTER_VALIDATE_INT);
+        if(!$pessoa||$pessoa<1||!$categoria||$categoria<1||$centro===false||$centro<0)throw new DomainException('Cadastro inválido.');
+        return [$pessoa,$categoria,$centro?:null,$numero,$descricao,$inicio,$fim,$primeira,$geracao,$vencimento,$mes,empty($d['proporcional'])?0:1];
+    }
+    public static function salvar(PDO $central,int $u,int $org,int $empresa,array $d,?int $id=null):int {
+        $db=self::contexto($central,$u,$org,$empresa,'comercial.editar');$dados=self::dados($d);
+        $db->beginTransaction();
+        try{
+            if($id!==null){
+                $s=$db->prepare('SELECT * FROM contratos WHERE empresa_id=? AND id=? FOR UPDATE');$s->execute([$empresa,$id]);$anterior=$s->fetch(PDO::FETCH_ASSOC);
+                if(!$anterior||in_array($anterior['situacao'],['CANCELADO','ENCERRADO'],true))throw new DomainException('Contrato indisponível.');
+                $s=$db->prepare('SELECT MAX(competencia) FROM contratos_cobrancas WHERE empresa_id=? AND contrato_id=?');$s->execute([$empresa,$id]);$ultima=$s->fetchColumn();
+                if($ultima!==null&&$ultima!==false&&((int)$anterior['pessoa_id']!==$dados[0]||$anterior['inicio']!==$dados[5]||$anterior['primeira_competencia']!==$dados[7]||($dados[6]!==null&&substr($dados[6],0,7)<substr($ultima,0,7))))throw new DomainException('Alteração incompatível com cobranças existentes.');
+            }
+            $s=$db->prepare('SELECT id FROM pessoas WHERE empresa_id=? AND id=? AND ativa=1 AND cliente=1 FOR UPDATE');$s->execute([$empresa,$dados[0]]);if(!$s->fetchColumn())throw new DomainException('Cliente inválido.');
+            $s=$db->prepare("SELECT id FROM categorias_financeiras WHERE empresa_id=? AND id=? AND ativa=1 AND natureza='RECEITA' FOR UPDATE");$s->execute([$empresa,$dados[1]]);if(!$s->fetchColumn())throw new DomainException('Categoria inválida.');
+            if($dados[2]){$s=$db->prepare('SELECT id FROM centros_custo WHERE empresa_id=? AND id=? AND ativo=1 FOR UPDATE');$s->execute([$empresa,$dados[2]]);if(!$s->fetchColumn())throw new DomainException('Centro inválido.');}
+            if($id===null){
+                $valor=Titulos::centavos((string)($d['valor']??''));if($valor<=0)throw new DomainException('Mensalidade inválida.');
+                $db->prepare('INSERT INTO contratos(empresa_id,pessoa_id,categoria_id,centro_custo_id,numero,descricao,inicio,termino,primeira_competencia,dia_geracao,dia_vencimento,mes_cobranca,proporcional) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)')->execute([$empresa,...$dados]);
+                $id=(int)$db->lastInsertId();
+                $db->prepare('INSERT INTO contratos_valores(empresa_id,contrato_id,competencia,valor) VALUES(?,?,?,?)')->execute([$empresa,$id,$dados[7],Titulos::decimal($valor)]);
+            }else{
+                if($anterior['primeira_competencia']!==$dados[7])throw new DomainException('Primeira competência é imutável após cadastro.');
+                $db->prepare('UPDATE contratos SET pessoa_id=?,categoria_id=?,centro_custo_id=?,numero=?,descricao=?,inicio=?,termino=?,primeira_competencia=?,dia_geracao=?,dia_vencimento=?,mes_cobranca=?,proporcional=? WHERE empresa_id=? AND id=?')->execute([...$dados,$empresa,$id]);
+            }
+            Permissoes::auditar($db,$u,'comercial.salvar_contrato','empresa='.$empresa.' contrato='.$id);
+            $db->commit();return $id;
+        }catch(\Throwable $x){if($db->inTransaction())$db->rollBack();throw $x;}
+    }
+    public static function reajustar(PDO $central,int $u,int $org,int $empresa,int $id,string $competencia,string $valor):void {
+        $db=self::contexto($central,$u,$org,$empresa,'comercial.editar');
+        $v=Titulos::centavos($valor);
+        if($v<=0||CalendarioContratual::data($competencia)->format('d')!=='01')throw new DomainException('Reajuste inválido.');
+        $db->beginTransaction();
+        try{
+            $s=$db->prepare('SELECT primeira_competencia,termino,situacao FROM contratos WHERE empresa_id=? AND id=? FOR UPDATE');$s->execute([$empresa,$id]);$c=$s->fetch(PDO::FETCH_ASSOC);
+            if(!$c||!in_array($c['situacao'],['ATIVO','SUSPENSO'],true)||$competencia<=$c['primeira_competencia']||($c['termino']&&$competencia>$c['termino']))throw new DomainException('Competência indisponível.');
+            $s=$db->prepare('SELECT 1 FROM contratos_cobrancas WHERE empresa_id=? AND contrato_id=? AND competencia>=? LIMIT 1');$s->execute([$empresa,$id,$competencia]);if($s->fetchColumn())throw new DomainException('Já existem cobranças nesta competência ou posteriores.');
+            $db->prepare('INSERT INTO contratos_valores(empresa_id,contrato_id,competencia,valor) VALUES(?,?,?,?)')->execute([$empresa,$id,$competencia,Titulos::decimal($v)]);
+            Permissoes::auditar($db,$u,'comercial.reajuste','empresa='.$empresa.' contrato='.$id.' competencia='.$competencia.' valor='.Titulos::decimal($v));
+            $db->commit();
+        }catch(\Throwable $x){if($db->inTransaction())$db->rollBack();throw $x;}
+    }
+}
