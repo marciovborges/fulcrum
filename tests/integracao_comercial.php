@@ -12,11 +12,22 @@ foreach(['central','organizacao'] as $tipo){
  $db->exec('USE '.$nome);
  $arquivos=glob(dirname(__DIR__).'/database/migrations/'.$tipo.'/*.sql');sort($arquivos);
  foreach($arquivos as $arquivo){
+  if($tipo==='organizacao'&&str_starts_with(basename($arquivo),'010_')){
+   $db->exec("INSERT INTO empresas(id,nome) VALUES(90,'Empresa anterior')");
+   $db->exec("INSERT INTO pessoas(id,empresa_id,nome,tipo,cliente) VALUES(90,90,'Cliente anterior','JURIDICA',1)");
+   $db->exec("INSERT INTO categorias_financeiras(id,empresa_id,nome,natureza) VALUES(90,90,'Receita anterior','RECEITA')");
+   $db->exec("INSERT INTO contas_financeiras(id,empresa_id,nome,tipo) VALUES(90,90,'Caixa anterior','CAIXA')");
+   $db->exec("INSERT INTO titulos_financeiros(id,empresa_id,pessoa_id,categoria_id,natureza,descricao,data_emissao,data_competencia,valor) VALUES(90,90,90,90,'RECEITA','Titulo anterior','2025-12-01','2025-12-01',123.45)");
+   $db->exec("INSERT INTO parcelas_financeiras(id,empresa_id,titulo_id,numero,vencimento,valor) VALUES(90,90,90,1,'2025-12-10',123.45)");
+   $db->exec("INSERT INTO baixas_financeiras(id,empresa_id,parcela_id,conta_id,data_baixa,principal) VALUES(90,90,90,90,'2025-12-10',23.45)");
+  }
   echo 'Migracao: '.basename($arquivo)."\n";
   $sql=file_get_contents($arquivo);
   foreach(explode(';',preg_replace('/^--.*$/m','',$sql)) as $comando)if(trim($comando)!=='')$db->exec($comando);
  }
 }
+$anterior=$db->query("SELECT t.valor,p.valor AS parcela,b.principal,t.observacoes FROM titulos_financeiros t JOIN parcelas_financeiras p ON p.empresa_id=t.empresa_id AND p.titulo_id=t.id JOIN baixas_financeiras b ON b.empresa_id=p.empresa_id AND b.parcela_id=p.id WHERE t.empresa_id=90 AND t.id=90")->fetch(PDO::FETCH_ASSOC);
+conferir($anterior!==false&&$anterior['valor']==='123.45'&&$anterior['parcela']==='123.45'&&$anterior['principal']==='23.45'&&$anterior['observacoes']===null,'Preservacao financeira apos migracoes');
 $db->exec("INSERT INTO empresas(id,nome) VALUES(1,'A'),(2,'B')");
 $db->exec("INSERT INTO pessoas(id,empresa_id,nome,tipo,cliente) VALUES(1,1,'Cliente A','JURIDICA',1),(2,2,'Cliente B','JURIDICA',1)");
 $db->exec("INSERT INTO categorias_financeiras(id,empresa_id,nome,natureza) VALUES(1,1,'Mensalidades','RECEITA'),(2,2,'Mensalidades','RECEITA')");
