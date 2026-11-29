@@ -18,6 +18,14 @@ final class Titulos {
     public static function criar(PDO $central,int $u,int $org,int $empresa,array $dados,array $parcelas):int {
         [$db,$empresas]=CadastrosBasicos::contexto($central,$u,$org,'financeiro.editar');
         if(!in_array($empresa,array_map('intval',array_column($empresas,'id')),true))throw new DomainException('Empresa não autorizada.');
+        $db->beginTransaction();
+        try {
+            $id=self::inserirNaTransacao($db,$u,$empresa,$dados,$parcelas);
+            return $id;
+    }
+    // Uso interno: o chamador valida autorização e controla a transação.
+    public static function inserirNaTransacao(PDO $db,int $u,int $empresa,array $dados,array $parcelas):int {
+        if(!$db->inTransaction())throw new \LogicException('Transação obrigatória.');
         $natureza=$dados['natureza']??'';
         if(!in_array($natureza,['RECEITA','DESPESA'],true))throw new DomainException('Natureza inválida.');
         $descricao=trim((string)($dados['descricao']??''));
@@ -26,8 +34,6 @@ final class Titulos {
         $soma=0;$linhas=[];
         foreach($parcelas as $p){$v=self::centavos((string)$p['valor']);if($v<=0)throw new DomainException('Parcela inválida.');$soma+=$v;$linhas[]=[self::data((string)$p['vencimento']),self::decimal($v)];}
         if($valor<=0||$soma!==$valor)throw new DomainException('Soma das parcelas divergente.');
-        $db->beginTransaction();
-        try{
             $pessoa=(int)($dados['pessoa_id']??0);$categoria=(int)($dados['categoria_id']??0);$centro=(int)($dados['centro_custo_id']??0);
             $papel=$natureza==='RECEITA'?'cliente':'fornecedor';
             $s=$db->prepare("SELECT id FROM pessoas WHERE empresa_id=? AND id=? AND ativa=1 AND $papel=1 FOR UPDATE");$s->execute([$empresa,$pessoa]);if(!$s->fetchColumn())throw new DomainException('Pessoa inválida.');
