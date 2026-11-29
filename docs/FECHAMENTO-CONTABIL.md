@@ -1,0 +1,2 @@
+# Fechamento contábil
+Consulta por empresa e mês de competência, títulos de despesa não cancelados, sem duplicar parcelas. Indicadores de anexos ativos, notas fiscais e baixas não estornadas sem comprovante vinculado diretamente. Ausência de nota fiscal é alerta, não irregularidade. CSV UTF-8 com proteção contra fórmulas. Limite 10 mil títulos. Não congela fechamento, não envia ao contador. ZIP, regime de caixa, conferência e histórico pendentes. Requer migração 013 e homologação.
