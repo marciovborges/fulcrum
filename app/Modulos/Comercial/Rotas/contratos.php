@@ -51,6 +51,19 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  $h.='<details><summary>Editar contrato</summary>'.$form('salvar',$id).$campos($v).$anexo.'<button>Salvar alterações</button></form></details><details><summary>Reajustar mensalidade</summary>'.$form('reajustar',$id).'<label>Competência (dia 01)<input type="date" name="competencia" required></label><label>Novo valor<input type="number" name="valor" min="0.01" step="0.01" required></label><button>Registrar reajuste</button></form></details>';
  }
  if($cobrar&&$v['situacao']==='ATIVO')$h.='<details><summary>Gerar cobrança</summary>'.$form('cobrar',$id).'<label>Competência (dia 01)<input type="date" name="competencia" required></label><button>Gerar cobrança</button></form></details>';
+ $s=$db->prepare('SELECT anterior,nova,motivo,criado_em FROM contratos_situacoes WHERE empresa_id=? AND contrato_id=? ORDER BY id DESC LIMIT 50');$s->execute([$e,$id]);
+ $h.='<details><summary>Histórico de situações (até 50)</summary>';
+ foreach($s->fetchAll(PDO::FETCH_ASSOC) as $x)$h.='<p>'.$esc($x['criado_em']).' — '.$esc($x['anterior']).' → '.$esc($x['nova']).' — '.$esc($x['motivo']).'</p>';
+ $h.='</details>';
+ if($editar&&in_array($v['situacao'],['ATIVO','SUSPENSO'],true)){
+ $h.='<details><summary>Alterar situação</summary>'.$form('situacao',$id).'<label>Nova situação<select name="situacao">';
+ foreach(['ATIVO'=>'Reativar','SUSPENSO'=>'Suspender','ENCERRADO'=>'Encerrar','CANCELADO'=>'Cancelar'] as $k=>$l)if(Contratos::transicao($v['situacao'],$k))$h.='<option value="'.$k.'">'.$l.'</option>';
+ $h.='</select></label><label>Motivo<textarea name="motivo" maxlength="250" required></textarea></label><p>Encerramento e cancelamento são definitivos. Cobranças já emitidas não são alteradas.</p><label><input type="checkbox" name="confirmar" value="1" required> Confirmo a alteração de situação.</label><button>Alterar situação</button></form></details>';
+ }
+ $s=$db->prepare('SELECT cc.competencia,cc.titulo_id,cc.criado_em,t.valor,t.cancelado FROM contratos_cobrancas cc JOIN titulos_financeiros t ON t.empresa_id=cc.empresa_id AND t.id=cc.titulo_id WHERE cc.empresa_id=? AND cc.contrato_id=? ORDER BY cc.competencia DESC LIMIT 60');$s->execute([$e,$id]);
+ $h.='<details><summary>Histórico de cobranças (até 60)</summary>';
+ foreach($s->fetchAll(PDO::FETCH_ASSOC) as $x)$h.='<p>'.$esc($x['competencia']).' — título #'.(int)$x['titulo_id'].' — R$ '.$esc($x['valor']).' — '.($x['cancelado']?'Cancelado':'Emitido').'</p>';
+ $h.='</details>';
  $h.='<details><summary>Documentos e anexos</summary>';
  foreach(\Fulcrum\Modulos\Comercial\Servicos\Documentos::listar($c,$u,$o,$e,$id) as $doc){
  $did=(int)$doc['id'];$h.='<p>'.$esc($doc['nome_original']).' — '.$esc($doc['tipo']).' — '.$esc($doc['descricao']).' — '.($doc['arquivado_em']?'Arquivado':'Ativo').' <a href="/comercial/documentos/baixar?empresa='.$e.'&amp;contrato='.$id.'&amp;documento='.$did.'">Baixar</a></p>';
@@ -77,6 +90,7 @@ $r->adicionar('POST','/comercial/contratos',static function():void{
  $did=filter_var($_POST['documento']??null,FILTER_VALIDATE_INT);if(!$did||$did<1)throw new DomainException('Documento inválido.');
  \Fulcrum\Modulos\Comercial\Servicos\Documentos::arquivar($c,$u,$o,$e,$id,$did,$acao==='arquivar');
  }
+ elseif($acao==='situacao'&&$id){if(($_POST['confirmar']??'')!=='1')throw new DomainException('Confirme a alteração.');Contratos::situacao($c,$u,$o,$e,$id,(string)($_POST['situacao']??''),(string)($_POST['motivo']??''));}
  elseif($acao==='reajustar'&&$id)Contratos::reajustar($c,$u,$o,$e,$id,(string)($_POST['competencia']??''),(string)($_POST['valor']??''));
  elseif($acao==='cobrar'&&$id){$t=Cobrancas::gerar($c,$u,$o,$e,$id,(string)($_POST['competencia']??''));pagina('Resultado da cobrança','<p>'.($t===null?'Nenhuma nova cobrança elegível.':'Título financeiro #'.(int)$t).'</p><a href="/comercial/contratos?empresa='.$e.'">Voltar</a>');return;}
  else throw new DomainException('Operação inválida.');

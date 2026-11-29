@@ -67,4 +67,27 @@ final class Contratos {
             $db->commit();
         }catch(\Throwable $x){if($db->inTransaction())$db->rollBack();throw $x;}
     }
+
+    public static function transicao(string $origem,string $destino):bool {
+        return in_array($destino,match($origem){
+            'ATIVO'=>['SUSPENSO','ENCERRADO','CANCELADO'],
+            'SUSPENSO'=>['ATIVO','ENCERRADO','CANCELADO'],
+            default=>[]
+        },true);
+    }
+    public static function situacao(PDO $central,int $u,int $org,int $empresa,int $id,string $destino,string $motivo):void {
+        $db=self::contexto($central,$u,$org,$empresa,'comercial.editar');
+        $motivo=trim($motivo);
+        if($motivo===''||!mb_check_encoding($motivo,'UTF-8')||mb_strlen($motivo)>250)throw new DomainException('Informe o motivo, até 250 caracteres.');
+        $db->beginTransaction();
+        try{
+            $s=$db->prepare('SELECT situacao,termino FROM contratos WHERE empresa_id=? AND id=? FOR UPDATE');$s->execute([$empresa,$id]);$v=$s->fetch(PDO::FETCH_ASSOC);
+            if(!$v||!self::transicao($v['situacao'],$destino))throw new DomainException('Transição de situação inválida.');
+            if($destino==='ATIVO'&&$v['termino']!==null&&$v['termino']<date('Y-m-d'))throw new DomainException('Vigência encerrada. Revise a data de término antes de reativar.');
+            $db->prepare('UPDATE contratos SET situacao=? WHERE empresa_id=? AND id=?')->execute([$destino,$empresa,$id]);
+            $db->prepare('INSERT INTO contratos_situacoes(empresa_id,contrato_id,anterior,nova,motivo,usuario_id) VALUES(?,?,?,?,?,?)')->execute([$empresa,$id,$v['situacao'],$destino,$motivo,$u]);
+            Permissoes::auditar($db,$u,'comercial.situacao','empresa='.$empresa.' contrato='.$id.' anterior='.$v['situacao'].' nova='.$destino);
+            $db->commit();
+        }catch(\Throwable $x){if($db->inTransaction())$db->rollBack();throw $x;}
+    }
 }
