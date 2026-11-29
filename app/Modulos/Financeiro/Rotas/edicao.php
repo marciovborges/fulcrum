@@ -15,6 +15,14 @@ $r->adicionar('GET','/financeiro/editar',static function():void{
  $form=static fn($a)=>'<form method="post" action="/financeiro"><input type="hidden" name="csrf" value="'.$esc(ProtecaoCsrf::token()).'"><input type="hidden" name="acao" value="'.$a.'"><input type="hidden" name="empresa_id" value="'.$e.'"><input type="hidden" name="titulo_id" value="'.$id.'"><input type="hidden" name="natureza" value="'.$esc($t['natureza']).'">';
  $h='<div class="painel">'.$form('editar_titulo');
  foreach(['descricao'=>'Descrição','documento'=>'Documento','data_emissao'=>'Emissão','data_competencia'=>'Competência'] as $k=>$l)$h.='<label>'.$l.'<input name="'.$k.'" type="'.(str_starts_with($k,'data_')?'date':'text').'" value="'.$esc($t[$k]).'"></label>';
+ $papel=$t['natureza']==='RECEITA'?'cliente':'fornecedor';
+ foreach(['pessoa_id'=>['pessoas','Pessoa',"ativa=1 AND $papel=1"],'categoria_id'=>['categorias_financeiras','Categoria','ativa=1 AND natureza='.$db->quote($t['natureza'])],'centro_custo_id'=>['centros_custo','Centro de custo','ativo=1']] as $campo=>[$tab,$rotulo,$filtro]){
+ $s=$db->prepare("SELECT id,nome FROM $tab WHERE empresa_id=? AND ($filtro OR id=?) ORDER BY nome");$s->execute([$e,$t[$campo]]);
+ $h.='<label>'.$rotulo.'<select name="'.$campo.'" '.($campo==='centro_custo_id'?'':'required').'>';
+ if($campo==='centro_custo_id')$h.='<option value="0">Nenhum</option>';
+ foreach($s->fetchAll(PDO::FETCH_ASSOC) as $linha)$h.='<option value="'.(int)$linha['id'].'" '.((int)$linha['id']===(int)$t[$campo]?'selected':'').'>'.$esc($linha['nome']).'</option>';
+ $h.='</select></label>';
+ }
  $h.='<button>Salvar título</button></form></div><div class="painel"><h3>Reparcelar parcelas sem histórico de baixa</h3><p>Parcelas com pagamentos ou estornos são preservadas. O total não muda.</p>'.$form('reparcelar').'<label>Quantidade<input name="quantidade" type="number" min="1" max="360" value="2" required></label><label>Data-base<input type="date" name="vencimento" required></label><label>Periodicidade<select name="modo"><option value="mensal">Mensal</option><option value="semanal">Semanal</option><option value="quinzenal">Quinzenal</option><option value="intervalo">Personalizada</option><option value="prazos">Prazos negociados</option></select></label><label>Intervalo<input name="intervalo" type="number" value="30" min="1" max="365"></label><label>Prazos (30/60/90)<input name="prazos"></label><button>Confirmar reparcelamento</button></form></div>';
  pagina('Editar título financeiro',$h.'<a href="/financeiro?natureza='.$esc($t['natureza']).'">Voltar</a>');
  }catch(DomainException $x){http_response_code(403);pagina('Operação recusada','<a href="/financeiro">Voltar</a>');}
