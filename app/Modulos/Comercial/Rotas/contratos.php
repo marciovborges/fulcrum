@@ -21,6 +21,15 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  foreach($emp as $x)$h.='<option value="'.(int)$x['id'].'"'.((int)$x['id']===$e?' selected':'').'>'.$esc($x['nome']).'</option>';
  $h.='</select></label><button>Consultar</button></form>';
  $form=static fn($acao,$id=0)=>'<form method="post" enctype="multipart/form-data" action="/comercial/contratos"><input type="hidden" name="csrf" value="'.$esc(ProtecaoCsrf::token()).'"><input type="hidden" name="empresa" value="'.$e.'"><input type="hidden" name="acao" value="'.$acao.'"><input type="hidden" name="id" value="'.$id.'">';
+ $q=$db->prepare('SELECT data,descricao FROM feriados_empresas WHERE empresa_id=? AND data>=? ORDER BY data LIMIT 366');$q->execute([$e,date('Y-01-01')]);
+ $h.='<details class="painel"><summary>Calendário de feriados da empresa</summary><p>Feriados cadastrados a partir do início deste ano. Vencimentos são deslocados para o próximo dia útil.</p>';
+ foreach($q->fetchAll(PDO::FETCH_ASSOC) as $x){
+ $h.='<p>'.$esc($x['data']).' — '.$esc($x['descricao']).'</p>';
+ if($editar)$h.=$form('feriado_remover').'<input type="hidden" name="data" value="'.$esc($x['data']).'"><button>Remover feriado</button></form>';
+ }
+ if($editar)$h.=$form('feriado_salvar').'<label>Data<input type="date" name="data" required></label><label>Descrição<input name="descricao" maxlength="150" required></label><button>Salvar feriado</button></form>';
+ $h.='</details>';
+
  $campos=static function(array $v)use($db,$e,$esc):string{
  $h='';
  foreach(['pessoa_id'=>['Cliente','pessoas','ativa=1 AND cliente=1'],'categoria_id'=>['Categoria de receita','categorias_financeiras',"ativa=1 AND natureza='RECEITA'"],'centro_custo_id'=>['Centro de custo','centros_custo','ativo=1']] as $k=>[$label,$tab,$where]){
@@ -89,6 +98,19 @@ $r->adicionar('POST','/comercial/contratos',static function():void{
  elseif(in_array($acao,['arquivar','restaurar'],true)&&$id){
  $did=filter_var($_POST['documento']??null,FILTER_VALIDATE_INT);if(!$did||$did<1)throw new DomainException('Documento inválido.');
  \Fulcrum\Modulos\Comercial\Servicos\Documentos::arquivar($c,$u,$o,$e,$id,$did,$acao==='arquivar');
+ }
+ elseif(in_array($acao,['feriado_salvar','feriado_remover'],true)){
+ $db=Contratos::contexto($c,$u,$o,$e,'comercial.editar');
+ $data=\Fulcrum\Modulos\Comercial\Servicos\CalendarioContratual::data((string)($_POST['data']??''))->format('Y-m-d');
+ $desc=trim((string)($_POST['descricao']??''));
+ if($acao==='feriado_salvar'&&($desc===''||!mb_check_encoding($desc,'UTF-8')||mb_strlen($desc)>150))throw new DomainException('Descrição inválida.');
+ $db->beginTransaction();
+ try{
+ if($acao==='feriado_salvar')$db->prepare('INSERT INTO feriados_empresas(empresa_id,data,descricao) VALUES(?,?,?) ON DUPLICATE KEY UPDATE descricao=VALUES(descricao)')->execute([$e,$data,$desc]);
+ else $db->prepare('DELETE FROM feriados_empresas WHERE empresa_id=? AND data=?')->execute([$e,$data]);
+ \Fulcrum\Nucleo\Permissoes::auditar($db,$u,'comercial.'.$acao,'empresa='.$e.' data='.$data);
+ $db->commit();
+ }catch(\Throwable $x){if($db->inTransaction())$db->rollBack();throw $x;}
  }
  elseif($acao==='situacao'&&$id){if(($_POST['confirmar']??'')!=='1')throw new DomainException('Confirme a alteração.');Contratos::situacao($c,$u,$o,$e,$id,(string)($_POST['situacao']??''),(string)($_POST['motivo']??''));}
  elseif($acao==='reajustar'&&$id)Contratos::reajustar($c,$u,$o,$e,$id,(string)($_POST['competencia']??''),(string)($_POST['valor']??''));
