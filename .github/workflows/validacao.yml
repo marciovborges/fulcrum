@@ -27,11 +27,18 @@ jobs:
         run: composer install --no-interaction --prefer-dist
       - name: Validar scripts operacionais
         run: |
-          for arquivo in scripts/*.sh tests/*.sh; do sh -n "$arquivo"; done
+          for arquivo in scripts/*.sh tests/*.sh; do
+            case "$(head -n 1 "$arquivo")" in
+              '#!/bin/bash') bash -n "$arquivo" ;;
+              *) sh -n "$arquivo" ;;
+            esac
+          done
           if php scripts/migrar_comercial.php 1 --aplicar; then
             echo "Executor aceitou chamada desprotegida"
             exit 1
           fi
+      - name: Validar heranca da trava operacional
+        run: sh tests/trava_migracao.sh
       - name: Executar testes
         run: sh tests/executar.sh
   integracao:
