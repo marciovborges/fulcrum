@@ -1,0 +1,2 @@
+# Operação de anexos
+Download autenticado por empresa, contrato e documento, com verificação de hash e resposta attachment/no-store. Arquivamento e restauração lógica transacionais e auditados; documentos arquivados permanecem disponíveis para consulta autorizada. Interface de upload e gestão ainda pendente. Testar permissões, arquivos corrompidos, nomes Unicode e limites de hospedagem antes de publicar.

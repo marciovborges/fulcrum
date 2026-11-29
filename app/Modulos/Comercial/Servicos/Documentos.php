@@ -40,4 +40,19 @@ final class Documentos {
         if(!$d||!hash_equals($d['sha256'],hash('sha256',$d['conteudo'])))throw new DomainException('Documento indisponível.');
         return $d;
     }
+
+    public static function arquivar(PDO $central,int $u,int $org,int $empresa,int $contrato,int $id,bool $arquivar):void {
+        $db=Contratos::contexto($central,$u,$org,$empresa,'comercial.editar');
+        $db->beginTransaction();
+        try{
+            $q=$db->prepare('SELECT id,arquivado_em FROM contratos_documentos WHERE empresa_id=? AND contrato_id=? AND id=? FOR UPDATE');
+            $q->execute([$empresa,$contrato,$id]);$d=$q->fetch(PDO::FETCH_ASSOC);
+            if(!$d)throw new DomainException('Documento indisponível.');
+            if(($d['arquivado_em']!==null)!==$arquivar){
+                $db->prepare('UPDATE contratos_documentos SET arquivado_em='.($arquivar?'CURRENT_TIMESTAMP':'NULL').' WHERE empresa_id=? AND contrato_id=? AND id=?')->execute([$empresa,$contrato,$id]);
+                Permissoes::auditar($db,$u,$arquivar?'comercial.arquivar_documento':'comercial.restaurar_documento','empresa='.$empresa.' contrato='.$contrato.' documento='.$id);
+            }
+            $db->commit();
+        }catch(\Throwable $x){if($db->inTransaction())$db->rollBack();throw $x;}
+    }
 }

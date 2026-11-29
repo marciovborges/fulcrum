@@ -229,6 +229,7 @@ $r->adicionar('POST','/cadastros',static function():void{
     catch(Throwable $e){http_response_code(409);pagina('Operação não concluída','<p>Verifique os dados e registros existentes.</p><a href="/cadastros">Voltar</a>');}
 });
 require $raiz.'/app/Modulos/Financeiro/Rotas/edicao.php';
+require $raiz.'/app/Modulos/Comercial/Rotas/documentos.php';
 $r->adicionar('GET','/financeiro',static function():void{
     if(!Autenticacao::autenticado())ir('/login');
     try{
