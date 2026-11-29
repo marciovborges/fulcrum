@@ -9,6 +9,22 @@ final class Edicao {
         $q=filter_var($d['quantidade']??1,FILTER_VALIDATE_INT);
         $i=filter_var($d['intervalo']??30,FILTER_VALIDATE_INT);
         $modo=$d['modo']??'mensal';$p=[];
+        if($modo==='datas'){
+            $texto=$d['parcelas_personalizadas']??'';
+            if(!is_string($texto)||strlen($texto)>20000)throw new DomainException('Parcelas inválidas.');
+            $linhas=preg_split('/\r\n|\n|\r/',trim($texto));
+            if(count($linhas)>360)throw new DomainException('Limite de parcelas excedido.');
+            $resultado=[];$soma=0;
+            foreach($linhas as $linha){
+                if(!preg_match('/^(\d{4}-\d{2}-\d{2})\s*;\s*(\d{1,13}(?:[.,]\d{1,2})?)$/D',trim($linha),$m))throw new DomainException('Informe uma parcela por linha: AAAA-MM-DD;valor.');
+                $data=Parcelamento::data($m[1])->format('Y-m-d');
+                $valor=Titulos::centavos(str_replace(',','.',$m[2]));
+                if($valor<=0)throw new DomainException('Valor de parcela inválido.');
+                $soma+=$valor;$resultado[]=['vencimento'=>$data,'valor'=>Titulos::decimal($valor)];
+            }
+            if($soma!==Titulos::centavos((string)($d['valor']??'')))throw new DomainException('Soma das parcelas diferente do valor total.');
+            return $resultado;
+        }
         if($modo==='prazos'){
             $v=$d['prazos']??'';
             if(!is_string($v)||!preg_match('/^\d{1,5}(?:\/\d{1,5}){0,359}$/D',$v))throw new DomainException('Prazos inválidos.');
