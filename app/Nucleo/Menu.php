@@ -19,7 +19,7 @@ final class Menu {
  public static function secaoSaas(string $acao): string {
   return match($acao){'plano','estado_plano'=>'planos','assinatura','estado_assinatura'=>'assinaturas','estado_organizacao','personalizar_organizacao'=>'organizacoes',default=>''};
  }
- public static function grupos(bool $plataforma,bool $admin,bool $cad,bool $fin): array {
+ public static function grupos(bool $plataforma,bool $admin,bool $cad,bool $fin,bool $comercial=false): array {
   $g=[];
   foreach(self::ADMIN as $k=>$v)if(in_array($k,['usuarios','organizacoes','vinculos_organizacoes'],true)?$plataforma:$admin)$g['Administração'][$v[0]]='/administracao?secao='.$k;
   if($cad)foreach(CadastrosBasicos::TIPOS as $k=>$v)$g['Cadastros'][$v[0]]='/cadastros?tipo='.$k;
@@ -27,6 +27,7 @@ final class Menu {
    $g['Financeiro']=['Contas a pagar'=>'/financeiro?natureza=DESPESA','Contas a receber'=>'/financeiro?natureza=RECEITA','Disponibilidades'=>'/financeiro/disponibilidades','Fluxo de caixa'=>'/financeiro/fluxo','Extrato financeiro'=>'/financeiro/extrato','Conciliação bancária'=>'/financeiro/conciliacao','Fechamento contábil'=>'/financeiro/fechamento'];
    $g['Relatórios']=['Resultado por competência'=>'/relatorios'];
   }
+  if($comercial)$g['Comercial']=['Contratos'=>'/comercial/contratos'];
   if($plataforma){
    foreach(self::SAAS as $k=>$v)$g['Plataforma SaaS'][$v]='/plataforma?secao='.$k;
    $g['Plataforma SaaS']+=['Provisionamento'=>'/plataforma/provisionamento','Auditoria'=>'/plataforma/auditoria'];
@@ -45,24 +46,26 @@ final class Menu {
    'Administração'=>'<circle cx="12" cy="8" r="3"/><path d="M5 21v-3a7 7 0 0114 0v3"/>',
    'Cadastros'=>'<path d="M3 7h7l2 2h9v11H3z"/>',
    'Financeiro'=>'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M21 10h-6v4h6"/>',
+   'Comercial'=>'<rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V3h8v4"/>',
    'Relatórios'=>'<path d="M4 20V10m5 10V4m5 16v-7m5 7V7"/>',
    default=>'<rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h1m-1 11h1"/>'
   };
   return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'.$path.'</svg>';
  }
  public static function renderizar(): string {
-  $p=$a=$c=$f=false;
+  $p=$a=$c=$f=$com=false;
   try{
    $db=BancoDados::central();$u=(int)$_SESSION['usuario_id'];$o=(int)($_SESSION['organizacao_id']??0);
    $p=Permissoes::plataforma($db,$u);$a=Permissoes::organizacao($db,$u,$o);
    if($o){
+    try{[, $emp]=CadastrosBasicos::contexto($db,$u,$o,'comercial.consultar');$com=(bool)$emp;}catch(\Throwable $e){}
     try{[, $emp]=CadastrosBasicos::contexto($db,$u,$o,'cadastros.consultar');$c=(bool)$emp;}catch(\Throwable $e){}
     try{[, $emp]=CadastrosBasicos::contexto($db,$u,$o,'financeiro.consultar');$f=(bool)$emp;}catch(\Throwable $e){}
    }
   }catch(\Throwable $e){error_log('[Fulcrum] Falha ao montar menu');}
   $path=(string)parse_url($_SERVER['REQUEST_URI']??'/',PHP_URL_PATH);
   $esc=static fn($s)=>htmlspecialchars($s,ENT_QUOTES,'UTF-8');
-  return self::html(self::grupos($p,$a,$c,$f),$path,$_GET);
+  return self::html(self::grupos($p,$a,$c,$f,$com),$path,$_GET);
  }
  public static function html(array $grupos,string $path,array $query): string {
   $esc=static fn($s)=>htmlspecialchars($s,ENT_QUOTES,'UTF-8');
