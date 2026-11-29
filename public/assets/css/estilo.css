@@ -57,3 +57,16 @@ body.aplicacao{--largura-menu:240px}body.aplicacao.menu-recolhido{--largura-menu
 .ajuda-contextual>summary::-webkit-details-marker{display:none;}
 .ajuda-contextual>summary:focus-visible{outline:2px solid currentColor;outline-offset:3px;}
 .ajuda-conteudo{clear:both;padding:1rem;border:1px solid #aab5bf;border-radius:8px;margin-top:2.5rem;}
+
+/* Identidade visual comum das janelas sobrepostas. */
+.ajuda-contextual{display:flex;justify-content:flex-end;margin:0 0 1rem;}
+.ajuda-abrir{width:2rem;height:2rem;padding:0;border-radius:50%;font-weight:bold;}
+dialog.janela-sobreposta{box-sizing:border-box;width:min(640px,calc(100% - 2rem));max-height:85vh;overflow:auto;padding:0;border:1px solid #2d506e;border-radius:10px;background:#dce8f0;color:#182d40;box-shadow:0 16px 48px #0005;}
+dialog.janela-sobreposta::backdrop{background:rgba(15,28,42,.62);}
+.janela-sobreposta-cabecalho{display:flex;align-items:center;justify-content:space-between;gap:1rem;background:#2d506e;color:#fff;padding:1rem;margin:0;}
+.janela-sobreposta-cabecalho h3{color:inherit;margin:0;}
+.janela-sobreposta-corpo,.janela-sobreposta-rodape{padding:1rem;}
+.janela-sobreposta-rodape{display:flex;justify-content:flex-end;border-top:1px solid #aabfce;}
+.janela-sobreposta .janela-fechar{background:#2d506e;color:#fff;width:auto;}
+.janela-sobreposta button:focus-visible,.ajuda-abrir:focus-visible{outline:2px solid #b7791f;outline-offset:3px;}
+@media print{.ajuda-contextual{display:none!important;}}

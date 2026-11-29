@@ -29,6 +29,6 @@ final class Ajuda {
   $rota??=(string)parse_url($_SERVER['REQUEST_URI']??'/',PHP_URL_PATH);
   [$nome,$texto]=self::TEXTOS[$rota]??[$titulo,'Ajuda específica ainda não cadastrada. Consulte as instruções da tela ou contate o suporte.'];
   $e=static fn(string $v):string=>htmlspecialchars($v,ENT_QUOTES,'UTF-8');
-  return '<details class="ajuda-contextual"><summary aria-label="Ajuda desta tela" title="Ajuda desta tela">?</summary><section class="ajuda-conteudo"><h3>Ajuda — '.$e($nome).'</h3><p>'.$e($texto).'</p><p>Para fechar, selecione novamente o ícone de interrogação.</p></section></details>';
+  return '<div class="ajuda-contextual"><button type="button" class="ajuda-abrir" aria-haspopup="dialog" aria-controls="ajuda-tela" aria-label="Ajuda desta tela" title="Ajuda desta tela">?</button><dialog id="ajuda-tela" class="janela-sobreposta" aria-labelledby="ajuda-titulo"><header class="janela-sobreposta-cabecalho"><h3 id="ajuda-titulo">Ajuda — '.$e($nome).'</h3><button type="button" class="janela-fechar" aria-label="Fechar ajuda">×</button></header><section class="janela-sobreposta-corpo"><p>'.$e($texto).'</p></section><footer class="janela-sobreposta-rodape"><button type="button" class="janela-fechar">Fechar ajuda</button></footer></dialog></div>';
  }
 }

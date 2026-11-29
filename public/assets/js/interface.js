@@ -57,3 +57,12 @@ document.querySelectorAll('.gerar-previa').forEach(botao=>{
  }catch(e){c.textContent=e.message;}
  });
 });
+
+// Ajuda contextual em janela modal nativa.
+document.querySelectorAll('.ajuda-contextual').forEach(function(bloco){
+ const abrir=bloco.querySelector('.ajuda-abrir'), janela=bloco.querySelector('dialog');
+ if(!abrir||!janela)return;
+ abrir.addEventListener('click',function(){if(!janela.open)janela.showModal();});
+ janela.querySelectorAll('.janela-fechar').forEach(function(b){b.addEventListener('click',function(){janela.close();});});
+ janela.addEventListener('close',function(){abrir.focus();});
+});
