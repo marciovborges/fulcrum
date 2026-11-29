@@ -12,6 +12,18 @@ final class Documentos {
     }
     public static function anexar(PDO $central,int $u,int $org,int $empresa,int $titulo,array $arquivo,string $tipo,string $descricao,?int $parcela=null,?int $baixa=null):int {
         $db=Edicao::contexto($central,$u,$org,$empresa);
+        $preparado=self::preparar($arquivo,$tipo,$descricao);
+        $db->beginTransaction();
+        try{
+            $id=self::inserirNaTransacao($db,$u,$empresa,$titulo,$preparado,$parcela,$baixa);
+            $db->commit();return $id;
+        }catch(\Throwable $x){if($db->inTransaction())$db->rollBack();throw $x;}
+    }
+    public static function opcional(array $arquivo,array $dados):?array {
+        if(!$arquivo||($arquivo['error']??null)===UPLOAD_ERR_NO_FILE)return null;
+        return self::preparar($arquivo,(string)($dados['anexo_tipo']??'OUTRO'),(string)($dados['anexo_descricao']??''));
+    }
+    private static function preparar(array $arquivo,string $tipo,string $descricao):array {
         $descricao=trim($descricao);
         if(!in_array($tipo,['NOTA_FISCAL','FATURA','BOLETO','COMPROVANTE','COBRANCA','OUTRO'],true)||$descricao===''||mb_strlen($descricao)>180)throw new DomainException('Classificação inválida.');
         $tmp=$arquivo['tmp_name']??'';
@@ -25,8 +37,12 @@ final class Documentos {
         if(!in_array([$ext,$mime],[['pdf','application/pdf'],['jpg','image/jpeg'],['jpeg','image/jpeg'],['png','image/png']],true))throw new DomainException('Formato não permitido.');
         $bytes=file_get_contents($tmp);
         if($bytes===false||strlen($bytes)!==$n)throw new DomainException('Falha na leitura.');
-        $db->beginTransaction();
-        try{
+        return [$tipo,$descricao,$nome,$mime,$n,$bytes];
+    }
+    // Uso interno: autorização e transação sob responsabilidade do chamador.
+    public static function inserirNaTransacao(PDO $db,int $u,int $empresa,int $titulo,array $preparado,?int $parcela=null,?int $baixa=null):int {
+        if(!$db->inTransaction())throw new \LogicException('Transação obrigatória.');
+        [$tipo,$descricao,$nome,$mime,$n,$bytes]=$preparado;
             $s=$db->prepare('SELECT id FROM titulos_financeiros WHERE empresa_id=? AND id=? FOR UPDATE');$s->execute([$empresa,$titulo]);if(!$s->fetchColumn())throw new DomainException('Título indisponível.');
             if($baixa!==null&&$parcela===null)throw new DomainException('Informe a parcela da baixa.');
             if($parcela!==null){$q=$db->prepare('SELECT id FROM parcelas_financeiras WHERE empresa_id=? AND titulo_id=? AND id=? FOR UPDATE');$q->execute([$empresa,$titulo,$parcela]);if(!$q->fetchColumn())throw new DomainException('Parcela inválida.');}
@@ -35,8 +51,7 @@ final class Documentos {
             $s->execute([$empresa,$titulo,$parcela,$baixa,$tipo,$descricao,$nome,$mime,$n,hash('sha256',$bytes),$bytes,$u]);
             $id=(int)$db->lastInsertId();
             Permissoes::auditar($db,$u,'financeiro.anexar_documento','empresa='.$empresa.' titulo='.$titulo.' documento='.$id);
-            $db->commit();return $id;
-        }catch(\Throwable $x){if($db->inTransaction())$db->rollBack();throw $x;}
+        return $id;
     }
     public static function listar(PDO $central,int $u,int $org,int $empresa,int $titulo):array {
         $db=self::consulta($central,$u,$org,$empresa);

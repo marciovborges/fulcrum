@@ -19,12 +19,13 @@ final class Titulos {
         if(!$d||$d->format('Y-m-d')!==$v||$v<'1000-01-01')throw new DomainException('Data inválida.');
         return $v;
     }
-    public static function criar(PDO $central,int $u,int $org,int $empresa,array $dados,array $parcelas):int {
+    public static function criar(PDO $central,int $u,int $org,int $empresa,array $dados,array $parcelas,?array $anexo=null):int {
         [$db,$empresas]=CadastrosBasicos::contexto($central,$u,$org,'financeiro.editar');
         if(!in_array($empresa,array_map('intval',array_column($empresas,'id')),true))throw new DomainException('Empresa não autorizada.');
         $db->beginTransaction();
         try {
             $id=self::inserirNaTransacao($db,$u,$empresa,$dados,$parcelas);
+            if($anexo!==null)Documentos::inserirNaTransacao($db,$u,$empresa,$id,$anexo);
             $db->commit();return $id;
         }catch(\Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
     }
@@ -47,7 +48,7 @@ final class Titulos {
             $s=$db->prepare('SELECT id FROM categorias_financeiras WHERE empresa_id=? AND id=? AND ativa=1 AND natureza=? FOR UPDATE');$s->execute([$empresa,$categoria,$natureza]);if(!$s->fetchColumn())throw new DomainException('Categoria inválida.');
             if($centro){$s=$db->prepare('SELECT id FROM centros_custo WHERE empresa_id=? AND id=? AND ativo=1 FOR UPDATE');$s->execute([$empresa,$centro]);if(!$s->fetchColumn())throw new DomainException('Centro inválido.');}
             $s=$db->prepare('INSERT INTO titulos_financeiros(empresa_id,pessoa_id,categoria_id,centro_custo_id,natureza,descricao,documento,observacoes,data_emissao,data_competencia,valor) VALUES(?,?,?,?,?,?,?,?,?,?,?)');
-            $s->execute([$empresa,$pessoa,$categoria,$centro?:null,$natureza,$descricao,$documento?:null,$obs?:null,self::data((string)$dados['data_emissao']),self::data((string)$dados['data_competencia']),self::decimal($valor)]);
+            $s->execute([$empresa,$pessoa,$categoria,$centro?:null,$natureza,$descricao,$documento===''?null:$documento,$obs===''?null:$obs,self::data((string)$dados['data_emissao']),self::data((string)$dados['data_competencia']),self::decimal($valor)]);
             $id=(int)$db->lastInsertId();
             $s=$db->prepare('INSERT INTO parcelas_financeiras(empresa_id,titulo_id,numero,vencimento,valor) VALUES(?,?,?,?,?)');
             foreach($linhas as $i=>$linha)$s->execute([$empresa,$id,$i+1,...$linha]);

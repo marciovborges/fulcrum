@@ -5,7 +5,7 @@ use PDO;
 use DomainException;
 use Fulcrum\Nucleo\Permissoes;
 final class Baixas {
-    public static function registrar(PDO $central,int $u,int $org,int $empresa,int $parcela,array $dados,?int $estorno=null):int {
+    public static function registrar(PDO $central,int $u,int $org,int $empresa,int $parcela,array $dados,?int $estorno=null,?array $anexo=null):int {
         [$db,$empresas]=CadastrosBasicos::contexto($central,$u,$org,'financeiro.editar');
         if(!in_array($empresa,array_map('intval',array_column($empresas,'id')),true))throw new DomainException('Empresa não autorizada.');
         $data=$dados['data_baixa']??'';
@@ -37,6 +37,7 @@ final class Baixas {
             $s=$db->prepare('INSERT INTO baixas_financeiras(empresa_id,parcela_id,conta_id,data_baixa,principal,juros,multa,desconto,estorno_de) VALUES(?,?,?,?,?,?,?,?,?)');
             $s->execute([$empresa,$parcela,$conta,$data,...$valores,$estorno]);$id=(int)$db->lastInsertId();
             Permissoes::auditar($db,$u,$estorno===null?'financeiro.baixa':'financeiro.estorno','empresa='.$empresa.' baixa='.$id);
+            if($anexo!==null)Documentos::inserirNaTransacao($db,$u,$empresa,(int)$titulo,$anexo,$parcela,$id);
             $db->commit();return $id;
         }catch(\Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
     }

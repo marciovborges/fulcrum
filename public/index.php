@@ -259,7 +259,7 @@ $r->adicionar('POST','/financeiro',static function():void{
         $a=$_POST['acao']??'';$n=($_POST['natureza']??'')==='RECEITA'?'RECEITA':'DESPESA';
         if($a==='criar'){
             $ps=\Fulcrum\Modulos\Financeiro\Servicos\Edicao::parcelamento($_POST);
-            \Fulcrum\Modulos\Financeiro\Servicos\Titulos::criar($c,$u,$o,$e,$_POST,$ps);
+            \Fulcrum\Modulos\Financeiro\Servicos\Titulos::criar($c,$u,$o,$e,$_POST,$ps,\Fulcrum\Modulos\Financeiro\Servicos\Documentos::opcional($_FILES['arquivo']??[],$_POST));
         }elseif($a==='editar_parcela'||$a==='reparcelar'||$a==='editar_titulo'){
             \Fulcrum\Modulos\Financeiro\Servicos\Edicao::salvar($c,$u,$o,$e,$_POST);
         }elseif($a==='cancelar'){
@@ -269,7 +269,7 @@ $r->adicionar('POST','/financeiro',static function():void{
         }elseif(in_array($a,['baixa','estorno'],true)){
             $p=filter_var($_POST['parcela_id']??null,FILTER_VALIDATE_INT);$b=$a==='estorno'?filter_var($_POST['estorno_id']??null,FILTER_VALIDATE_INT):null;
             if(!$p||$p<1||($a==='estorno'&&(!$b||$b<1)))throw new DomainException('Registro inválido.');
-            \Fulcrum\Modulos\Financeiro\Servicos\Baixas::registrar($c,$u,$o,$e,$p,$_POST,$b);
+            \Fulcrum\Modulos\Financeiro\Servicos\Baixas::registrar($c,$u,$o,$e,$p,$_POST,$b,\Fulcrum\Modulos\Financeiro\Servicos\Documentos::opcional($_FILES['arquivo']??[],$_POST));
         }else throw new DomainException('Operação inválida.');
         ir('/financeiro?natureza='.$n);
     }catch(DomainException $e){http_response_code(400);pagina('Operação recusada','<p>'.htmlspecialchars($e->getMessage(),ENT_QUOTES,'UTF-8').'</p><a href="/financeiro">Voltar</a>');}
