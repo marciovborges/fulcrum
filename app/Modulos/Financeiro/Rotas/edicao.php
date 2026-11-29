@@ -1,0 +1,21 @@
+<?php
+declare(strict_types=1);
+use Fulcrum\Nucleo\Autenticacao;
+use Fulcrum\Nucleo\BancoDados;
+use Fulcrum\Nucleo\ProtecaoCsrf;
+use Fulcrum\Modulos\Financeiro\Servicos\Edicao;
+$r->adicionar('GET','/financeiro/editar',static function():void{
+ if(!Autenticacao::autenticado())ir('/login');
+ try{
+ $e=filter_var($_GET['empresa']??null,FILTER_VALIDATE_INT);$id=filter_var($_GET['titulo']??null,FILTER_VALIDATE_INT);
+ if(!$e||!$id)throw new DomainException('Registro inválido.');
+ $db=Edicao::contexto(BancoDados::central(),(int)$_SESSION['usuario_id'],(int)($_SESSION['organizacao_id']??0),$e);
+ $s=$db->prepare('SELECT * FROM titulos_financeiros WHERE empresa_id=? AND id=? AND cancelado=0');$s->execute([$e,$id]);$t=$s->fetch(PDO::FETCH_ASSOC);if(!$t)throw new DomainException('Título indisponível.');
+ $esc=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
+ $form=static fn($a)=>'<form method="post" action="/financeiro"><input type="hidden" name="csrf" value="'.$esc(ProtecaoCsrf::token()).'"><input type="hidden" name="acao" value="'.$a.'"><input type="hidden" name="empresa_id" value="'.$e.'"><input type="hidden" name="titulo_id" value="'.$id.'"><input type="hidden" name="natureza" value="'.$esc($t['natureza']).'">';
+ $h='<div class="painel">'.$form('editar_titulo');
+ foreach(['descricao'=>'Descrição','documento'=>'Documento','data_emissao'=>'Emissão','data_competencia'=>'Competência'] as $k=>$l)$h.='<label>'.$l.'<input name="'.$k.'" type="'.(str_starts_with($k,'data_')?'date':'text').'" value="'.$esc($t[$k]).'"></label>';
+ $h.='<button>Salvar título</button></form></div><div class="painel"><h3>Reparcelar parcelas sem histórico de baixa</h3><p>Parcelas com pagamentos ou estornos são preservadas. O total não muda.</p>'.$form('reparcelar').'<label>Quantidade<input name="quantidade" type="number" min="1" max="360" value="2" required></label><label>Data-base<input type="date" name="vencimento" required></label><label>Periodicidade<select name="modo"><option value="mensal">Mensal</option><option value="semanal">Semanal</option><option value="quinzenal">Quinzenal</option><option value="intervalo">Personalizada</option><option value="prazos">Prazos negociados</option></select></label><label>Intervalo<input name="intervalo" type="number" value="30" min="1" max="365"></label><label>Prazos (30/60/90)<input name="prazos"></label><button>Confirmar reparcelamento</button></form></div>';
+ pagina('Editar título financeiro',$h.'<a href="/financeiro?natureza='.$esc($t['natureza']).'">Voltar</a>');
+ }catch(DomainException $x){http_response_code(403);pagina('Operação recusada','<a href="/financeiro">Voltar</a>');}
+});

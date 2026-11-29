@@ -10,6 +10,7 @@ final class Financeiro {
         foreach($linhas as $l)$h.='<option value="'.(int)$l['id'].'">'.self::e($l['nome']).'</option>';
         return $h.'</select></label>';
     }
+    private static function periodicidade():string{return '<label>Periodicidade<select name="modo"><option value="mensal">Mensal</option><option value="semanal">Semanal</option><option value="quinzenal">Quinzenal (15 dias)</option><option value="intervalo">Intervalo personalizado</option><option value="prazos">Prazos negociados</option></select></label><label>Intervalo personalizado (dias)<input name="intervalo" type="number" min="1" max="365" value="30"></label><label>Prazos em dias a partir da data-base (ex.: 30/60/90)<input name="prazos"></label>'; }
     public static function renderizar(\PDO $db,array $empresas,array $editaveis,array $parcelas,string $natureza,int $pagina=1,bool $mais=false):string{
         $h='';
         $nomes=array_column($empresas,'nome','id');$ids=array_map('intval',array_column($editaveis,'id'));$contas=[];
@@ -21,7 +22,7 @@ final class Financeiro {
             $contas[$id]=$listas['contas_financeiras'];
             $h.='<details class="painel"><summary>Novo título — '.self::e($e['nome']).'</summary>'.self::inicio('criar',$id,$natureza).
             self::select('pessoa_id','Pessoa',$listas['pessoas']).self::select('categoria_id','Categoria',$listas['categorias_financeiras']).self::select('centro_custo_id','Centro de custo',$listas['centros_custo'],true).
-            '<label>Descrição<input name="descricao" maxlength="250" required></label><label>Emissão<input type="date" name="data_emissao" required></label><label>Competência<input type="date" name="data_competencia" required></label><label>Valor total (R$)<input name="valor" type="number" min="0.01" step="0.01" required></label><label>Número de parcelas<input name="quantidade" type="number" min="1" max="360" value="1" required></label><label>Primeiro vencimento<input type="date" name="vencimento" required></label><button>Salvar título</button></form></details>';
+            '<label>Descrição<input name="descricao" maxlength="250" required></label><label>Emissão<input type="date" name="data_emissao" required></label><label>Competência<input type="date" name="data_competencia" required></label><label>Valor total (R$)<input name="valor" type="number" min="0.01" step="0.01" required></label><label>Número de parcelas<input name="quantidade" type="number" min="1" max="360" value="1" required></label><label>Primeiro vencimento / data-base<input type="date" name="vencimento" required></label>'.self::periodicidade().'<button>Salvar título</button></form></details>';
         }
         $baixas=[];$pids=[];
         foreach($parcelas as $p)if(in_array((int)$p['empresa_id'],$ids,true)&&!$p['cancelado'])$pids[]=(int)$p['id'];
@@ -42,6 +43,8 @@ final class Financeiro {
             $h.='<section class="painel"><h3>'.self::e($p['descricao']).' — parcela '.(int)$p['numero'].'</h3><p>'.self::e($nomes[$id]??'').' | '.self::e($p['pessoa']).' | Vencimento: '.self::e($p['vencimento']).' | Valor: R$ '.self::e($p['valor']).' | Saldo: R$ '.self::e($p['saldo']).'</p>';
             if($p['cancelado'])$h.='<p>Título cancelado</p>';
             if(in_array($id,$ids,true)&&!$p['cancelado']){
+                if((float)$p['saldo']>0)$h.='<details><summary>Editar parcela</summary>'.self::inicio('editar_parcela',$id,$natureza).'<input type="hidden" name="parcela_id" value="'.$pid.'"><label>Vencimento<input type="date" name="vencimento" value="'.self::e($p['vencimento']).'" required></label><label>Valor<input type="number" name="valor" min="0.01" step="0.01" value="'.self::e($p['valor']).'" required></label><button>Salvar parcela</button></form></details>';
+                $h.='<p><a href="/financeiro/editar?empresa='.$id.'&amp;titulo='.(int)$p['titulo_id'].'">Editar título / reparcelar</a></p>';
                 $h.='<details><summary>Cancelar título inteiro</summary>'.self::inicio('cancelar',$id,$natureza).'<input type="hidden" name="titulo_id" value="'.(int)$p['titulo_id'].'"><p>Todas as parcelas serão canceladas. Estorne previamente as baixas.</p><button>Confirmar cancelamento</button></form></details>';
                 if((float)$p['saldo']>0)$h.='<details><summary>Registrar baixa</summary>'.self::inicio('baixa',$id,$natureza).'<input type="hidden" name="parcela_id" value="'.$pid.'">'.self::select('conta_id','Conta',$contas[$id]).'<label>Data<input type="date" name="data_baixa" required></label><label>Principal<input type="number" name="principal" min="0.01" step="0.01" max="'.self::e($p['saldo']).'" required></label>';
                 if((float)$p['saldo']>0){foreach(['juros','multa','desconto'] as $c)$h.='<label>'.ucfirst($c).'<input type="number" name="'.$c.'" min="0" step="0.01" value="0" required></label>';$h.='<button>Registrar</button></form></details>';}

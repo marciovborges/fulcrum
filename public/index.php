@@ -228,6 +228,7 @@ $r->adicionar('POST','/cadastros',static function():void{
     catch(DomainException $e){http_response_code(403);pagina('Operação recusada','<p>'.htmlspecialchars($e->getMessage(),ENT_QUOTES,'UTF-8').'</p><a href="/cadastros">Voltar</a>');}
     catch(Throwable $e){http_response_code(409);pagina('Operação não concluída','<p>Verifique os dados e registros existentes.</p><a href="/cadastros">Voltar</a>');}
 });
+require $raiz.'/app/Modulos/Financeiro/Rotas/edicao.php';
 $r->adicionar('GET','/financeiro',static function():void{
     if(!Autenticacao::autenticado())ir('/login');
     try{
@@ -253,13 +254,10 @@ $r->adicionar('POST','/financeiro',static function():void{
         if(!in_array($e,array_map('intval',array_column($emp,'id')),true))throw new DomainException('Empresa não autorizada.');
         $a=$_POST['acao']??'';$n=($_POST['natureza']??'')==='RECEITA'?'RECEITA':'DESPESA';
         if($a==='criar'){
-            $q=filter_var($_POST['quantidade']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>360]]);
-            $v=\Fulcrum\Modulos\Financeiro\Servicos\Titulos::centavos((string)($_POST['valor']??''));
-            $d=DateTimeImmutable::createFromFormat('!Y-m-d',(string)($_POST['vencimento']??''));
-            if(!$q||$v<$q||!$d||$d->format('Y-m-d')!==$_POST['vencimento'])throw new DomainException('Parcelamento inválido.');
-            $ps=[];$dia=(int)$d->format('d');$base=$d->modify('first day of this month');
-            for($i=0;$i<$q;$i++){$m=$base->modify('+'.$i.' months');$dt=$m->setDate((int)$m->format('Y'),(int)$m->format('m'),min($dia,(int)$m->format('t')));$ps[]=['vencimento'=>$dt->format('Y-m-d'),'valor'=>\Fulcrum\Modulos\Financeiro\Servicos\Titulos::decimal(intdiv($v,$q)+($i<$v%$q?1:0))];}
+            $ps=\Fulcrum\Modulos\Financeiro\Servicos\Edicao::parcelamento($_POST);
             \Fulcrum\Modulos\Financeiro\Servicos\Titulos::criar($c,$u,$o,$e,$_POST,$ps);
+        }elseif($a==='editar_parcela'||$a==='reparcelar'||$a==='editar_titulo'){
+            \Fulcrum\Modulos\Financeiro\Servicos\Edicao::salvar($c,$u,$o,$e,$_POST);
         }elseif($a==='cancelar'){
             $t=filter_var($_POST['titulo_id']??null,FILTER_VALIDATE_INT);
             if(!$t||$t<1)throw new DomainException('Título inválido.');
