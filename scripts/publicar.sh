@@ -15,6 +15,7 @@ else
  git pull --ff-only origin desenvolvimento/core-0.1.0
 fi
 git rev-parse HEAD > "$TMP/commit"
+[ ! -e "$DEST/migracao-comercial-pendente.txt" ] || [ -f "$APP/.manutencao" ]
 composer validate --no-check-publish
 composer install --no-interaction --prefer-dist
 composer check-platform-reqs
@@ -56,7 +57,9 @@ if aplicar "$TMP/novo" && manutencao_verificar && saude; then
  printf '%s\n%s\n' "$(cat "$TMP/commit")" "$B" > "$DEST/ultima-publicacao.txt"
  manutencao_finalizar
  if [ -f "$DEST/migracao-comercial-pendente.txt" ]; then
-  mv "$DEST/migracao-comercial-pendente.txt" "$DEST/migracao-comercial-publicada.txt"
+  historico="$DEST/migracao-comercial-publicada-$(date -u +%Y%m%dT%H%M%SZ)-$(cat "$TMP/commit").txt"
+  [ ! -e "$historico" ] || exit 1
+  mv "$DEST/migracao-comercial-pendente.txt" "$historico"
  fi
  echo "Publicacao concluida."
 else
