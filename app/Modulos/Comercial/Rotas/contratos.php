@@ -12,6 +12,27 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  $c=BancoDados::central();$u=(int)$_SESSION['usuario_id'];$o=(int)($_SESSION['organizacao_id']??0);
  [$db,$emp]=CadastrosBasicos::contexto($c,$u,$o,'comercial.consultar');
  if(!$emp)throw new DomainException('Sem empresa autorizada.');
+ if(($_GET['empresa']??'')==='todas'){
+ $esc=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
+ $ids=array_map('intval',array_column($emp,'id'));
+ $hoje=date('Y-m-d');
+ $h='<section class="painel"><h3>Carteira consolidada</h3><p>Empresas selecionadas com autorização comercial: '.count($ids).'. Valores nominais, não recebimentos.</p><dl>';
+ foreach(\Fulcrum\Modulos\Comercial\Servicos\Indicadores::consultar($db,$ids,$hoje) as $nome=>$valor)$h.='<dt>'.$esc($nome).'</dt><dd>'.$esc($valor).'</dd>';
+ $h.='</dl></section>';
+ [, $financeiras]=CadastrosBasicos::contexto($c,$u,$o,'financeiro.consultar');
+ $fid=array_values(array_intersect($ids,array_map('intval',array_column($financeiras,'id'))));
+ if($fid){
+ $fin=\Fulcrum\Modulos\Comercial\Servicos\Indicadores::financeiros($db,$fid,$hoje);
+ $h.='<section class="painel"><h3>Financeiro consolidado</h3><p>Cobertura: '.count($fid).' de '.count($ids).' empresas comerciais. Valores restritos às empresas com autorização financeira.</p><dl>';
+ foreach($fin['resumo'] as $nome=>$valor)$h.='<dt>'.$esc($nome).'</dt><dd>'.$esc($valor).'</dd>';
+ $h.='</dl><table><thead><tr><th>Competência</th><th>Títulos</th><th>Valor emitido</th></tr></thead><tbody>';
+ foreach($fin['historico'] as $x)$h.='<tr><td>'.$esc(substr($x['competencia'],0,7)).'</td><td>'.(int)$x['quantidade'].'</td><td>'.$esc($x['total']).'</td></tr>';
+ $h.='</tbody></table></section>';
+ }
+ $h.='<section class="painel"><h3>Empresas da carteira</h3>';
+ foreach($emp as $x)$h.='<p><a href="/comercial/contratos?empresa='.(int)$x['id'].'">'.$esc($x['nome']).'</a></p>';
+ pagina('Contratos — consolidado',$h.'</section>');return;
+ }
  $e=filter_var($_GET['empresa']??$emp[0]['id'],FILTER_VALIDATE_INT);if(!$e)throw new DomainException('Empresa inválida.');
  Contratos::contexto($c,$u,$o,$e,'comercial.consultar');
  $editar=false;try{Contratos::contexto($c,$u,$o,$e,'comercial.editar');$editar=true;}catch(DomainException $x){}
@@ -19,7 +40,7 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  $esc=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
  $h='<form method="get"><label>Empresa<select name="empresa">';
  foreach($emp as $x)$h.='<option value="'.(int)$x['id'].'"'.((int)$x['id']===$e?' selected':'').'>'.$esc($x['nome']).'</option>';
- $h.='</select></label><button>Consultar</button></form>';
+ $h.='<option value="todas">Consolidar empresas selecionadas</option></select></label><button>Consultar</button></form>';
  $indicadores=\Fulcrum\Modulos\Comercial\Servicos\Indicadores::consultar($db,$e,date('Y-m-d'));
  $h.='<section class="painel"><h3>Indicadores comerciais</h3><p>Posição em '.$esc(date('d/m/Y')).' — valores nominais contratados, não recebimentos.</p><dl>';
  foreach($indicadores as $nome=>$valor)$h.='<dt>'.$esc($nome).'</dt><dd>'.$esc($valor).'</dd>';
