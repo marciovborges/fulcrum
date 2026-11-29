@@ -24,6 +24,16 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  $h.='<section class="painel"><h3>Indicadores comerciais</h3><p>Posição em '.$esc(date('d/m/Y')).' — valores nominais contratados, não recebimentos.</p><dl>';
  foreach($indicadores as $nome=>$valor)$h.='<dt>'.$esc($nome).'</dt><dd>'.$esc($valor).'</dd>';
  $h.='</dl></section>';
+ $verFinanceiro=false;
+ try{Contratos::contexto($c,$u,$o,$e,'financeiro.consultar');$verFinanceiro=true;}catch(DomainException $x){}
+ if($verFinanceiro){
+ $fin=\Fulcrum\Modulos\Comercial\Servicos\Indicadores::financeiros($db,$e,date('Y-m-d'));
+ $h.='<section class="painel"><h3>Indicadores financeiros dos contratos</h3><dl>';
+ foreach($fin['resumo'] as $nome=>$valor)$h.='<dt>'.$esc($nome).'</dt><dd>'.$esc($valor).'</dd>';
+ $h.='</dl><details><summary>Emissões por competência — últimos 12 meses</summary><table><thead><tr><th>Competência</th><th>Títulos</th><th>Valor emitido</th></tr></thead><tbody>';
+ foreach($fin['historico'] as $x)$h.='<tr><td>'.$esc(substr($x['competencia'],0,7)).'</td><td>'.(int)$x['quantidade'].'</td><td>'.$esc($x['total']).'</td></tr>';
+ $h.='</tbody></table></details></section>';
+ }
  $form=static fn($acao,$id=0)=>'<form method="post" enctype="multipart/form-data" action="/comercial/contratos"><input type="hidden" name="csrf" value="'.$esc(ProtecaoCsrf::token()).'"><input type="hidden" name="empresa" value="'.$e.'"><input type="hidden" name="acao" value="'.$acao.'"><input type="hidden" name="id" value="'.$id.'">';
  if($cobrar)$h.='<details class="painel"><summary>Processar cobranças do mês</summary><p>Processa competências com geração prevista neste mês. Contratos com registro de suspensão desde a competência são ignorados para revisão manual. Cada cobrança é gravada separadamente.</p>'.$form('lote').'<label><input type="checkbox" name="confirmar" value="1" required> Confirmo a emissão em lote.</label><button>Processar cobranças</button></form></details>';
  $q=$db->prepare('SELECT data,descricao FROM feriados_empresas WHERE empresa_id=? AND data>=? ORDER BY data LIMIT 366');$q->execute([$e,date('Y-01-01')]);

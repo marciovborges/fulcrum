@@ -18,6 +18,24 @@ final class Indicadores {
         $s=$db->prepare('SELECT CAST(CAST(? AS DECIMAL(40,2))*12 AS DECIMAL(42,2))');$s->execute([(string)$v['mrr']]);$arr=(string)$s->fetchColumn();
         return ['Contratos cadastrados'=>(string)$v['total'],'Ativos e vigentes'=>(string)$v['ativos'],'Suspensos (situação cadastrada)'=>(string)$v['suspensos'],'Término nos próximos 30 dias'=>(string)$v['vencendo'],'MRR nominal'=>self::moeda((string)$v['mrr']),'ARR nominal (MRR × 12)'=>self::moeda($arr)];
     }
+    public static function financeiros(PDO $db,int $empresa,string $hoje):array {
+        $mes=CalendarioContratual::data($hoje)->format('Y-m-01');
+        $s=$db->prepare("SELECT COALESCE(SUM(GREATEST(saldo,0)),0) aberto,
+        COALESCE(SUM(CASE WHEN vencimento<? THEN GREATEST(saldo,0) ELSE 0 END),0) vencido,
+        COALESCE(SUM(CASE WHEN vencimento<? AND saldo>0 THEN 1 ELSE 0 END),0) parcelas_vencidas
+        FROM (SELECT p.vencimento,p.valor-COALESCE((SELECT SUM(CASE WHEN b.estorno_de IS NULL THEN b.principal ELSE -b.principal END) FROM baixas_financeiras b WHERE b.empresa_id=p.empresa_id AND b.parcela_id=p.id),0) saldo
+        FROM contratos_cobrancas cc JOIN titulos_financeiros t ON t.empresa_id=cc.empresa_id AND t.id=cc.titulo_id JOIN parcelas_financeiras p ON p.empresa_id=t.empresa_id AND p.titulo_id=t.id WHERE cc.empresa_id=? AND t.cancelado=0) x");
+        $s->execute([$hoje,$hoje,$empresa]);$v=$s->fetch(PDO::FETCH_ASSOC);
+        $s=$db->prepare("SELECT cc.competencia,COUNT(*) quantidade,SUM(t.valor) total FROM contratos_cobrancas cc JOIN titulos_financeiros t ON t.empresa_id=cc.empresa_id AND t.id=cc.titulo_id WHERE cc.empresa_id=? AND t.cancelado=0 AND cc.competencia BETWEEN ? AND ? GROUP BY cc.competencia ORDER BY cc.competencia");
+        $inicio=CalendarioContratual::data($mes)->modify('-11 months');
+        $s->execute([$empresa,$inicio->format('Y-m-d'),$mes]);$dados=array_column($s->fetchAll(PDO::FETCH_ASSOC),null,'competencia');
+        $historico=[];
+        for($n=0;$n<12;$n++){
+            $m=$inicio->modify('+'.$n.' months')->format('Y-m-d');
+            $historico[]=['competencia'=>$m,'quantidade'=>(int)($dados[$m]['quantidade']??0),'total'=>self::moeda((string)($dados[$m]['total']??'0.00'))];
+        }
+        return ['resumo'=>['Saldo contratual em aberto'=>self::moeda((string)$v['aberto']),'Principal vencido'=>self::moeda((string)$v['vencido']),'Parcelas vencidas em aberto'=>(string)$v['parcelas_vencidas']],'historico'=>$historico];
+    }
     public static function moeda(string $v):string {
         [$i,$f]=array_pad(explode('.',$v,2),2,'00');
         return 'R$ '.preg_replace('/\B(?=(\d{3})+(?!\d))/','.',$i).','.str_pad($f,2,'0');
