@@ -41,11 +41,11 @@ final class Edicao {
     public static function salvar(PDO $c,int $u,int $o,int $e,array $d):void {
         $db=self::contexto($c,$u,$o,$e);$acao=$d['acao']??'';
         $id=filter_var($d['titulo_id']??0,FILTER_VALIDATE_INT);$pid=filter_var($d['parcela_id']??0,FILTER_VALIDATE_INT);
+        if($acao==='editar_parcela'){
+            $s=$db->prepare('SELECT titulo_id FROM parcelas_financeiras WHERE empresa_id=? AND id=?');$s->execute([$e,$pid]);$id=(int)$s->fetchColumn();
+        }
         $db->beginTransaction();
         try{
-            if($acao==='editar_parcela'){
-                $s=$db->prepare('SELECT titulo_id FROM parcelas_financeiras WHERE empresa_id=? AND id=?');$s->execute([$e,$pid]);$id=(int)$s->fetchColumn();
-            }
             $s=$db->prepare('SELECT * FROM titulos_financeiros WHERE empresa_id=? AND id=? FOR UPDATE');$s->execute([$e,$id]);$t=$s->fetch(PDO::FETCH_ASSOC);
             if(!$t||$t['cancelado'])throw new DomainException('Título indisponível.');
             $s=$db->prepare('SELECT * FROM parcelas_financeiras WHERE empresa_id=? AND titulo_id=? ORDER BY id FOR UPDATE');$s->execute([$e,$id]);$ps=$s->fetchAll(PDO::FETCH_ASSOC);
@@ -63,11 +63,21 @@ final class Edicao {
                 $db->prepare('UPDATE titulos_financeiros SET valor=? WHERE empresa_id=? AND id=?')->execute([Titulos::decimal($total),$e,$id]);
                 Permissoes::auditar($db,$u,'financeiro.editar_parcela','empresa='.$e.' parcela='.$pid.' antes='.$p['valor'].'/'.$p['vencimento'].' depois='.Titulos::decimal($v).'/'.$data);
             }elseif($acao==='reparcelar'){
-                // Preserva integralmente parcelas com qualquer histórico de baixa.
-                $saldo=0;foreach($livres as $p)$saldo+=Titulos::centavos((string)$p['valor']);
+                // Mantém IDs e baixas; reduz parcelas parcialmente liquidadas ao principal pago.
+                $saldo=0;$parciais=[];
+                foreach($livres as $p)$saldo+=Titulos::centavos((string)$p['valor']);
+                foreach($ps as $p){
+                    $restante=Titulos::centavos((string)$p['valor'])-$p['pago'];
+                    if($p['historico']&&$p['pago']>0&&$restante>0){$saldo+=$restante;$parciais[]=$p;}
+                }
                 if(!$saldo)throw new DomainException('Sem parcelas livres para reparcelar.');
                 $d['valor']=Titulos::decimal($saldo);$novas=self::parcelamento($d);
                 if(count($ps)-count($livres)+count($novas)>360)throw new DomainException('Limite de parcelas excedido.');
+                $reduzir=$db->prepare('UPDATE parcelas_financeiras SET valor=? WHERE empresa_id=? AND id=?');
+                foreach($parciais as $p){
+                    $reduzir->execute([Titulos::decimal($p['pago']),$e,$p['id']]);
+                    Permissoes::auditar($db,$u,'financeiro.reparcelar_parcial','titulo='.$id.' parcela='.$p['id'].' antes='.$p['valor'].' depois='.Titulos::decimal($p['pago']));
+                }
                 $del=$db->prepare('DELETE FROM parcelas_financeiras WHERE empresa_id=? AND id=?');
                 foreach($livres as $p){Permissoes::auditar($db,$u,'financeiro.reparcelar_anterior','titulo='.$id.' parcela='.$p['id'].' valor='.$p['valor'].' vencimento='.$p['vencimento']);$del->execute([$e,$p['id']]);}
                 $ins=$db->prepare('INSERT INTO parcelas_financeiras(empresa_id,titulo_id,numero,vencimento,valor) VALUES(?,?,?,?,?)');

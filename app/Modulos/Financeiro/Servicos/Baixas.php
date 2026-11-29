@@ -10,9 +10,13 @@ final class Baixas {
         if(!in_array($empresa,array_map('intval',array_column($empresas,'id')),true))throw new DomainException('Empresa não autorizada.');
         $data=$dados['data_baixa']??'';
         if(!is_string($data)||!preg_match('/^\d{4}-\d{2}-\d{2}$/D',$data)||!checkdate((int)substr($data,5,2),(int)substr($data,8,2),(int)substr($data,0,4))||$data<'1000-01-01')throw new DomainException('Data inválida.');
+        $s=$db->prepare('SELECT titulo_id FROM parcelas_financeiras WHERE empresa_id=? AND id=?');$s->execute([$empresa,$parcela]);$titulo=$s->fetchColumn();
+        if(!$titulo)throw new DomainException('Parcela indisponível.');
         $db->beginTransaction();
         try{
-            $s=$db->prepare('SELECT p.valor,t.cancelado FROM parcelas_financeiras p JOIN titulos_financeiros t ON t.id=p.titulo_id AND t.empresa_id=p.empresa_id WHERE p.empresa_id=? AND p.id=? FOR UPDATE');
+            $s=$db->prepare('SELECT cancelado FROM titulos_financeiros WHERE empresa_id=? AND id=? FOR UPDATE');$s->execute([$empresa,$titulo]);$cancelado=$s->fetchColumn();
+            if($cancelado===false||(int)$cancelado!==0)throw new DomainException('Título indisponível.');
+            $s=$db->prepare('SELECT valor,0 AS cancelado FROM parcelas_financeiras WHERE empresa_id=? AND id=? AND titulo_id='.(int)$titulo.' FOR UPDATE');
             $s->execute([$empresa,$parcela]);$p=$s->fetch(PDO::FETCH_ASSOC);
             if(!$p||$p['cancelado'])throw new DomainException('Parcela indisponível.');
             if($estorno!==null){
