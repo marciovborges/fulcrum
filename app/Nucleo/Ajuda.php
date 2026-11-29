@@ -7,6 +7,7 @@ final class Ajuda {
  '/login'=>['Acesso','Informe e-mail e senha. Se disponível, use a recuperação de senha. Nunca compartilhe credenciais.'],
  '/login/mfa'=>['Verificação em duas etapas','Informe o código do autenticador ou um código de recuperação de uso único.'],
  '/recuperar'=>['Recuperação','Informe o e-mail cadastrado. Se a recuperação estiver habilitada, siga as instruções recebidas.'],
+ '/redefinir/formulario'=>['Redefinir senha','Informe uma nova senha com no mínimo 12 bytes e repita-a no campo de confirmação. Após a redefinição, entre novamente com a nova senha. Se o link tiver expirado, solicite outra recuperação. Nunca compartilhe o link ou a senha.'],
  '/redefinir'=>['Redefinição','Escolha uma nova senha conforme as regras exibidas.'],
  '/minha-conta'=>['Minha conta','Altere a senha e gerencie a autenticação em duas etapas quando habilitada. Guarde códigos de recuperação em local seguro.'],
  '/administracao'=>['Administração','Use as seções para administrar usuários, organizações, empresas, perfis, permissões e vínculos conforme sua autorização.'],

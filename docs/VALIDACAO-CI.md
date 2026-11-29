@@ -1,2 +1,2 @@
 # Validação contínua
-Workflow de lint e testes em pushes da branch de desenvolvimento e pull requests. Não utiliza segredos, não publica aplicação nem conecta aos bancos de clientes. O runner utiliza PHP disponível na imagem Ubuntu; a homologação específica em PHP 8.2 e MariaDB permanece necessária. A execução depende de GitHub Actions habilitado e permissões do repositório. Consulte o resultado antes de publicar.
+Workflow de lint e testes em pushes e pull requests. PHP 8.2 explícito, sem credenciais de produção ou publicação. A execução inicial 46312770302 passou no lint e nos testes até parcelas individuais, falhando na cobertura de ajuda de /redefinir/formulario. Corrigida a entrada faltante; nova execução necessária. Testes MariaDB ainda pendentes.
