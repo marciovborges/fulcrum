@@ -29,3 +29,24 @@ $r->adicionar('GET','/financeiro/editar',static function():void{
  pagina('Editar título financeiro',$h.'<a href="/financeiro?natureza='.$esc($t['natureza']).'">Voltar</a>');
  }catch(DomainException $x){http_response_code(403);pagina('Operação recusada','<a href="/financeiro">Voltar</a>');}
 });
+
+$r->adicionar('GET','/financeiro/duplicar',static function():void{
+ if(!Autenticacao::autenticado())ir('/login');
+ try{
+ $e=filter_var($_GET['empresa']??null,FILTER_VALIDATE_INT);$id=filter_var($_GET['titulo']??null,FILTER_VALIDATE_INT);
+ if(!$e||!$id)throw new DomainException('Registro inválido.');
+ $db=Edicao::contexto(BancoDados::central(),(int)$_SESSION['usuario_id'],(int)($_SESSION['organizacao_id']??0),$e);
+ $s=$db->prepare('SELECT * FROM titulos_financeiros WHERE empresa_id=? AND id=? AND cancelado=0');$s->execute([$e,$id]);$t=$s->fetch(PDO::FETCH_ASSOC);if(!$t)throw new DomainException('Título indisponível.');
+ $esc=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
+ $h='<div class="painel"><p>Novo título independente. Baixas, conciliações e vínculos contratuais não serão copiados.</p><form method="post" action="/financeiro"><input type="hidden" name="csrf" value="'.$esc(ProtecaoCsrf::token()).'"><input type="hidden" name="acao" value="criar"><input type="hidden" name="empresa_id" value="'.$e.'"><input type="hidden" name="natureza" value="'.$esc($t['natureza']).'">';
+ $papel=$t['natureza']==='RECEITA'?'cliente':'fornecedor';
+ foreach(['pessoa_id'=>['pessoas','Pessoa',"ativa=1 AND $papel=1"],'categoria_id'=>['categorias_financeiras','Categoria','ativa=1 AND natureza='.$db->quote($t['natureza'])],'centro_custo_id'=>['centros_custo','Centro de custo','ativo=1']] as $campo=>[$tab,$rotulo,$filtro]){
+ $s=$db->prepare("SELECT id,nome FROM $tab WHERE empresa_id=? AND $filtro ORDER BY nome");$s->execute([$e]);
+ $h.='<label>'.$rotulo.'<select name="'.$campo.'" '.($campo==='centro_custo_id'?'':'required').'><option value="">'.($campo==='centro_custo_id'?'Nenhum':'Selecione').'</option>';
+ foreach($s->fetchAll(PDO::FETCH_ASSOC) as $linha)$h.='<option value="'.(int)$linha['id'].'" '.((int)$linha['id']===(int)$t[$campo]?'selected':'').'>'.$esc($linha['nome']).'</option>';
+ $h.='</select></label>';
+ }
+ $h.='<label>Descrição<input name="descricao" maxlength="250" required value="'.$esc($t['descricao']).'"></label><label>Documento novo<input name="documento" maxlength="100"></label><label>Emissão<input type="date" name="data_emissao" required value="'.date('Y-m-d').'"></label><label>Competência<input type="date" name="data_competencia" required value="'.date('Y-m-d').'"></label><label>Valor<input type="number" name="valor" min="0.01" step="0.01" required value="'.$esc($t['valor']).'"></label><label>Quantidade<input type="number" name="quantidade" min="1" max="360" value="1" required></label><label>Primeiro vencimento<input type="date" name="vencimento" required></label><button>Criar novo título</button></form></div>';
+ pagina('Duplicar título financeiro',$h.'<a href="/financeiro?natureza='.$esc($t['natureza']).'">Voltar</a>');
+ }catch(DomainException $x){http_response_code(403);pagina('Operação recusada','<a href="/financeiro">Voltar</a>');}
+});
