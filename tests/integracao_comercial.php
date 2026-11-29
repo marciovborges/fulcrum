@@ -13,6 +13,12 @@ foreach(['central','organizacao'] as $tipo){
  $arquivos=glob(dirname(__DIR__).'/database/migrations/'.$tipo.'/*.sql');sort($arquivos);
  foreach($arquivos as $arquivo){
   if($tipo==='organizacao'&&str_starts_with(basename($arquivo),'010_')){
+   $db->exec('INSERT INTO identidade_organizacao VALUES(1,1)');
+   foreach($arquivos as $anteriorArquivo){
+    if((int)basename($anteriorArquivo)>=10)break;
+    \Fulcrum\Nucleo\Migracoes::registrar($db,'organizacao',basename($anteriorArquivo));
+   }
+
    $db->exec("INSERT INTO empresas(id,nome) VALUES(90,'Empresa anterior')");
    $db->exec("INSERT INTO pessoas(id,empresa_id,nome,tipo,cliente) VALUES(90,90,'Cliente anterior','JURIDICA',1)");
    $db->exec("INSERT INTO categorias_financeiras(id,empresa_id,nome,natureza) VALUES(90,90,'Receita anterior','RECEITA')");
@@ -21,11 +27,17 @@ foreach(['central','organizacao'] as $tipo){
    $db->exec("INSERT INTO parcelas_financeiras(id,empresa_id,titulo_id,numero,vencimento,valor) VALUES(90,90,90,1,'2025-12-10',123.45)");
    $db->exec("INSERT INTO baixas_financeiras(id,empresa_id,parcela_id,conta_id,data_baixa,principal) VALUES(90,90,90,90,'2025-12-10',23.45)");
   }
+  if($tipo==='organizacao'&&(int)basename($arquivo)>=10)break;
   echo 'Migracao: '.basename($arquivo)."\n";
   $sql=file_get_contents($arquivo);
   foreach(explode(';',preg_replace('/^--.*$/m','',$sql)) as $comando)if(trim($comando)!=='')$db->exec($comando);
  }
 }
+$processo=proc_open(['sh',__DIR__.'/executor_migracao_ci.sh'],[0=>['pipe','r'],1=>STDOUT,2=>STDERR],$pipes);
+conferir(is_resource($processo),'Inicio do executor protegido');
+fclose($pipes[0]);
+conferir(proc_close($processo)===0,'Executor protegido');
+foreach(\Fulcrum\Nucleo\Migracoes::consultar($db,'organizacao')['linhas'] as $linha)conferir($linha['estado']==='REGISTRADA','Registro de migracao');
 $anterior=$db->query("SELECT t.valor,p.valor AS parcela,b.principal,t.observacoes FROM titulos_financeiros t JOIN parcelas_financeiras p ON p.empresa_id=t.empresa_id AND p.titulo_id=t.id JOIN baixas_financeiras b ON b.empresa_id=p.empresa_id AND b.parcela_id=p.id WHERE t.empresa_id=90 AND t.id=90")->fetch(PDO::FETCH_ASSOC);
 conferir($anterior!==false&&$anterior['valor']==='123.45'&&$anterior['parcela']==='123.45'&&$anterior['principal']==='23.45'&&$anterior['observacoes']===null,'Preservacao financeira apos migracoes');
 $db->exec("INSERT INTO empresas(id,nome) VALUES(1,'A'),(2,'B')");
@@ -85,7 +97,7 @@ $central=new PDO('mysql:host=127.0.0.1;port=3306;dbname=fulcrum_ci_central;chars
 $central->exec("INSERT INTO usuarios(id,nome,email,senha_hash) VALUES(1,'Operador','operador@example.invalid','teste')");
 $central->exec("INSERT INTO organizacoes(id,nome,identificador) VALUES(1,'Organizacao A','a'),(2,'Organizacao B','b')");
 $central->exec("INSERT INTO usuarios_organizacoes(usuario_id,organizacao_id) VALUES(1,1)");
-$db->exec("INSERT INTO identidade_organizacao VALUES(1,1)");
+
 $db->exec("INSERT INTO usuarios_empresas(usuario_id,empresa_id) VALUES(1,1),(1,2)");
 $db->exec("INSERT INTO perfis(id,nome) VALUES(1,'Comercial e financeiro'),(2,'Somente comercial')");
 $db->exec("INSERT INTO perfis_permissoes VALUES(1,'comercial.consultar'),(1,'comercial.cobrar'),(1,'financeiro.consultar'),(1,'financeiro.editar'),(2,'comercial.consultar')");
