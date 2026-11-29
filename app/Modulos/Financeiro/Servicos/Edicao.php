@@ -86,6 +86,7 @@ final class Edicao {
                 if($historico)throw new DomainException('Título com histórico de baixa: altere apenas parcelas elegíveis.');
                 $desc=trim((string)($d['descricao']??''));$doc=trim((string)($d['documento']??''));
                 if($desc===''||mb_strlen($desc)>250||mb_strlen($doc)>100)throw new DomainException('Descrição ou documento inválido.');
+                $obs=Titulos::observacoes($d['observacoes']??($t['observacoes']??''));
                 $em=Parcelamento::data((string)($d['data_emissao']??''))->format('Y-m-d');$co=Parcelamento::data((string)($d['data_competencia']??''))->format('Y-m-d');
                 if($co!==$t['data_competencia']){ $s=$db->prepare('SELECT 1 FROM contratos_cobrancas WHERE empresa_id=? AND titulo_id=?');$s->execute([$e,$id]);if($s->fetchColumn())throw new DomainException('Competência contratual não pode ser alterada.'); }
                 $pessoa=filter_var($d['pessoa_id']??$t['pessoa_id'],FILTER_VALIDATE_INT);
@@ -97,10 +98,11 @@ final class Edicao {
                 $s=$db->prepare('SELECT id FROM categorias_financeiras WHERE empresa_id=? AND id=? AND ativa=1 AND natureza=? FOR UPDATE');$s->execute([$e,$categoria,$t['natureza']]);if(!$s->fetchColumn())throw new DomainException('Categoria inválida.');
                 if($centro){$s=$db->prepare('SELECT id FROM centros_custo WHERE empresa_id=? AND id=? AND ativo=1 FOR UPDATE');$s->execute([$e,$centro]);if(!$s->fetchColumn())throw new DomainException('Centro inválido.');}
                 if($pessoa!==(int)$t['pessoa_id']){$s=$db->prepare('SELECT 1 FROM contratos_cobrancas WHERE empresa_id=? AND titulo_id=?');$s->execute([$e,$id]);if($s->fetchColumn())throw new DomainException('Cliente de cobrança contratual não pode ser alterado.');}
-                $db->prepare('UPDATE titulos_financeiros SET descricao=?,documento=?,data_emissao=?,data_competencia=?,pessoa_id=?,categoria_id=?,centro_custo_id=? WHERE empresa_id=? AND id=?')->execute([$desc,$doc?:null,$em,$co,$pessoa,$categoria,$centro?:null,$e,$id]);
+                $db->prepare('UPDATE titulos_financeiros SET descricao=?,documento=?,observacoes=?,data_emissao=?,data_competencia=?,pessoa_id=?,categoria_id=?,centro_custo_id=? WHERE empresa_id=? AND id=?')->execute([$desc,$doc?:null,$obs?:null,$em,$co,$pessoa,$categoria,$centro?:null,$e,$id]);
                 foreach(['pessoa_id'=>$pessoa,'categoria_id'=>$categoria,'centro_custo_id'=>$centro?:null,'descricao'=>$desc,'documento'=>$doc?:null] as $campo=>$novo){
                     if((string)$t[$campo]!== (string)$novo)Permissoes::auditar($db,$u,'financeiro.editar_campo','titulo='.$id.' campo='.$campo.' antes='.json_encode($t[$campo],JSON_UNESCAPED_UNICODE).' depois='.json_encode($novo,JSON_UNESCAPED_UNICODE));
                 }
+                if((string)$t['observacoes']!==$obs)Permissoes::auditar($db,$u,'financeiro.editar_observacoes','titulo='.$id.' hash_anterior='.hash('sha256',(string)$t['observacoes']).' hash_novo='.hash('sha256',$obs));
                 Permissoes::auditar($db,$u,'financeiro.editar_titulo','empresa='.$e.' titulo='.$id.' emissao='.$t['data_emissao'].'>'.$em.' competencia='.$t['data_competencia'].'>'.$co);
             }else throw new DomainException('Operação inválida.');
             $db->commit();
