@@ -34,4 +34,18 @@ conferir(Indicadores::consultar($db,1,$hoje)['MRR nominal']==='R$ 100,00','MRR i
 conferir(Indicadores::consultar($db,[1,2],$hoje)['MRR nominal']==='R$ 350,00','MRR consolidado');
 conferir(Indicadores::financeiros($db,[1,2],$hoje)['resumo']['Principal vencido']==='R$ 100,00','Saldo vencido');
 conferir(Indicadores::financeiros($db,2,$hoje)['resumo']['Saldo contratual em aberto']==='R$ 0,00','Isolamento financeiro');
+$db->exec("INSERT INTO contas_financeiras(id,empresa_id,nome,tipo) VALUES(1,1,'Caixa teste','CAIXA')");
+$q=$db->prepare('SELECT id FROM parcelas_financeiras WHERE empresa_id=1 AND titulo_id=?');$q->execute([$id]);$parcela=(int)$q->fetchColumn();
+$q=$db->prepare("INSERT INTO baixas_financeiras(empresa_id,parcela_id,conta_id,data_baixa,principal,estorno_de) VALUES(1,?,1,'2026-01-20',40.00,?)");
+$q->execute([$parcela,null]);$baixa=(int)$db->lastInsertId();
+conferir(Indicadores::financeiros($db,1,$hoje)['resumo']['Principal vencido']==='R$ 60,00','Baixa parcial');
+$q->execute([$parcela,$baixa]);
+conferir(Indicadores::financeiros($db,1,$hoje)['resumo']['Principal vencido']==='R$ 100,00','Estorno');
+$db->exec("UPDATE contratos SET situacao='SUSPENSO' WHERE id=2");
+conferir(Cobrancas::processar($db,1,2,2,$mes,$hoje,true)===null,'Suspenso nao emite');
+$db->exec("UPDATE contratos SET situacao='ATIVO' WHERE id=2");
+$db->exec("INSERT INTO contratos_situacoes(empresa_id,contrato_id,anterior,nova,motivo,usuario_id,criado_em) VALUES(2,2,'ATIVO','SUSPENSO','Teste',1,'2026-01-05 12:00:00'),(2,2,'SUSPENSO','ATIVO','Teste',1,'2026-01-15 12:00:00')");
+conferir(Cobrancas::pendencias($db,2,$hoje)['contagens']['REVISAO']===1,'Suspensao exige revisao');
+conferir(Cobrancas::processar($db,1,2,2,$mes,$hoje,true)===null,'Lote bloqueia suspensao anterior');
+conferir((int)$db->query('SELECT COUNT(*) FROM contratos_cobrancas')->fetchColumn()===1,'Sem gravacoes indevidas');
 echo "Integracao comercial: OK\n";
