@@ -7,7 +7,13 @@ case "$modo" in --verificar|--confirmo-manutencao) ;; *) echo "Uso: sh scripts/p
 cd "$REPO"
 [ "$(git branch --show-current)" = desenvolvimento/core-0.1.0 ]
 [ -z "$(git status --porcelain)" ] || { echo "Repositorio com alteracoes locais."; exit 1; }
-git pull --ff-only origin desenvolvimento/core-0.1.0
+# Uma atualizacao estrutural fixa o candidato ate a publicacao.
+if [ -f "$DEST/migracao-comercial-pendente.txt" ]; then
+ [ -f "$APP/.manutencao" ] || { echo "Migracao pendente sem manutencao." >&2; exit 1; }
+ [ "$(sed -n '1p' "$DEST/migracao-comercial-pendente.txt")" = "$(git rev-parse HEAD)" ] || { echo "Commit diferente do candidato migrado." >&2; exit 1; }
+else
+ git pull --ff-only origin desenvolvimento/core-0.1.0
+fi
 git rev-parse HEAD > "$TMP/commit"
 composer validate --no-check-publish
 composer install --no-interaction --prefer-dist
@@ -49,6 +55,9 @@ suporta_concorrencia "$TMP/novo" || exit 1
 if aplicar "$TMP/novo" && manutencao_verificar && saude; then
  printf '%s\n%s\n' "$(cat "$TMP/commit")" "$B" > "$DEST/ultima-publicacao.txt"
  manutencao_finalizar
+ if [ -f "$DEST/migracao-comercial-pendente.txt" ]; then
+  mv "$DEST/migracao-comercial-pendente.txt" "$DEST/migracao-comercial-publicada.txt"
+ fi
  echo "Publicacao concluida."
 else
  echo "Falha na publicacao; tentando retorno dos arquivos." >&2
