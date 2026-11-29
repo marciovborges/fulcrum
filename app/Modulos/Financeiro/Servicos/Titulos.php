@@ -21,7 +21,8 @@ final class Titulos {
         $db->beginTransaction();
         try {
             $id=self::inserirNaTransacao($db,$u,$empresa,$dados,$parcelas);
-            return $id;
+            $db->commit();return $id;
+        }catch(\Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
     }
     // Uso interno: o chamador valida autorização e controla a transação.
     public static function inserirNaTransacao(PDO $db,int $u,int $empresa,array $dados,array $parcelas):int {
@@ -45,7 +46,6 @@ final class Titulos {
             $s=$db->prepare('INSERT INTO parcelas_financeiras(empresa_id,titulo_id,numero,vencimento,valor) VALUES(?,?,?,?,?)');
             foreach($linhas as $i=>$linha)$s->execute([$empresa,$id,$i+1,...$linha]);
             Permissoes::auditar($db,$u,'financeiro.titulo','empresa='.$empresa.' titulo='.$id);
-            $db->commit();return $id;
-        }catch(\Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
+            return $id;
     }
 }
