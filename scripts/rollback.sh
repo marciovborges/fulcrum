@@ -3,6 +3,7 @@ set -eu
 umask 077
 [ "$#" -eq 2 ] && [ "$1" = --confirmo-manutencao ] || { echo "Uso: sh scripts/rollback.sh --confirmo-manutencao backup_NOME"; exit 1; }
 . "$(dirname "$0")/operacao_comum.sh"
+[ ! -e "$DEST/migracao-comercial-pendente.txt" ] || { echo "Migracao pendente: rollback independente recusado. Avalie recuperacao estrutural." >&2; exit 1; }
 case "$2" in backup_*) ;; *) exit 1;; esac
 case "$2" in */*|*..*) exit 1;; esac
 B="$DEST/$2"

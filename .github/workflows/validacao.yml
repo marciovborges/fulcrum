@@ -39,6 +39,8 @@ jobs:
           fi
       - name: Validar heranca da trava operacional
         run: sh tests/trava_migracao.sh
+      - name: Validar barreira de manutencao
+        run: sh tests/barreira_manutencao.sh
       - name: Executar testes
         run: sh tests/executar.sh
   integracao:
