@@ -25,3 +25,6 @@ A manutenção impede login normal. Homologar HTTP funcional em instalação iso
 
 ## Recuperação
 Rollback de arquivos não reverte DDL. Em falha estrutural manter manutenção e avaliar restauração integral do primeiro backup pré-DDL, após preservar estado atual. Não automatizar restauração destrutiva. Não liberar acesso com migração pendente. A aprovação CI não substitui ensaio completo de backup, publicação e recuperação na infraestrutura alvo.
+
+## Evidência de aprovação
+Commit 28b5e86: execuções 46314290162 e 46314284277 concluídas com sucesso. Executor de cobranças revisado: usa aplicação instalada, trava compartilhada, permissões e habilitação explícita. Não houve execução na Hostinger. Antes de aplicar DDL, é obrigatório ensaiar a restauração e atualização em cópia isolada; a CI não comprova o ciclo integral na hospedagem.
