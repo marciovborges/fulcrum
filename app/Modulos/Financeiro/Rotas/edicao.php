@@ -14,7 +14,7 @@ $r->adicionar('GET','/financeiro/editar',static function():void{
  $esc=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
  $form=static fn($a)=>'<form method="post" action="/financeiro"><input type="hidden" name="csrf" value="'.$esc(ProtecaoCsrf::token()).'"><input type="hidden" name="acao" value="'.$a.'"><input type="hidden" name="empresa_id" value="'.$e.'"><input type="hidden" name="titulo_id" value="'.$id.'"><input type="hidden" name="natureza" value="'.$esc($t['natureza']).'">';
  $h='<div class="painel">'.$form('editar_titulo');
- foreach(['descricao'=>'Descrição','documento'=>'Documento','data_emissao'=>'Emissão','data_competencia'=>'Competência'] as $k=>$l)$h.='<label>'.$l.'<input name="'.$k.'" type="'.(str_starts_with($k,'data_')?'date':'text').'" value="'.$esc($t[$k]).'"></label>';
+ foreach(['descricao'=>'Descrição','documento'=>'Documento','data_emissao'=>'Emissão','data_competencia'=>'Competência'] as $k=>$l)$h.='<label>'.$l.'<input name="'.$k.'" type="'.(str_starts_with($k,'data_')?'date':'text').'" value="'.$esc($t[$k]).'"'.($k==='documento'?' maxlength="100"':($k==='descricao'?' required maxlength="250"':' required')).'></label>';
  $h.='<label>Observações<textarea name="observacoes" maxlength="2000" rows="4">'.$esc($t['observacoes']??'').'</textarea></label>';
  $papel=$t['natureza']==='RECEITA'?'cliente':'fornecedor';
  foreach(['pessoa_id'=>['pessoas','Pessoa',"ativa=1 AND $papel=1"],'categoria_id'=>['categorias_financeiras','Categoria','ativa=1 AND natureza='.$db->quote($t['natureza'])],'centro_custo_id'=>['centros_custo','Centro de custo','ativo=1']] as $campo=>[$tab,$rotulo,$filtro]){

@@ -24,7 +24,7 @@ final class Ajuda {
  '/financeiro/duplicar'=>['Duplicar título','Use os dados do título original como ponto de partida. Confira competência, vencimento e valor. Documentos e baixas não são copiados.'],
  '/financeiro/documentos'=>['Documentos financeiros','Selecione título, parcela, baixa ou estorno. Informe tipo e descrição e anexe PDF, JPEG ou PNG de até 10 MiB. Baixe documentos pelo ícone correspondente. Para arquivar ou restaurar, confirme a operação na janela sobreposta, conforme sua autorização.'],
  '/financeiro/extrato'=>['Extrato financeiro','Selecione empresa, conta e período para consultar movimentações financeiras.'],
- '/financeiro/disponibilidades'=>['Disponibilidades','Consulte saldos, registre saldos iniciais e transferências entre contas da mesma empresa.'],
+ '/financeiro/disponibilidades'=>['Disponibilidades','Consulte saldos, registre saldos iniciais e transferências entre contas da mesma empresa. As transferências aparecem em tabela; utilize o ícone de estorno, informe a data e confirme na janela sobreposta.'],
  '/financeiro/fluxo'=>['Fluxo de caixa','Consulte entradas e saídas realizadas e projeções de saldos pendentes por vencimento.'],
  '/financeiro/conciliacao'=>['Conciliação bancária','Selecione a conta e importe extrato CSV ou OFX compatível. Confira sugestões antes de conciliar; desfaça vínculos incorretos.'],
  '/financeiro/fechamento'=>['Fechamento contábil',[
