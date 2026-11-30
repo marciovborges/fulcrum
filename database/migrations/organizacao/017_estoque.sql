@@ -1,4 +1,10 @@
 -- Estoque: estrutura inicial, sem ativacao operacional.
+CREATE TABLE estoque_configuracoes (
+ empresa_id BIGINT UNSIGNED PRIMARY KEY,
+ permite_negativo TINYINT(1) NOT NULL DEFAULT 0,
+ FOREIGN KEY(empresa_id) REFERENCES empresas(id),
+ CHECK(permite_negativo IN (0,1))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 CREATE TABLE estoque_grupos (
  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
  empresa_id BIGINT UNSIGNED NOT NULL,
@@ -88,8 +94,7 @@ CREATE TABLE estoque_saldos (
  quantidade DECIMAL(18,4) NOT NULL DEFAULT 0,
  PRIMARY KEY(empresa_id,produto_id,local_id),
  FOREIGN KEY(empresa_id,produto_id) REFERENCES estoque_produtos_empresas(empresa_id,produto_id),
- FOREIGN KEY(empresa_id,local_id) REFERENCES estoque_locais(empresa_id,id),
- CHECK(quantidade>=0)
+ FOREIGN KEY(empresa_id,local_id) REFERENCES estoque_locais(empresa_id,id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 CREATE TABLE estoque_movimentos (
  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
