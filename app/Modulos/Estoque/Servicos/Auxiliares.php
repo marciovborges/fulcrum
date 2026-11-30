@@ -15,12 +15,12 @@ final class Auxiliares {
         if(!in_array($empresa,array_map('intval',array_column($empresas,'id')),true))throw new DomainException('Empresa não autorizada.');
         return $db;
     }
-    public static function listar(PDO $central,int $u,int $org,int $empresa,string $tipo): array {
+    public static function listar(PDO $central,int $u,int $org,int $empresa,string $tipo,int $apos=0): array {
         $t=self::tabela($tipo);
         $db=self::contexto($central,$u,$org,$empresa,'estoque.consultar');
         $local=$tipo==='locais';
-        $s=$db->prepare("SELECT * FROM $t ".($local?"WHERE empresa_id=? ":"")."ORDER BY nome,id LIMIT 200");
-        $s->execute($local?[$empresa]:[]);return $s->fetchAll(PDO::FETCH_ASSOC);
+        $s=$db->prepare("SELECT * FROM $t ".($local?"WHERE empresa_id=? AND id>? ":"WHERE id>? ")."ORDER BY id LIMIT 200");
+        $s->execute($local?[$empresa,$apos]:[$apos]);return $s->fetchAll(PDO::FETCH_ASSOC);
     }
     public static function salvar(PDO $central,int $u,int $org,int $empresa,string $tipo,int $id,string $nome,string $sigla=''): int {
         $t=self::tabela($tipo);
