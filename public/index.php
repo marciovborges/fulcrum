@@ -186,9 +186,21 @@ $r->adicionar('GET','/administracao',static function():void{
         if(!is_string($sec)||!isset($grupos[$sec])||!array_intersect(array_keys($formas),$grupos[$sec][1]))throw new DomainException('Seção não autorizada.');
         $formas=array_intersect_key($formas,array_flip($grupos[$sec][1]));
         $html=isset($_SESSION['mensagem_admin'])?'<p role="status" class="painel">'.htmlspecialchars((string)$_SESSION['mensagem_admin'],ENT_QUOTES,'UTF-8').'</p>':'';unset($_SESSION['mensagem_admin']);$html.='<div class="grade">';
+        $rotulos=['organizacao'=>'Nova organização','usuario'=>'Novo usuário','vinculo_organizacao'=>'Vincular usuário à organização','editar_usuario'=>'Editar usuário','editar_organizacao'=>'Editar organização','empresa'=>'Nova empresa','perfil'=>'Novo perfil','permissao'=>'Atribuir permissão','vinculo_empresa'=>'Vincular usuário à empresa','vinculo_perfil'=>'Vincular perfil','editar_empresa'=>'Editar empresa','editar_perfil'=>'Editar perfil','estado_empresa'=>'Alterar situação da empresa'];
+        $camposRotulos=['id'=>'ID do registro','usuario_id'=>'ID do usuário','organizacao_id'=>'ID da organização','empresa_id'=>'ID da empresa','perfil_id'=>'ID do perfil','administrador'=>'Administrador','ativo'=>'Situação','permissao'=>'Permissão','identificador'=>'Identificador','nome'=>'Nome','email'=>'E-mail','senha'=>'Senha'];
         foreach($formas as $acao=>$campos){
-            $html.='<section class="painel"><h3>'.htmlspecialchars(ucfirst(str_replace('_',' ',$acao))).'</h3><form method="post" action="/administracao"><input type="hidden" name="csrf" value="'.ProtecaoCsrf::token().'"><input type="hidden" name="acao" value="'.$acao.'">';
-            foreach($campos as $campo){$tipo=$campo==='senha'?'password':($campo==='email'?'email':'text');$html.='<label>'.htmlspecialchars(str_replace('_',' ',$campo)).'<input required type="'.$tipo.'" name="'.$campo.'"></label>';}
+            $html.='<section class="painel"><h3>'.htmlspecialchars($rotulos[$acao],ENT_QUOTES,'UTF-8').'</h3><form method="post" action="/administracao"><input type="hidden" name="csrf" value="'.ProtecaoCsrf::token().'"><input type="hidden" name="acao" value="'.$acao.'">';
+            foreach($campos as $campo){
+                $html.='<label>'.htmlspecialchars($camposRotulos[$campo],ENT_QUOTES,'UTF-8');
+                if(in_array($campo,['administrador','ativo'],true)){
+                    $html.='<select required name="'.$campo.'"><option value="">Selecione</option><option value="1">'.($campo==='ativo'?'Ativa':'Sim').'</option><option value="0">'.($campo==='ativo'?'Inativa':'Não').'</option></select>';
+                }else{
+                    $numero=$campo==='id'||str_ends_with($campo,'_id');
+                    $tipo=$numero?'number':($campo==='senha'?'password':($campo==='email'?'email':'text'));
+                    $html.='<input required type="'.$tipo.'" name="'.$campo.'"'.($numero?' min="1" step="1"':'').($campo==='senha'?' autocomplete="new-password"':'').'>';
+                }
+                $html.='</label>';
+            }
             $html.='<button>Salvar</button></form></section>';
         }
         $listas=\Fulcrum\Modulos\Administracao\Servicos\Consultas::listar($db,$u,$org);

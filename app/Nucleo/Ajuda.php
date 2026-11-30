@@ -13,7 +13,7 @@ final class Ajuda {
   ]],
  '/redefinir'=>['Redefinição','Escolha uma nova senha conforme as regras exibidas.'],
  '/minha-conta'=>['Minha conta','Altere a senha e gerencie a autenticação em duas etapas quando habilitada. Guarde códigos de recuperação em local seguro.'],
- '/administracao'=>['Administração','Use as seções para administrar usuários, organizações, empresas, perfis, permissões e vínculos conforme sua autorização.'],
+ '/administracao'=>['Administração','Use as seções para administrar usuários, organizações, empresas, perfis, permissões e vínculos conforme sua autorização. Consulte os identificadores nas tabelas antes de preencher os formulários. Selecione explicitamente a situação da empresa e a condição de administrador; confira os vínculos antes de salvar.'],
  '/cadastros'=>['Cadastros','Selecione o tipo de cadastro no menu. Inclua pessoas, contas, categorias e centros de custo conforme suas permissões. Use os ícones de edição e alteração de situação para abrir janelas próprias; confirme antes de inativar ou reativar.'],
  '/financeiro'=>['Contas a pagar e receber',[
    ['Cadastro de títulos','Cadastre títulos, informe competência, valor e parcelas. Gere a prévia editável antes de salvar.'],
