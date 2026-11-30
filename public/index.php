@@ -204,7 +204,7 @@ $r->adicionar('GET','/administracao',static function():void{
             $html.='<button>Salvar</button></form></section>';
         }
         $listas=\Fulcrum\Modulos\Administracao\Servicos\Consultas::listar($db,$u,$org);
-        pagina($grupos[$sec][0],$html.'</div>'.\Fulcrum\Modulos\Administracao\Visoes\Tabelas::renderizar(array_intersect_key($listas,array_flip($grupos[$sec][2]))));
+        pagina($grupos[$sec][0],$html.'</div>'.\Fulcrum\Modulos\Administracao\Visoes\Tabelas::renderizar(array_intersect_key($listas,array_flip($grupos[$sec][2])),$formas));
     }catch(DomainException $e){http_response_code(403);pagina('Acesso negado','<a href="/">Voltar</a>');
     }catch(Throwable $e){http_response_code(503);pagina('Serviço indisponível','<p>Não foi possível carregar os cadastros.</p>');}
 });

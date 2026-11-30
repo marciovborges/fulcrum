@@ -40,7 +40,7 @@ final class Cadastros {
             $v=$r[$c]??'';$h.='<label>'.self::e(ucfirst($c));
             $op=match($c){'tipo'=>$tipo==='pessoas'?['FISICA','JURIDICA']:['CAIXA','BANCO','CARTEIRA'],'natureza'=>['RECEITA','DESPESA'],'cliente','fornecedor'=>['0','1'],default=>[]};
             if($op){$h.='<select name="'.$c.'" required>';foreach($op as $o)$h.='<option value="'.$o.'" '.((string)$v===$o?'selected':'').'>'.self::e(in_array($c,['cliente','fornecedor'],true)?($o==='1'?'Sim':'Não'):$o).'</option>';$h.='</select>';}
-            else $h.='<input name="'.$c.'" value="'.self::e($v).'" '.($c==='nome'?'required':'').'>';
+            else {$max=match($c){'nome'=>$tipo==='pessoas'?180:150,'email'=>190,'telefone'=>40,default=>0};$h.='<input type="'.($c==='email'?'email':($c==='telefone'?'tel':'text')).'" name="'.$c.'" value="'.self::e($v).'"'.($max?' maxlength="'.$max.'"':'').($c==='nome'?' required':'').'>';}
             $h.='</label>';
         }return $h.'<button>Salvar</button></form>';
     }
