@@ -377,10 +377,26 @@ $r->adicionar('GET','/financeiro/conciliacao',static function():void{
  $edit=in_array($es,array_map('intval',array_column($ed,'id')),true);
  $form=static fn($acao,$multi=false)=>'<form method="post" action="/financeiro/conciliacao" '.($multi?'enctype="multipart/form-data"':'').'><input type="hidden" name="csrf" value="'.htmlspecialchars(ProtecaoCsrf::token(),ENT_QUOTES,'UTF-8').'"><input type="hidden" name="acao" value="'.$acao.'"><input type="hidden" name="empresa" value="'.$es.'"><input type="hidden" name="conta" value="'.$a.'">';
  if($edit&&$ativa)$h.=$form('importar',true).'<p>Confirme que o arquivo pertence à conta selecionada. CSV UTF-8: data,valor,descricao,id; data ISO e decimal com ponto.</p><label>Formato<select name="tipo"><option>OFX</option><option>CSV</option></select></label><label>Separador CSV<select name="sep"><option value=";">Ponto e vírgula</option><option value=",">Vírgula</option><option value="tab">Tabulação</option></select></label><label>Arquivo<input type="file" name="arquivo" accept=".ofx,.csv" required></label><button>Importar</button></form>';
- $h.='<h3>Pendentes (até 50)</h3>';
- foreach(\Fulcrum\Modulos\Financeiro\Servicos\Conciliacao::pendentes($c,$u,$o,$es,$a) as $l){$h.='<section class="painel"><p>'.$e($l['data_movimento'].' — '.$l['descricao'].' — R$ '.$l['valor']).'</p>';if(!$l['candidatos'])$h.='<p>Sem correspondência.</p>';foreach($l['candidatos'] as $m){$h.='<p>'.$e($m['dia'].' — '.$m['descricao'].' — R$ '.$m['valor']).'</p>';if($edit)$h.=$form('confirmar').'<input type="hidden" name="extrato" value="'.(int)$l['id'].'"><input type="hidden" name="tipo" value="'.$e($m['tipo']).'"><input type="hidden" name="movimento" value="'.(int)$m['movimento_id'].'"><button>Confirmar correspondência</button></form>';}$h.='</section>';}
- $h.='<h3>Conciliados (últimos 50)</h3>';
- foreach(\Fulcrum\Modulos\Financeiro\Servicos\Conciliacao::conciliados($c,$u,$o,$es,$a) as $l){$h.='<p>'.$e($l['data_movimento'].' — '.$l['descricao'].' — R$ '.$l['valor'].' — '.$l['tipo'].' #'.$l['movimento_id']).'</p>';if($edit)$h.=$form('desfazer').'<input type="hidden" name="extrato" value="'.(int)$l['id'].'"><button>Desfazer conciliação</button></form>';}
+ $janelas='';
+ $acaoJanela=static function(string $id,string $rotulo,string $icone,string $corpo)use(&$janelas,$e):string{
+ $janelas.='<dialog id="'.$id.'" class="janela-sobreposta" aria-labelledby="'.$id.'-titulo"><header class="janela-sobreposta-cabecalho"><h3 id="'.$id.'-titulo">'.$e($rotulo).'</h3><button type="button" class="janela-fechar" aria-label="Fechar">×</button></header><section class="janela-sobreposta-corpo">'.$corpo.'</section></dialog>';
+ return '<button type="button" class="acao-icone" data-icone="'.$icone.'" data-janela="'.$id.'" title="'.$e($rotulo).'" aria-label="'.$e($rotulo).'" aria-haspopup="dialog">'.$e($rotulo).'</button>';
+ };
+ $h.='<h3>Pendentes (até 50)</h3><div class="tabela-rolagem"><table><thead><tr><th>Data</th><th>Descrição do extrato</th><th>Valor (R$)</th><th>Correspondência</th><th>Ações</th></tr></thead><tbody>';
+ foreach(\Fulcrum\Modulos\Financeiro\Servicos\Conciliacao::pendentes($c,$u,$o,$es,$a) as $l){
+ $candidatos=$l['candidatos']?:[null];
+ foreach($candidatos as $i=>$m){
+ $h.='<tr><td>'.$e($l['data_movimento']).'</td><td>'.$e($l['descricao']).'</td><td class="valor-tabela">'.$e($l['valor']).'</td><td>'.($m?$e($m['dia'].' — '.$m['descricao'].' — R$ '.$m['valor']):'Sem correspondência').'</td><td>';
+ if($edit&&$m)$h.=$acaoJanela('conciliar-'.(int)$l['id'].'-'.(int)$i,'Confirmar correspondência','baixa','<p>'.$e($l['descricao'].' — R$ '.$l['valor'].' → '.$m['descricao']).'</p>'.$form('confirmar').'<input type="hidden" name="extrato" value="'.(int)$l['id'].'"><input type="hidden" name="tipo" value="'.$e($m['tipo']).'"><input type="hidden" name="movimento" value="'.(int)$m['movimento_id'].'"><button>Confirmar correspondência</button></form>');
+ $h.='</td></tr>';
+ }}
+ $h.='</tbody></table></div><h3>Conciliados (últimos 50)</h3><div class="tabela-rolagem"><table><thead><tr><th>Data</th><th>Descrição</th><th>Valor (R$)</th><th>Movimento</th><th>Ações</th></tr></thead><tbody>';
+ foreach(\Fulcrum\Modulos\Financeiro\Servicos\Conciliacao::conciliados($c,$u,$o,$es,$a) as $l){
+ $h.='<tr><td>'.$e($l['data_movimento']).'</td><td>'.$e($l['descricao']).'</td><td class="valor-tabela">'.$e($l['valor']).'</td><td>'.$e($l['tipo'].' #'.$l['movimento_id']).'</td><td>';
+ if($edit)$h.=$acaoJanela('desconciliar-'.(int)$l['id'],'Desfazer conciliação','estorno','<p>Confirme a remoção do vínculo de '.$e($l['descricao']).'.</p>'.$form('desfazer').'<input type="hidden" name="extrato" value="'.(int)$l['id'].'"><button>Desfazer conciliação</button></form>');
+ $h.='</td></tr>';
+ }
+ $h.='</tbody></table></div>'.$janelas;
  }
  pagina('Conciliação bancária',$h);
  }catch(DomainException $x){http_response_code(400);pagina('Consulta recusada','<a href="/financeiro/conciliacao">Voltar</a>');}

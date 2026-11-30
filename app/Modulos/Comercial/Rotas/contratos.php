@@ -117,11 +117,11 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  foreach(['numero'=>['Número','text',80],'descricao'=>['Descrição','text',180],'inicio'=>['Início','date',0],'termino'=>['Término (opcional)','date',0],'primeira_competencia'=>['Primeira competência (dia 01)','date',0],'dia_geracao'=>['Dia de geração','number',0],'dia_vencimento'=>['Dia de vencimento','number',0]] as $k=>[$label,$tipo,$max]){
  $h.='<label>'.$label.'<input name="'.$k.'" type="'.$tipo.'" value="'.$esc($v[$k]??'').'"'.($max?' maxlength="'.$max.'"':'').($tipo==='number'?' min="1" max="31"':'').($k==='termino'?'':' required').(isset($v['id'])&&in_array($k,['termino','primeira_competencia'],true)?' readonly':'').'></label>';
  }
- $h.='<label>Mês de cobrança<select name="mes_cobranca">';
+ $h.='<label>Mês de cobrança<select name="mes_cobranca" required>';
  foreach(['PROPRIO'=>'Próprio mês','SEGUINTE'=>'Mês seguinte'] as $k=>$l)$h.='<option value="'.$k.'"'.(($v['mes_cobranca']??'PROPRIO')===$k?' selected':'').'>'.$l.'</option>';
  return $h.'</select></label><label><input type="checkbox" name="proporcional" value="1"'.(!empty($v['proporcional'])?' checked':'').'> Cobrança proporcional</label>';
  };
- $anexo='<fieldset><legend>Documento opcional</legend><label>Tipo<select name="anexo_tipo">';
+ $anexo='<fieldset><legend>Documento opcional</legend><label>Tipo<select name="anexo_tipo" required>';
  foreach(['CONTRATO'=>'Contrato','ADITIVO'=>'Aditivo','PROPOSTA'=>'Proposta','RENOVACAO'=>'Renovação','DISTRATO'=>'Distrato','OUTRO'=>'Outro'] as $k=>$l)$anexo.='<option value="'.$k.'">'.$l.'</option>';
  $anexo.='</select></label><label>Descrição<input name="anexo_descricao" maxlength="180"></label><label>Arquivo PDF/JPEG/PNG até 10 MiB<input type="file" name="arquivo" accept=".pdf,.jpg,.jpeg,.png"></label></fieldset>';
  if($secao==='novo'){
@@ -166,7 +166,7 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  foreach($s->fetchAll(PDO::FETCH_ASSOC) as $x)$h.='<p>'.$esc($x['criado_em']).' — '.$esc($x['anterior']).' → '.$esc($x['nova']).' — '.$esc($x['motivo']).'</p>';
  $h.='</details>';
  if($editar&&in_array($v['situacao'],['ATIVO','SUSPENSO'],true)){
- $h.='<details><summary>Alterar situação</summary>'.$form('situacao',$id).'<label>Nova situação<select name="situacao">';
+ $h.='<details><summary>Alterar situação</summary>'.$form('situacao',$id).'<label>Nova situação<select name="situacao" required>';
  foreach(['ATIVO'=>'Reativar','SUSPENSO'=>'Suspender','ENCERRADO'=>'Encerrar','CANCELADO'=>'Cancelar'] as $k=>$l)if(Contratos::transicao($v['situacao'],$k))$h.='<option value="'.$k.'">'.$l.'</option>';
  $h.='</select></label><label>Motivo<textarea name="motivo" maxlength="250" required></textarea></label><p>Encerramento e cancelamento são definitivos. Cobranças já emitidas não são alteradas.</p><label><input type="checkbox" name="confirmar" value="1" required> Confirmo a alteração de situação.</label><button>Alterar situação</button></form></details>';
  }

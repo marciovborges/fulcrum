@@ -26,7 +26,7 @@ final class Ajuda {
  '/financeiro/extrato'=>['Extrato financeiro','Selecione empresa, conta e período para consultar movimentações financeiras.'],
  '/financeiro/disponibilidades'=>['Disponibilidades','Consulte saldos, registre saldos iniciais e transferências entre contas da mesma empresa. As transferências aparecem em tabela; utilize o ícone de estorno, informe a data e confirme na janela sobreposta.'],
  '/financeiro/fluxo'=>['Fluxo de caixa','Consulte entradas e saídas realizadas e projeções de saldos pendentes por vencimento.'],
- '/financeiro/conciliacao'=>['Conciliação bancária','Selecione a conta e importe extrato CSV ou OFX compatível. Confira sugestões antes de conciliar; desfaça vínculos incorretos.'],
+ '/financeiro/conciliacao'=>['Conciliação bancária','Selecione a conta e importe extrato CSV ou OFX compatível. Confira as sugestões nas tabelas. Use os ícones para confirmar correspondências ou desfazer vínculos incorretos; revise os dados na janela sobreposta antes de confirmar.'],
  '/financeiro/fechamento'=>['Fechamento contábil',[
    ['Consulta','Selecione empresa e mês de competência. Confira despesas não canceladas e alertas documentais.'],
    ['Exportação e limites','Exporte CSV ou ZIP com anexos ativos e manifesto. O ZIP admite até 50 MiB e mil documentos.'],
