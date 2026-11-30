@@ -3,3 +3,7 @@ Toda tela visual deve usar pagina() e possuir entrada específica em Ajuda::TEXT
 
 ## Identidade visual das sobreposições
 Novas janelas modais devem reutilizar janela-sobreposta, janela-sobreposta-cabecalho, janela-sobreposta-corpo e janela-sobreposta-rodape. Fundo #dce8f0, cabeçalho #2d506e, texto #182d40, backdrop escurecido. Usar showModal(), fechamento explícito e Escape, retorno de foco e botões type=button. Revisar contraste e responsividade na homologação.
+
+## Legibilidade
+
+Textos curtos podem usar um parágrafo. Textos extensos devem usar seções temáticas com subtítulos e parágrafos curtos, separando consulta, cadastro, operações, restrições e exemplos quando pertinentes. Preservar todas as regras de negócio e escapar o conteúdo HTML. A janela mantém rolagem interna e espaçamento entre seções.
