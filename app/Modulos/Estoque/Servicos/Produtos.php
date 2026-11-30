@@ -11,10 +11,15 @@ final class Produtos {
         if(!in_array($empresa,array_map('intval',array_column($empresas,'id')),true))throw new DomainException('Empresa não autorizada.');
         return $db;
     }
-    public static function listar(PDO $central,int $u,int $org,int $empresa,int $apos=0): array {
+    public static function listar(PDO $central,int $u,int $org,int $empresa,int $apos=0,string $busca=''): array {
         $db=self::contexto($central,$u,$org,$empresa,'estoque.consultar');
-        $s=$db->prepare('SELECT p.*,v.empresa_id,v.preco_varejo,v.estoque_minimo,v.estoque_maximo,v.custo_aquisicao,v.despesas_acessorias,v.outras_despesas,v.comissao FROM estoque_produtos p JOIN estoque_produtos_empresas v ON v.produto_id=p.id WHERE v.empresa_id=? AND p.id>? ORDER BY p.id LIMIT 200');
-        $s->execute([$empresa,$apos]);return $s->fetchAll(PDO::FETCH_ASSOC);
+        $busca=trim($busca);
+        if($apos<0||mb_strlen($busca)>180)throw new DomainException('Busca inválida.');
+        $filtro=$busca!==''?' AND (p.nome LIKE ? ESCAPE \'!\' OR p.codigo_referencia LIKE ? ESCAPE \'!\' OR p.codigo_barras LIKE ? ESCAPE \'!\' OR CAST(p.id AS CHAR)=?)':'';
+        $s=$db->prepare('SELECT p.*,v.empresa_id,v.preco_varejo,v.estoque_minimo,v.estoque_maximo,v.custo_aquisicao,v.despesas_acessorias,v.outras_despesas,v.comissao FROM estoque_produtos p JOIN estoque_produtos_empresas v ON v.produto_id=p.id WHERE v.empresa_id=? AND p.id>?'.$filtro.' ORDER BY p.id LIMIT 200');
+        $param=[$empresa,$apos];
+        if($busca!==''){$termo='%'.strtr($busca,['!'=>'!!','%'=>'!%','_'=>'!_']).'%';array_push($param,$termo,$termo,$termo,$busca);}
+        $s->execute($param);return $s->fetchAll(PDO::FETCH_ASSOC);
     }
     public static function detalhes(array $dados): array {
         $r=[];
