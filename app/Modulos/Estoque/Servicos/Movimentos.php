@@ -128,4 +128,35 @@ final class Movimentos {
             $db->commit();return ['transferencia'=>$reversao,'saida'=>$ids[0],'entrada'=>$ids[1]];
         }catch(\Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
     }
+    // Contagem pontual com saldo esperado: evita sobrescrever movimentações posteriores.
+    public static function inventariar(PDO $central,int $u,int $org,int $empresa,int $produto,int $local,string $esperado,string $contado,string $motivo): ?int {
+        $motivo=trim($motivo);
+        $e=PoliticaSaldo::unidades($esperado);$c=PoliticaSaldo::unidades($contado);
+        if($c<0||$motivo===''||mb_strlen($motivo)>250)throw new DomainException('Contagem ou motivo inválido.');
+        [$db,$empresas]=CadastrosBasicos::contexto($central,$u,$org,'estoque.movimentar');
+        if(!in_array($empresa,array_map('intval',array_column($empresas,'id')),true))throw new DomainException('Empresa não autorizada.');
+        $db->beginTransaction();
+        try{
+            $s=$db->prepare('SELECT id FROM empresas WHERE id=? AND ativa=1 FOR UPDATE');$s->execute([$empresa]);
+            if(!$s->fetchColumn())throw new DomainException('Empresa indisponível.');
+            $s=$db->prepare('SELECT p.id FROM estoque_produtos p JOIN estoque_produtos_empresas v ON v.produto_id=p.id WHERE v.empresa_id=? AND p.id=? AND p.ativo=1 AND p.movimenta_estoque=1 FOR UPDATE');$s->execute([$empresa,$produto]);
+            if(!$s->fetchColumn())throw new DomainException('Produto indisponível.');
+            $s=$db->prepare('SELECT id FROM estoque_locais WHERE empresa_id=? AND id=? AND ativo=1 FOR UPDATE');$s->execute([$empresa,$local]);
+            if(!$s->fetchColumn())throw new DomainException('Local indisponível.');
+            $chave=[$empresa,$produto,$local];
+            $db->prepare('INSERT INTO estoque_saldos(empresa_id,produto_id,local_id,quantidade) VALUES(?,?,?,0) ON DUPLICATE KEY UPDATE quantidade=quantidade')->execute($chave);
+            $s=$db->prepare('SELECT quantidade FROM estoque_saldos WHERE empresa_id=? AND produto_id=? AND local_id=? FOR UPDATE');$s->execute($chave);
+            $saldo=(string)$s->fetchColumn();
+            if(PoliticaSaldo::unidades($saldo)!==$e)throw new DomainException('Saldo alterado desde a contagem. Revise o inventário.');
+            $id=null;
+            if($c!==$e){
+                $q=PoliticaSaldo::decimal(abs($c-$e));$novo=PoliticaSaldo::decimal($c);
+                $db->prepare('UPDATE estoque_saldos SET quantidade=? WHERE empresa_id=? AND produto_id=? AND local_id=?')->execute([$novo,...$chave]);
+                $db->prepare('INSERT INTO estoque_movimentos(empresa_id,produto_id,local_id,tipo,quantidade,usuario_id,motivo) VALUES(?,?,?,?,?,?,?)')->execute([...$chave,$c>$e?'AJUSTE_ENTRADA':'AJUSTE_SAIDA',$q,$u,$motivo]);
+                $id=(int)$db->lastInsertId();
+            }
+            Permissoes::auditar($db,$u,'estoque.inventariar',json_encode(['empresa'=>$empresa,'produto'=>$produto,'local'=>$local,'esperado'=>$saldo,'contado'=>PoliticaSaldo::decimal($c),'movimento'=>$id,'motivo'=>$motivo],JSON_THROW_ON_ERROR));
+            $db->commit();return $id;
+        }catch(\Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
+    }
 }

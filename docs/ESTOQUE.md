@@ -21,3 +21,5 @@ Vínculos relacionais de transferências e estornos adicionados à migração 01
 Estorno integral de transferência interna: Movimentos::estornarTransferencia recebe o ID relacional retornado por transferir, gera par inverso vinculado, impede estorno repetido ou de compensação e respeita a política vigente. Mantém a trava por empresa. Testes específicos de integração ainda necessários.
 
 Indicadores comerciais derivados por empresa: custo final exato, markup fator (preço/custo), markup percentual ((preço-custo)/custo), margem bruta ((preço-custo)/preço) e margem após comissão. Percentuais informativos arredondados a quatro casas com ponto flutuante; não usados para contabilização ou gravação de valores. Denominador zero retorna null. Não incluem tributos, despesas indiretas ou valorização contábil.
+
+Inventário pontual por produto/local: contagem física não negativa, saldo esperado conferido sob trava, ajuste compensatório pela diferença e auditoria inclusive sem divergência. A comparação detecta divergência de saldo, não movimentações intermediárias que retornem ao mesmo saldo. Sessões de inventário em lote e controle por versão ainda pendentes.
