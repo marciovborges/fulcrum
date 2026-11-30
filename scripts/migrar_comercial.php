@@ -21,11 +21,14 @@ try{
  if(Ambiente::obter($p.'NOME')===Ambiente::obter('DB_CENTRAL_NOME'))throw new RuntimeException('Banco invalido');
  $db=BancoDados::conectar(Ambiente::obter($p.'HOST'),(int)Ambiente::obter($p.'PORTA','3306'),Ambiente::obter($p.'NOME'),Ambiente::obter($p.'USUARIO'),Ambiente::obter($p.'SENHA'));
  IdentidadeBanco::validar($db,$id);
+ $limite=16;
+ // A estrutura de estoque ainda nao esta liberada para producao.
+ if(getenv('FULCRUM_CI')==='1'&&getenv('GITHUB_ACTIONS')==='true'&&Ambiente::obter($p.'NOME')==='fulcrum_ci_organizacao'&&Ambiente::obter($p.'HOST')==='127.0.0.1')$limite=17;
  $r=Migracoes::consultar($db,'organizacao');$pendentes=[];$lacuna=false;
  foreach($r['linhas'] as $l){
   $f=$l['arquivo'];$estado=$l['estado'];$n=(int)substr($f,0,3);
   if($estado==='REGISTRADA'&&!$lacuna)continue;
-  if($estado!=='NAO_REGISTRADA'||$n<10||$n>16)throw new RuntimeException('Historico de migracoes inconsistente');
+  if($estado!=='NAO_REGISTRADA'||$n<10||$n>$limite)throw new RuntimeException('Historico de migracoes inconsistente');
   $lacuna=true;$pendentes[]=$f;
  }
  foreach($pendentes as $f)echo "Pendente: ".$f.PHP_EOL;
