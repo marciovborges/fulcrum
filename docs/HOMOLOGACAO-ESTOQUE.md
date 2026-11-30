@@ -5,7 +5,7 @@ Estado: candidata em preparação; não aprovada para produção.
 ## Pré-condições
 - CI verde no commit candidato, inclusive integração MariaDB.
 - Backup verificado e restauração em ambiente isolado.
-- Migração 017 registrada e identidade da organização conferida.
+- Migrações 017 e 018_estoque_operacoes registradas e identidade da organização conferida.
 - ESTOQUE_HABILITADO=true somente na homologação inicialmente.
 - Compras fora do escopo; nenhuma migração de compras.
 - Proventus ativo implica menu Plataforma SaaS oculto.
@@ -24,13 +24,13 @@ Estado: candidata em preparação; não aprovada para produção.
 | Transferência entre empresas | Exige autorização em ambas |
 | Estorno | Compensação única, histórico preservado |
 | Inventário | Saldo esperado divergente recusa; lote é atômico |
-| Reenvio de formulário | Mesmo identificador na sessão não repete movimento |
+| Reenvio de formulário | Mesmo identificador na empresa não repete movimento, inclusive em outra sessão |
 | Histórico | Data, local, motivo, usuário e vínculos visíveis |
 | Isolamento | Empresa não autorizada não lê nem altera dados |
 | Menu | Ordem alfabética e ocultação SaaS preservadas |
 
 ## Critérios de liberação
-Registrar commit, ambiente, data, executor e evidência de cada caso. Qualquer falha de integridade, isolamento ou duplicidade bloqueia a liberação. A proteção atual de reenvio é limitada à sessão; idempotência persistente deve ser validada antes de integrar vendas/PDV. Verificar desempenho com volume representativo. Não declarar aprovação sem resultados efetivos.
+Registrar commit, ambiente, data, executor e evidência de cada caso. Qualquer falha de integridade, isolamento ou duplicidade bloqueia a liberação. A proteção persistente foi implementada; validar reenvio e rollback na CI e em homologação. Operações com chaves distintas não são deduplicadas. Verificar desempenho com volume representativo. Não declarar aprovação sem resultados efetivos.
 
 ## Retorno
 Desabilitar a interface por configuração se necessário. Não apagar movimentos nem executar rollback destrutivo de migração com dados. Usar backup e procedimento de recuperação previamente ensaiado.
