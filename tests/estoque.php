@@ -18,3 +18,7 @@ foreach(['estoque_maximo'=>'1','comissao'=>'100.0001','preco_varejo'=>'1.001','c
  try{V::validar(array_replace($dados,[$campo=>$valor]));throw new RuntimeException('Valor inválido aceito.');}catch(DomainException $e){}
 }
 echo "Valores comerciais OK\n";
+
+use Fulcrum\Modulos\Estoque\Servicos\Produtos as Produto;
+if(Produto::detalhes(['ncm'=>'01234567','peso_bruto'=>'1.25','ativo'=>'0'])!==['ativo'=>0,'peso_bruto'=>'1.2500','ncm'=>'01234567'])throw new RuntimeException('Detalhes incorretos.');
+foreach([['ncm'=>'123'],['cest'=>'12345678'],['peso_bruto'=>'-1'],['ativo'=>'sim'],['altura'=>'1.00001']] as $d){try{Produto::detalhes($d);throw new RuntimeException('Detalhe inválido aceito.');}catch(DomainException $e){}}
