@@ -131,3 +131,8 @@ dialog.janela-sobreposta::backdrop{background:rgba(15,28,42,.62);}
 .situacao-financeira.parcial{background:#fff0ce;color:#795100}
 .situacao-financeira.cancelado{background:#e8e8e8;color:#555}
 .rodape-financeiro{padding:10px 0;text-align:right}
+
+.mais-acoes{display:inline-block;margin:0;padding:0;border:0;background:transparent}
+.mais-acoes>summary{cursor:pointer;list-style:none;padding:4px 8px;font-size:1.15rem;line-height:1}
+.mais-acoes>summary::-webkit-details-marker{display:none}
+.mais-acoes-conteudo{display:flex;flex-wrap:wrap;gap:4px;padding:4px}

@@ -51,7 +51,7 @@ final class Financeiro {
             $id=(int)$p['empresa_id'];$pid=(int)$p['id'];
             $estado=$p['cancelado']?'Cancelado':((float)$p['saldo']<=0?'Quitado':($p['vencimento']<date('Y-m-d')?'Vencido':((float)$p['saldo']<(float)$p['valor']?'Parcial':'Em aberto')));
             $classe=match($estado){'Cancelado'=>'cancelado','Quitado'=>'quitado','Vencido'=>'vencido','Parcial'=>'parcial',default=>'aberto'};
-            $h.='<tr><td>'.self::e(date('d/m/Y',strtotime($p['vencimento']))).'</td><td>'.self::e($p['descricao']).'</td><td>'.self::e($p['pessoa']).'</td><td>'.self::e($nomes[$id]??'').'</td><td>'.(int)$p['numero'].'</td><td class="valor-tabela">'.number_format((float)$p['valor'],2,',','.').'</td><td class="valor-tabela">'.number_format((float)$p['saldo'],2,',','.').'</td><td><span class="situacao-financeira '.$classe.'">'.$estado.'</span></td><td><div class="acoes-registro"><a class="acao-icone" data-icone="anexo" title="Documentos: '.(int)$p['anexos'].'" aria-label="Documentos: '.(int)$p['anexos'].'" href="/financeiro/documentos?empresa='.$id.'&amp;titulo='.(int)$p['titulo_id'].'">Documentos</a>';
+            $h.='<tr><td>'.self::e(date('d/m/Y',strtotime($p['vencimento']))).'</td><td>'.self::e($p['descricao']).'</td><td>'.self::e($p['pessoa']).'</td><td>'.self::e($nomes[$id]??'').'</td><td>'.(int)$p['numero'].'/'.(int)($p['total_parcelas']??$p['numero']).'</td><td class="valor-tabela">'.number_format((float)$p['valor'],2,',','.').'</td><td class="valor-tabela">'.number_format((float)$p['saldo'],2,',','.').'</td><td><span class="situacao-financeira '.$classe.'">'.$estado.'</span></td><td><div class="acoes-registro"><a class="acao-icone" data-icone="anexo" title="Documentos: '.(int)$p['anexos'].'" aria-label="Documentos: '.(int)$p['anexos'].'" href="/financeiro/documentos?empresa='.$id.'&amp;titulo='.(int)$p['titulo_id'].'">Documentos</a>';
             $linha=$h;$h='';
             if(in_array($id,$ids,true)&&!$p['cancelado']){
                 if((float)$p['saldo']>0)$h.='<details><summary>Editar parcela</summary>'.self::inicio('editar_parcela',$id,$natureza).'<input type="hidden" name="parcela_id" value="'.$pid.'"><label>Vencimento<input type="date" name="vencimento" value="'.self::e($p['vencimento']).'" required></label><label>Valor<input type="number" name="valor" min="0.01" step="0.01" value="'.self::e($p['valor']).'" required></label><button>Salvar parcela</button></form></details>';
@@ -66,7 +66,7 @@ final class Financeiro {
                 $base='parcela-'.$id.'-'.$pid;
                 $titulo=(int)$p['titulo_id'];
                 $h.='<a class="acao-icone" data-icone="editar" title="Editar título ou reparcelar" aria-label="Editar título ou reparcelar" href="/financeiro/editar?empresa='.$id.'&amp;titulo='.$titulo.'">Editar título</a>';
-                $h.='<a class="acao-icone" data-icone="duplicar" title="Duplicar título" aria-label="Duplicar título" href="/financeiro/duplicar?empresa='.$id.'&amp;titulo='.$titulo.'">Duplicar</a>';
+                $h.='<details class="mais-acoes"><summary title="Mais opções" aria-label="Mais opções">⋯</summary><div class="mais-acoes-conteudo"><a class="acao-icone" data-icone="duplicar" title="Duplicar título" aria-label="Duplicar título" href="/financeiro/duplicar?empresa='.$id.'&amp;titulo='.$titulo.'">Duplicar</a>';
                 // Cada formulário mantém sua ação, autorização e token originais.
                 preg_match_all('~<details><summary>(.*?)</summary>(.*?)</details>~s',$acoes,$blocos,PREG_SET_ORDER);
                 foreach($blocos as $i=>$bloco){
@@ -82,10 +82,11 @@ final class Financeiro {
                     $h.='<button type="button" class="acao-icone" data-icone="'.$icone.'" data-janela="'.$janela.'" aria-haspopup="dialog" aria-controls="'.$janela.'" title="'.self::e($rotulo).'" aria-label="'.self::e($rotulo).'">'.self::e($rotulo).'</button>';
                     $janelas.='<dialog id="'.$janela.'" class="janela-sobreposta" aria-labelledby="'.$janela.'-titulo"><header class="janela-sobreposta-cabecalho"><h3 id="'.$janela.'-titulo">'.self::e($rotulo).' — '.self::e($p['descricao']).' — parcela '.(int)$p['numero'].'</h3><button type="button" class="janela-fechar" aria-label="Fechar">×</button></header><section class="janela-sobreposta-corpo">'.$bloco[2].'</section></dialog>';
                 }
+                $h.='</div></details>';
             }
             $h.='</div></td></tr>';
         }
         $url='/financeiro?natureza='.$natureza.'&amp;anexos='.$anexos.'&amp;pagina=';
-        return $h.'</tbody></table></div>'.$janelas.'<p class="rodape-financeiro">'.count($parcelas).' registros nesta página — Página '.$pagina.' | '.($pagina>1?'<a href="'.$url.($pagina-1).'">Anterior</a> | ':'').($mais&&$pagina<100000?'<a href="'.$url.($pagina+1).'">Próxima</a>':'').'</p>';
+        return $h.'</tbody></table></div>'.$janelas.'<p class="rodape-financeiro">'.(int)($parcelas[0]['total_registros']??count($parcelas)).' registros — Página '.$pagina.' de '.max(1,(int)ceil(($parcelas[0]['total_registros']??count($parcelas))/50)).' | '.($pagina>1?'<a href="'.$url.($pagina-1).'">Anterior</a> | ':'').($mais&&$pagina<100000?'<a href="'.$url.($pagina+1).'">Próxima</a>':'').'</p>';
     }
 }
