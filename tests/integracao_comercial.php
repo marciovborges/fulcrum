@@ -277,6 +277,18 @@ $nega(fn()=>$serv::salvar($central,1,1,1,$idServico,'Instalação','','120','30'
 $serv::salvarGrupo($central,1,1,1,$grupoServ,'Manutenção',false);
 $nega(fn()=>$serv::salvar($central,1,1,1,$idServico,'Instalação','','120','30','5',true,true,$grupoServ));
 conferir(count($serv::grupos($central,1,1,1))===1,'Grupo preservado');
+// Pesquisa de produtos: referência, barras, caracteres literais e isolamento.
+$db->exec("UPDATE estoque_produtos SET codigo_referencia='REF-100',codigo_barras='7891234567890' WHERE id=1");
+$prod=\Fulcrum\Modulos\Estoque\Servicos\Produtos::class;
+foreach(['Produto teste','REF-100','7891234567890','1'] as $termo){
+ $resultado=$prod::listar($central,1,1,1,0,$termo);
+ conferir(count($resultado)===1&&(int)$resultado[0]['id']===1,'Pesquisa de produto: '.$termo);
+}
+conferir($prod::listar($central,1,1,1,0,'%')===[],'Percentual literal na pesquisa');
+conferir($prod::listar($central,1,1,1,0,'_')===[],'Sublinhado literal na pesquisa');
+conferir($prod::listar($central,1,1,1,1,'REF-100')===[],'Cursor na pesquisa');
+$nega(fn()=>$prod::listar($central,1,1,2,0,'REF-100'));
+$nega(fn()=>$prod::listar($central,1,1,1,0,str_repeat('a',181)));
 echo "Integração estoque OK\n";
 $_SESSION['empresas_ids']=[2];
 [, $fin]=$ctx::contexto($central,1,1,'financeiro.consultar');
