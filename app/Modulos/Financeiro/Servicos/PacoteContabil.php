@@ -19,13 +19,13 @@ final class PacoteContabil {
    $db->beginTransaction();
    $d=FechamentoContabil::consultar($central,$u,$org,$empresa,$mes);
    $csv=fopen('php://temp','w+');fwrite($csv,"\xEF\xBB\xBF");
-   fputcsv($csv,['ID','Competência','Fornecedor','Descrição','Valor','Anexos','Notas fiscais','Baixas sem comprovante'],';','"','');
+   fputcsv($csv,['ID','Competência','Emissão','Fornecedor','Descrição','Documento','Valor','Anexos','Notas fiscais','Baixas sem comprovante'],';','"','');
    $manifesto=[];$bytes=0;$quantidade=0;
    $q=$db->prepare('SELECT id,tipo,nome_original,sha256,tamanho,parcela_id,baixa_id FROM financeiro_documentos WHERE empresa_id=? AND titulo_id=? AND arquivado_em IS NULL ORDER BY id');
    $b=$db->prepare('SELECT conteudo FROM financeiro_documentos WHERE empresa_id=? AND titulo_id=? AND id=? AND arquivado_em IS NULL');
    foreach($d['linhas'] as $l){
     $id=(int)$l['id'];
-    fputcsv($csv,[$id,$l['data_competencia'],FechamentoContabil::csvCampo($l['pessoa']),FechamentoContabil::csvCampo($l['descricao']),str_replace('.',',',$l['valor']),$l['anexos'],$l['fiscais'],$l['baixas_sem_comprovante']],';','"','');
+    fputcsv($csv,[$id,$l['data_competencia'],$l['data_emissao'],FechamentoContabil::csvCampo($l['pessoa']),FechamentoContabil::csvCampo($l['descricao']),FechamentoContabil::csvCampo((string)$l['documento']),str_replace('.',',',$l['valor']),$l['anexos'],$l['fiscais'],$l['baixas_sem_comprovante']],';','"','');
     $q->execute([$empresa,$id]);
     foreach($q->fetchAll(PDO::FETCH_ASSOC) as $a){
      $bytes+=(int)$a['tamanho'];$quantidade++;
