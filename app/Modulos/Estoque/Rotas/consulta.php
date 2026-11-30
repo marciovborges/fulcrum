@@ -29,9 +29,29 @@ $r->adicionar('GET','/estoque/consulta',static function():void{
  $h.='</select></label>';
  if($sec==='posicao'){$h.='<label>Filtro<select name="filtro">';foreach($filtros as $k=>$v)$h.='<option value="'.$e($k).'"'.($k===$filtro?' selected':'').'>'.$e($v).'</option>';$h.='</select></label>';}
  $h.='<button>Consultar</button></form>';
+ if($sec==='posicao'&&isset($_SESSION['estoque_resultado'])){$h.='<p role="status">'.$e($_SESSION['estoque_resultado']).'</p>';unset($_SESSION['estoque_resultado']);}
  $linhas=match($sec){'posicao'=>Consultas::posicao($c,$u,$o,$id,$filtro,$apos),'produtos'=>Produtos::listar($c,$u,$o,$id,$apos),'servicos'=>Servicos::listar($c,$u,$o,$id,$apos),'grupos_servicos'=>Servicos::grupos($c,$u,$o,$id,$apos),'tabelas_precos'=>TabelasPrecos::listar($c,$u,$o,$id,$apos),default=>Auxiliares::listar($c,$u,$o,$id,$sec,$apos)};
  $campos=match($sec){'tabelas_precos','grupos','locais'=>['id'=>'Código','nome'=>'Nome','ativo'=>'Ativo'],'unidades'=>['id'=>'Código','nome'=>'Nome','sigla'=>'Sigla','ativo'=>'Ativo'],'posicao'=>['id'=>'Código','nome'=>'Produto','saldo'=>'Saldo','estoque_minimo'=>'Mínimo','estoque_maximo'=>'Máximo','ativo'=>'Ativo'],'produtos'=>['id'=>'Código','nome'=>'Produto','preco_varejo'=>'Preço (R$)','ativo'=>'Ativo'],'grupos_servicos'=>['id'=>'Código','nome'=>'Grupo','ativo'=>'Ativo'],'servicos'=>['id'=>'Código','nome'=>'Serviço','preco'=>'Preço (R$)','ativo'=>'Ativo','comercializavel_pdv'=>'PDV']};
  $editar=false;
+ if($sec==='posicao'){
+ [, $movEmp]=CadastrosBasicos::contexto($c,$u,$o,'estoque.movimentar');
+ if(in_array($id,array_map('intval',array_column($movEmp,'id')),true)){
+ $csrf=$e(\Fulcrum\Nucleo\ProtecaoCsrf::token());
+ $inicio='<form method="post" action="/estoque/movimentos"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="empresa" value="'.$id.'">';
+ $produto='<label>Código do produto<input type="number" name="produto" min="1" required></label>';
+ $local='<label>Código do local<input type="number" name="local" min="1" required></label>';
+ $q='<label>Quantidade<input type="number" name="quantidade" min="0.0001" step="0.0001" required></label>';
+ $fim='<label>Motivo<input name="motivo" required maxlength="250"></label><button>Confirmar operação</button></form>';
+ $h.='<section class="painel"><h3>Entrada, saída ou ajuste</h3>'.$inicio.'<input type="hidden" name="acao" value="registrar">'.$produto.$local.'<label>Tipo<select name="tipo"><option value="ENTRADA">Entrada</option><option value="SAIDA">Saída</option><option value="AJUSTE_ENTRADA">Ajuste de entrada</option><option value="AJUSTE_SAIDA">Ajuste de saída</option></select></label>'.$q.$fim.'</section>';
+ $dest='<label>Empresa de destino<select name="empresa_destino">';
+ foreach($movEmp as $a)$dest.='<option value="'.(int)$a['id'].'"'.((int)$a['id']===$id?' selected':'').'>'.$e($a['nome']).'</option>';
+ $dest.='</select></label>';
+ $h.='<section class="painel"><h3>Transferência</h3>'.$inicio.'<input type="hidden" name="acao" value="transferir">'.$produto.$local.$dest.'<label>Código do local de destino<input type="number" name="destino" min="1" required></label>'.$q.$fim.'</section>';
+ $h.='<section class="painel"><h3>Estorno individual</h3>'.$inicio.'<input type="hidden" name="acao" value="estornar"><label>Código do movimento original<input type="number" name="original" min="1" required></label>'.$fim.'</section>';
+ $h.='<section class="painel"><h3>Estorno de transferência</h3>'.$inicio.'<input type="hidden" name="acao" value="estornar_transferencia"><label>Código da transferência<input type="number" name="original" min="1" required></label>'.$dest.$fim.'</section>';
+ $h.='<section class="painel"><h3>Inventário individual</h3>'.$inicio.'<input type="hidden" name="acao" value="inventariar">'.$produto.$local.'<label>Saldo esperado<input type="number" name="esperado" step="0.0001" required></label><label>Quantidade contada<input type="number" name="contado" min="0" step="0.0001" required></label>'.$fim.'</section>';
+ }
+ }
  if($sec==='tabelas_precos'){
  [, $edT]=CadastrosBasicos::contexto($c,$u,$o,'estoque.editar');
  $editar=in_array($id,array_map('intval',array_column($edT,'id')),true);
@@ -316,4 +336,28 @@ $r->adicionar('POST','/estoque/tabelas-precos',static function():void{
  ir('/estoque/consulta?secao=tabelas_precos&empresa='.$empresa.'&editar='.$codigo);
  }catch(DomainException $x){http_response_code(400);pagina('Tabela recusada','<p>'.htmlspecialchars($x->getMessage(),ENT_QUOTES,'UTF-8').'</p><a href="/estoque/consulta?secao=tabelas_precos">Voltar</a>');}
  catch(Throwable $x){error_log('[Fulcrum] Falha na tabela de preços');http_response_code(409);pagina('Cadastro não concluído','<a href="/estoque/consulta?secao=tabelas_precos">Voltar</a>');}
+});
+
+$r->adicionar('POST','/estoque/movimentos',static function():void{
+ if(!Autenticacao::autenticado()){http_response_code(401);return;}
+ if(Ambiente::obter('ESTOQUE_HABILITADO','false')!=='true'){http_response_code(404);return;}
+ if(!\Fulcrum\Nucleo\ProtecaoCsrf::validar(is_string($_POST['csrf']??null)?$_POST['csrf']:null)){http_response_code(403);return;}
+ try{
+ $inteiro=static function(string $k):int{$v=filter_var($_POST[$k]??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);if(!$v)throw new DomainException('Código inválido: '.$k);return $v;};
+ $texto=static function(string $k):string{$v=$_POST[$k]??null;if(!is_string($v))throw new DomainException('Campo inválido: '.$k);return $v;};
+ $empresa=$inteiro('empresa');$motivo=$texto('motivo');$acao=$texto('acao');
+ $c=BancoDados::central();$u=(int)$_SESSION['usuario_id'];$o=(int)($_SESSION['organizacao_id']??0);
+ [, $emp]=CadastrosBasicos::contexto($c,$u,$o,'estoque.consultar');
+ if(!in_array($empresa,array_map('intval',array_column($emp,'id')),true))throw new DomainException('Empresa não autorizada.');
+ $resultado=match($acao){
+ 'registrar'=>\Fulcrum\Modulos\Estoque\Servicos\Movimentos::registrar($c,$u,$o,$empresa,$inteiro('produto'),$inteiro('local'),$texto('tipo'),$texto('quantidade'),$motivo),
+ 'transferir'=>\Fulcrum\Modulos\Estoque\Servicos\Movimentos::transferir($c,$u,$o,$empresa,$inteiro('produto'),$inteiro('local'),$inteiro('destino'),$texto('quantidade'),$motivo,$inteiro('empresa_destino')),
+ 'estornar'=>\Fulcrum\Modulos\Estoque\Servicos\Movimentos::estornar($c,$u,$o,$empresa,$inteiro('original'),$motivo),
+ 'estornar_transferencia'=>\Fulcrum\Modulos\Estoque\Servicos\Movimentos::estornarTransferencia($c,$u,$o,$empresa,$inteiro('original'),$motivo,$inteiro('empresa_destino')),
+ 'inventariar'=>\Fulcrum\Modulos\Estoque\Servicos\Movimentos::inventariar($c,$u,$o,$empresa,$inteiro('produto'),$inteiro('local'),$texto('esperado'),$texto('contado'),$motivo),
+ default=>throw new DomainException('Operação inválida.')};
+ $_SESSION['estoque_resultado']=$resultado===null?'Inventário sem divergência.':'Operação registrada: '.json_encode($resultado,JSON_THROW_ON_ERROR);
+ ir('/estoque/consulta?secao=posicao&empresa='.$empresa);
+ }catch(DomainException $x){http_response_code(400);pagina('Operação recusada','<p>'.htmlspecialchars($x->getMessage(),ENT_QUOTES,'UTF-8').'</p><a href="/estoque/consulta">Voltar</a>');}
+ catch(Throwable $x){error_log('[Fulcrum] Falha na movimentação de estoque');http_response_code(409);pagina('Operação não concluída','<a href="/estoque/consulta">Voltar</a>');}
 });
