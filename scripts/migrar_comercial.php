@@ -25,7 +25,7 @@ try{
  foreach($r['linhas'] as $l){
   $f=$l['arquivo'];$estado=$l['estado'];$n=(int)substr($f,0,3);
   if($estado==='REGISTRADA'&&!$lacuna)continue;
-  if($estado!=='NAO_REGISTRADA'||$n<10||$n>15)throw new RuntimeException('Historico de migracoes inconsistente');
+  if($estado!=='NAO_REGISTRADA'||$n<10||$n>16)throw new RuntimeException('Historico de migracoes inconsistente');
   $lacuna=true;$pendentes[]=$f;
  }
  foreach($pendentes as $f)echo "Pendente: ".$f.PHP_EOL;
