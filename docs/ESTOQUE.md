@@ -10,3 +10,6 @@ Sete abas: Dados, Detalhes, Valores, Estoque, Fotos, Fiscal, Fornecedores. Fotos
 
 ## Politica de estoque negativo
 Configuracao por empresa em estoque_configuracoes.permite_negativo; ausencia de registro equivale a false. O servico de movimentacao devera verificar a politica e o saldo sob bloqueio transacional, inclusive transferencias, vendas, OS e ajustes. Quantidade de movimento permanece estritamente positiva. Alteracao da politica exige permissao administrativa e auditoria. Desabilitar nao corrige saldos negativos existentes; entradas de regularizacao continuam permitidas, e novas reducoes que produzam ou agravem saldo negativo sao bloqueadas. Custo medio com saldo negativo requer politica explicita antes de ativar valorizacao. A configuracao ainda nao possui interface ou executor operacional; nao publicar antes dos testes.
+
+## Movimentação inicial
+Serviço Movimentos registra entradas, saídas e ajustes com motivo obrigatório, permissão estoque.movimentar, validação de produto vinculado e local ativo, saldo e histórico na mesma transação. A trava da empresa serializa movimentos e mudanças da política de saldo negativo; escolha conservadora inicial, sujeita a teste de concorrência e desempenho. Transferências e estornos não são aceitos por este serviço até implementação própria. Sem rotas operacionais ou valorização de estoque nesta entrega.
