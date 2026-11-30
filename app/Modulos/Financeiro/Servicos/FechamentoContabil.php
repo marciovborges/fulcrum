@@ -23,4 +23,9 @@ final class FechamentoContabil {
  public static function csvCampo(string $v):string {
   return preg_match('/^[\s\x00-\x1f]*[=+\-@]/u',$v)?"'".$v:$v;
  }
+ public static function escreverCsv($f,array $d):void {
+  fwrite($f,"\xEF\xBB\xBF");
+ fputcsv($f,['ID','Competência','Emissão','Fornecedor','Descrição','Documento','Valor','Anexos','Notas fiscais','Baixas sem comprovante'],';','"','');
+ foreach($d['linhas'] as $l)fputcsv($f,[$l['id'],$l['data_competencia'],$l['data_emissao'],self::csvCampo($l['pessoa']),self::csvCampo($l['descricao']),self::csvCampo((string)$l['documento']),str_replace('.',',',$l['valor']),$l['anexos'],$l['fiscais'],$l['baixas_sem_comprovante']],';','"','');
+ }
 }
