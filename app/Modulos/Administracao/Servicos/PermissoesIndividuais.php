@@ -1,0 +1,43 @@
+<?php
+declare(strict_types=1);
+namespace Fulcrum\Modulos\Administracao\Servicos;
+use PDO;
+use DomainException;
+use Fulcrum\Nucleo\{Ambiente,ContextoEmpresa,Permissoes};
+final class PermissoesIndividuais {
+ public const CATALOGO=[
+  'Cadastros'=>['cadastros.consultar'=>'Consultar cadastros','cadastros.editar'=>'Editar cadastros'],
+  'Contratos'=>['comercial.consultar'=>'Consultar contratos','comercial.editar'=>'Editar contratos'],
+  'Estoque'=>['estoque.consultar'=>'Consultar estoque','estoque.editar'=>'Editar cadastros de estoque','estoque.movimentar'=>'Movimentar estoque','estoque.configurar'=>'Configurar estoque'],
+  'Financeiro'=>['financeiro.consultar'=>'Consultar financeiro'],
+  'Vendas'=>['vendas.editar'=>'Gerenciar vendas','vendas.descontar'=>'Conceder descontos']
+ ];
+ private static function contexto(PDO $c,int $u,int $o,int $alvo,int $e):PDO {
+  if(Ambiente::obter('PERMISSOES_INDIVIDUAIS_HABILITADAS','false')!=='true'||!Permissoes::organizacao($c,$u,$o))throw new DomainException('Acesso indisponível.');
+  if(Permissoes::organizacao($c,$alvo,$o))throw new DomainException('Administrador de organização não pode ser restringido por esta matriz.');
+  $db=ContextoEmpresa::banco($c,$u,$o);
+  $s=$db->prepare('SELECT 1 FROM usuarios_empresas v JOIN empresas e ON e.id=v.empresa_id WHERE v.usuario_id=? AND v.empresa_id=? AND v.ativo=1 AND e.ativa=1');$s->execute([$alvo,$e]);
+  if(!$s->fetchColumn())throw new DomainException('Vínculo indisponível.');
+  return $db;
+ }
+ public static function consultar(PDO $c,int $u,int $o,int $alvo,int $e):array {
+  $db=self::contexto($c,$u,$o,$alvo,$e);
+  $s=$db->prepare('SELECT permissao,permitir FROM usuarios_empresas_permissoes WHERE usuario_id=? AND empresa_id=?');$s->execute([$alvo,$e]);$individual=$s->fetchAll(PDO::FETCH_KEY_PAIR);
+  $s=$db->prepare('SELECT DISTINCT pp.permissao FROM usuarios_empresas_perfis p JOIN perfis_permissoes pp ON pp.perfil_id=p.perfil_id WHERE p.usuario_id=? AND p.empresa_id=?');$s->execute([$alvo,$e]);$herdadas=$s->fetchAll(PDO::FETCH_COLUMN);
+  $r=[];foreach(self::CATALOGO as $grupo=>$acoes)foreach($acoes as $p=>$nome){$estado=array_key_exists($p,$individual)?((int)$individual[$p]===1?'PERMITIR':'NEGAR'):'HERDAR';$r[$grupo][$p]=['nome'=>$nome,'estado'=>$estado,'efetiva'=>$estado==='PERMITIR'||($estado==='HERDAR'&&in_array($p,$herdadas,true))];}return $r;
+ }
+ public static function salvar(PDO $c,int $u,int $o,int $alvo,int $e,array $estados):void {
+  $validas=[];foreach(self::CATALOGO as $acoes)$validas+=$acoes;
+  foreach($estados as $p=>$estado)if(!isset($validas[$p])||!in_array($estado,['HERDAR','PERMITIR','NEGAR'],true))throw new DomainException('Permissão inválida.');
+  $db=self::contexto($c,$u,$o,$alvo,$e);$db->beginTransaction();
+  try{
+   $s=$db->prepare('SELECT ativo FROM usuarios_empresas WHERE usuario_id=? AND empresa_id=? FOR UPDATE');$s->execute([$alvo,$e]);if((int)$s->fetchColumn()!==1)throw new DomainException('Vínculo indisponível.');
+   foreach($estados as $p=>$estado){
+    if($estado==='HERDAR')$db->prepare('DELETE FROM usuarios_empresas_permissoes WHERE usuario_id=? AND empresa_id=? AND permissao=?')->execute([$alvo,$e,$p]);
+    else $db->prepare('INSERT INTO usuarios_empresas_permissoes(usuario_id,empresa_id,permissao,permitir) VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE permitir=VALUES(permitir)')->execute([$alvo,$e,$p,(int)($estado==='PERMITIR')]);
+    Permissoes::auditar($db,$u,'permissoes.individual',json_encode([$alvo,$e,$p,$estado],JSON_THROW_ON_ERROR));
+   }
+   $db->commit();
+  }catch(\Throwable $x){if($db->inTransaction())$db->rollBack();throw $x;}
+ }
+}
