@@ -156,6 +156,13 @@ try{
  conferir($doc['tipo']==='NOTA_FISCAL'&&$zip->getFromName($doc['arquivo'])==='x','Conteudo fiscal');
  conferir(hash('sha256',$zip->getFromName($doc['arquivo']))===$doc['sha256'],'Integridade do manifesto');
  $csv=$zip->getFromName('relacao-despesas.csv');
+ $fluxo=fopen('php://temp','w+');
+ $fechamento::escreverCsv($fluxo,$fechamento::consultar($central,1,1,1,'2026-01'));
+ rewind($fluxo);$avulso=stream_get_contents($fluxo);fclose($fluxo);
+ conferir($csv===$avulso,'CSV avulso e ZIP devem ser identicos');
+ conferir(str_starts_with($csv,"\xEF\xBB\xBF"),'CSV com BOM UTF-8');
+ conferir(str_contains($csv,'Emissão')&&str_contains($csv,'Documento'),'Colunas contabeis completas');
+
  conferir(is_string($csv)&&str_contains($csv,'Despesa janeiro')&&!str_contains($csv,'Outra empresa')&&!str_contains($csv,'Cancelada'),'Escopo CSV');
 }finally{$zip->close();unlink($arquivo);}
 $db->exec("UPDATE financeiro_documentos SET sha256=REPEAT('0',64) WHERE titulo_id=".$titulo." AND tipo='NOTA_FISCAL'");
