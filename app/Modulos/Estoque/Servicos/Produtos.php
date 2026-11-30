@@ -1,0 +1,64 @@
+<?php
+declare(strict_types=1);
+namespace Fulcrum\Modulos\Estoque\Servicos;
+use PDO;
+use DomainException;
+use Fulcrum\Nucleo\Permissoes;
+use Fulcrum\Modulos\Financeiro\Servicos\CadastrosBasicos;
+final class Produtos {
+    private static function contexto(PDO $central,int $u,int $org,int $empresa,string $permissao): PDO {
+        [$db,$empresas]=CadastrosBasicos::contexto($central,$u,$org,$permissao);
+        if(!in_array($empresa,array_map('intval',array_column($empresas,'id')),true))throw new DomainException('Empresa não autorizada.');
+        return $db;
+    }
+    public static function listar(PDO $central,int $u,int $org,int $empresa,int $apos=0): array {
+        $db=self::contexto($central,$u,$org,$empresa,'estoque.consultar');
+        $s=$db->prepare('SELECT p.*,v.empresa_id,v.preco_varejo,v.estoque_minimo,v.estoque_maximo FROM estoque_produtos p JOIN estoque_produtos_empresas v ON v.produto_id=p.id WHERE v.empresa_id=? AND p.id>? ORDER BY p.id LIMIT 200');
+        $s->execute([$empresa,$apos]);return $s->fetchAll(PDO::FETCH_ASSOC);
+    }
+    public static function salvar(PDO $central,int $u,int $org,int $empresa,int $id,array $dados): int {
+        $db=self::contexto($central,$u,$org,$empresa,'estoque.editar');
+        if(!Permissoes::organizacao($central,$u,$org))throw new DomainException('Cadastro compartilhado exige administração da organização.');
+        $nome=trim((string)($dados['nome']??''));
+        $tipo=$dados['tipo']??'';
+        $unidade=filter_var($dados['unidade_id']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+        $grupo=filter_var($dados['grupo_id']??0,FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);
+        if($id<0||$nome===''||mb_strlen($nome)>180||!in_array($tipo,['REVENDA','CONSUMO','USO_INTERNO'],true)||!$unidade||$grupo===false)throw new DomainException('Dados do produto inválidos.');
+        $campos=['nome'=>$nome,'tipo'=>$tipo,'unidade_id'=>$unidade,'grupo_id'=>$grupo?:null];
+        foreach(['codigo_referencia'=>80,'codigo_barras'=>50,'marca'=>100,'modelo'=>100,'descricao'=>16000,'observacoes'=>16000] as $campo=>$limite){
+            $v=$dados[$campo]??'';if(!is_string($v)||mb_strlen($v)>$limite)throw new DomainException('Campo inválido: '.$campo);
+            $campos[$campo]=trim($v)?:null;
+        }
+        $db->beginTransaction();
+        try {
+            foreach(['estoque_unidades'=>$unidade,'estoque_grupos'=>$grupo] as $t=>$ref){
+                if(!$ref)continue;
+                $s=$db->prepare("SELECT id FROM $t WHERE id=? AND ativo=1 FOR UPDATE");$s->execute([$ref]);
+                if(!$s->fetchColumn())throw new DomainException('Grupo ou unidade indisponível.');
+            }
+            if($id){
+                $s=$db->prepare('SELECT id FROM estoque_produtos WHERE id=? FOR UPDATE');$s->execute([$id]);
+                if(!$s->fetchColumn())throw new DomainException('Produto inexistente.');
+                $db->prepare('UPDATE estoque_produtos SET '.implode('=?,',array_keys($campos)).'=? WHERE id=?')->execute([...array_values($campos),$id]);
+            }else{
+                $db->prepare('INSERT INTO estoque_produtos('.implode(',',array_keys($campos)).') VALUES('.implode(',',array_fill(0,count($campos),'?')).')')->execute(array_values($campos));
+                $id=(int)$db->lastInsertId();
+                $db->prepare('INSERT INTO estoque_produtos_empresas(empresa_id,produto_id) VALUES(?,?)')->execute([$empresa,$id]);
+            }
+            Permissoes::auditar($db,$u,'estoque.produto.salvar','produto='.$id.' empresa='.$empresa);
+            $db->commit();return $id;
+        }catch(\Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
+    }
+    public static function vincular(PDO $central,int $u,int $org,int $empresa,int $produto): void {
+        $db=self::contexto($central,$u,$org,$empresa,'estoque.editar');
+        if(!Permissoes::organizacao($central,$u,$org))throw new DomainException('Vínculo exige administração da organização.');
+        $db->beginTransaction();
+        try{
+            $s=$db->prepare('SELECT id FROM estoque_produtos WHERE id=? AND ativo=1 FOR UPDATE');$s->execute([$produto]);
+            if(!$s->fetchColumn())throw new DomainException('Produto indisponível.');
+            $db->prepare('INSERT INTO estoque_produtos_empresas(empresa_id,produto_id) VALUES(?,?) ON DUPLICATE KEY UPDATE produto_id=VALUES(produto_id)')->execute([$empresa,$produto]);
+            Permissoes::auditar($db,$u,'estoque.produto.vincular','produto='.$produto.' empresa='.$empresa);
+            $db->commit();
+        }catch(\Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
+    }
+}
