@@ -6,7 +6,7 @@ use DomainException;
 use Fulcrum\Nucleo\Permissoes;
 use Fulcrum\Modulos\Financeiro\Servicos\CadastrosBasicos;
 final class Movimentos {
-    public static function registrar(PDO $central,int $u,int $org,int $empresa,int $produto,int $local,string $tipo,string $quantidade,string $motivo): int {
+    public static function registrar(PDO $central,int $u,int $org,int $empresa,int $produto,int $local,string $tipo,string $quantidade,string $motivo,?string $chave=null): int {
         if(!in_array($tipo,['ENTRADA','SAIDA','AJUSTE_ENTRADA','AJUSTE_SAIDA'],true))throw new DomainException('Tipo de movimento inválido.');
         $motivo=trim($motivo);
         if($motivo===''||mb_strlen($motivo)>250||PoliticaSaldo::unidades($quantidade)<=0)throw new DomainException('Quantidade ou motivo inválido.');
@@ -15,6 +15,7 @@ final class Movimentos {
         if(!in_array($empresa,array_map('intval',array_column($empresas,'id')),true))throw new DomainException('Empresa não autorizada.');
         $db->beginTransaction();
         try{
+            self::reservarOperacao($db,$empresa,$u,$chave);
             // Mesma trava da configuração de saldo negativo.
             $s=$db->prepare('SELECT id FROM empresas WHERE id=? AND ativa=1 FOR UPDATE');$s->execute([$empresa]);
             if(!$s->fetchColumn())throw new DomainException('Empresa indisponível.');
@@ -33,7 +34,7 @@ final class Movimentos {
             $db->commit();return $id;
         }catch(\Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
     }
-    public static function transferir(PDO $central,int $u,int $org,int $empresa,int $produto,int $origem,int $destino,string $quantidade,string $motivo,?int $empresaDestino=null): array {
+    public static function transferir(PDO $central,int $u,int $org,int $empresa,int $produto,int $origem,int $destino,string $quantidade,string $motivo,?int $empresaDestino=null,?string $chave=null): array {
         $empresaDestino??=$empresa;
         $motivo=trim($motivo);
         if(($empresa===$empresaDestino&&$origem===$destino)||$motivo===''||mb_strlen($motivo)>250||PoliticaSaldo::unidades($quantidade)<=0)throw new DomainException('Transferência inválida.');
@@ -43,6 +44,7 @@ final class Movimentos {
         if(!in_array($empresa,$autorizadas,true)||!in_array($empresaDestino,$autorizadas,true))throw new DomainException('Empresa não autorizada.');
         $db->beginTransaction();
         try{
+            self::reservarOperacao($db,$empresa,$u,$chave);
             $ordem=array_unique([$empresa,$empresaDestino]);sort($ordem,SORT_NUMERIC);
             foreach($ordem as $emp){
                 $s=$db->prepare('SELECT id FROM empresas WHERE id=? AND ativa=1 FOR UPDATE');$s->execute([$emp]);
@@ -76,13 +78,14 @@ final class Movimentos {
             $db->commit();return ['transferencia'=>$transferencia,'saida'=>$ids[0],'entrada'=>$ids[1]];
         }catch(\Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
     }
-    public static function estornar(PDO $central,int $u,int $org,int $empresa,int $original,string $motivo): int {
+    public static function estornar(PDO $central,int $u,int $org,int $empresa,int $original,string $motivo,?string $chave=null): int {
         $motivo=trim($motivo);
         if($motivo===''||mb_strlen($motivo)>250)throw new DomainException('Motivo inválido.');
         [$db,$empresas]=CadastrosBasicos::contexto($central,$u,$org,'estoque.movimentar');
         if(!in_array($empresa,array_map('intval',array_column($empresas,'id')),true))throw new DomainException('Empresa não autorizada.');
         $db->beginTransaction();
         try{
+            self::reservarOperacao($db,$empresa,$u,$chave);
             $s=$db->prepare('SELECT id FROM empresas WHERE id=? AND ativa=1 FOR UPDATE');$s->execute([$empresa]);
             if(!$s->fetchColumn())throw new DomainException('Empresa indisponível.');
             $s=$db->prepare('SELECT * FROM estoque_movimentos WHERE empresa_id=? AND id=? FOR UPDATE');$s->execute([$empresa,$original]);$m=$s->fetch(PDO::FETCH_ASSOC);
@@ -102,7 +105,7 @@ final class Movimentos {
             $db->commit();return $id;
         }catch(\Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
     }
-    public static function estornarTransferencia(PDO $central,int $u,int $org,int $empresa,int $transferencia,string $motivo,?int $empresaDestino=null): array {
+    public static function estornarTransferencia(PDO $central,int $u,int $org,int $empresa,int $transferencia,string $motivo,?int $empresaDestino=null,?string $chave=null): array {
         $empresaDestino??=$empresa;
         $motivo=trim($motivo);
         if($motivo===''||mb_strlen($motivo)>250)throw new DomainException('Motivo inválido.');
@@ -111,6 +114,7 @@ final class Movimentos {
         if(!in_array($empresa,$autorizadas,true)||!in_array($empresaDestino,$autorizadas,true))throw new DomainException('Empresa não autorizada.');
         $db->beginTransaction();
         try{
+            self::reservarOperacao($db,$empresa,$u,$chave);
             $ordem=array_unique([$empresa,$empresaDestino]);sort($ordem,SORT_NUMERIC);
             foreach($ordem as $emp){
                 $s=$db->prepare('SELECT id FROM empresas WHERE id=? AND ativa=1 FOR UPDATE');$s->execute([$emp]);
@@ -144,10 +148,10 @@ final class Movimentos {
         }catch(\Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
     }
     // Contagem pontual com saldo esperado: evita sobrescrever movimentações posteriores.
-    public static function inventariar(PDO $central,int $u,int $org,int $empresa,int $produto,int $local,string $esperado,string $contado,string $motivo): ?int {
-        return self::inventariarLote($central,$u,$org,$empresa,[['produto'=>$produto,'local'=>$local,'esperado'=>$esperado,'contado'=>$contado]],$motivo)[0];
+    public static function inventariar(PDO $central,int $u,int $org,int $empresa,int $produto,int $local,string $esperado,string $contado,string $motivo,?string $chave=null): ?int {
+        return self::inventariarLote($central,$u,$org,$empresa,[['produto'=>$produto,'local'=>$local,'esperado'=>$esperado,'contado'=>$contado]],$motivo,$chave)[0];
     }
-    public static function inventariarLote(PDO $central,int $u,int $org,int $empresa,array $itens,string $motivo): array {
+    public static function inventariarLote(PDO $central,int $u,int $org,int $empresa,array $itens,string $motivo,?string $chave=null): array {
         $motivo=trim($motivo);
         if(!array_is_list($itens)||count($itens)<1||count($itens)>200||$motivo===''||mb_strlen($motivo)>250)throw new DomainException('Lote ou motivo inválido.');
         $vistos=[];
@@ -163,6 +167,7 @@ final class Movimentos {
         if(!in_array($empresa,array_map('intval',array_column($empresas,'id')),true))throw new DomainException('Empresa não autorizada.');
         $db->beginTransaction();
         try{
+            self::reservarOperacao($db,$empresa,$u,$chave);
             $s=$db->prepare('SELECT id FROM empresas WHERE id=? AND ativa=1 FOR UPDATE');$s->execute([$empresa]);
             if(!$s->fetchColumn())throw new DomainException('Empresa indisponível.');
             $resultados=[];
@@ -190,5 +195,15 @@ final class Movimentos {
             }
             $db->commit();return $resultados;
         }catch(\Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
+    }
+    private static function reservarOperacao(PDO $db,int $empresa,int $u,?string $chave):void {
+        if($chave===null)return;
+        if(!preg_match('/^[a-f0-9]{64}$/D',$chave))throw new DomainException('Identificador inválido.');
+        try{
+            $db->prepare('INSERT INTO estoque_operacoes(empresa_id,chave,usuario_id) VALUES(?,?,?)')->execute([$empresa,$chave,$u]);
+        }catch(\PDOException $e){
+            if((int)($e->errorInfo[1]??0)===1062)throw new DomainException('Operação já registrada.');
+            throw $e;
+        }
     }
 }
