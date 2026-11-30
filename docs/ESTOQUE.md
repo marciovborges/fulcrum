@@ -1,0 +1,5 @@
+# Controle de estoque — fundacao
+
+Migracao 017 proposta: grupos, unidades, locais, produtos, saldos e movimentos por empresa. Chaves compostas impedem referencias cruzadas entre empresas. Quantidades DECIMAL(18,4), sem float; saldo negativo proibido. Codigo unico por empresa. Estoque minimo inicialmente por produto/empresa. Produtos classificados em revenda, consumo e uso interno; nao constitui controle patrimonial.
+
+Proximas entregas: permissoes estoque.consultar e estoque.editar, cadastros e interface, movimentacao transacional com bloqueio de saldo e auditoria, estorno rastreavel, transferencias atomicas com identificador comum, inventario, custo medio e testes de concorrencia e isolamento. O esquema inicial nao implementa ainda custo, vinculo de transferencia ou estorno; estes exigem extensao antes de habilitar movimentos. Nao ativar rotas ou aplicar em producao ate homologacao. Executor comercial existente aceita somente 010–016; preparar procedimento especifico para 017 sem ampliar implicitamente o escopo do executor. Nenhuma integracao financeira automatica nesta etapa.
