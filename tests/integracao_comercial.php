@@ -216,6 +216,12 @@ conferir(is_int($idInventario)&&$saldo(1)==='3.2500','Inventário recupera saldo
 conferir($mov::inventariar($central,1,1,1,1,1,'3.25','3.25','Conferência')===null,'Contagem sem diferença');
 $mov::inventariar($central,1,1,1,1,1,'3.25','2','Contagem física');
 conferir($saldo(1)==='2.0000','Ajuste negativo por inventário');
+$nega(fn()=>$mov::transferir($central,1,1,1,1,1,3,'1','Sem permissão',2));
+$db->exec("INSERT INTO perfis_permissoes VALUES(2,'estoque.movimentar')");
+$inter=$mov::transferir($central,1,1,1,1,1,3,'1','Transferência entre empresas',2);
+conferir($saldo(1)==='1.0000'&&(string)$db->query('SELECT quantidade FROM estoque_saldos WHERE empresa_id=2 AND produto_id=1 AND local_id=3')->fetchColumn()==='1.0000','Transferência entre empresas');
+$mov::estornarTransferencia($central,1,1,1,$inter['transferencia'],'Estorno',2);
+conferir($saldo(1)==='2.0000'&&(string)$db->query('SELECT quantidade FROM estoque_saldos WHERE empresa_id=2 AND produto_id=1 AND local_id=3')->fetchColumn()==='0.0000','Estorno entre empresas');
 echo "Integração estoque OK\n";
 $_SESSION['empresas_ids']=[2];
 [, $fin]=$ctx::contexto($central,1,1,'financeiro.consultar');
