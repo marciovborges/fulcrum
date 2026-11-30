@@ -37,13 +37,17 @@ $r->adicionar('GET','/financeiro/documentos',static function():void{
  $h.=$form('anexar').'<label>Vincular a<select name="vinculo"><option value="0:0">Título inteiro</option>';
  $q=$db->prepare('SELECT p.id,p.numero,b.id baixa,b.data_baixa,b.estorno_de FROM parcelas_financeiras p LEFT JOIN baixas_financeiras b ON b.empresa_id=p.empresa_id AND b.parcela_id=p.id WHERE p.empresa_id=? AND p.titulo_id=? ORDER BY p.numero,b.id');$q->execute([$e,$t]);$vistos=[];
  foreach($q->fetchAll(PDO::FETCH_ASSOC) as $p){$pid=(int)$p['id'];if(!isset($vistos[$pid])){$h.='<option value="'.$pid.':0">Parcela '.$esc($p['numero']).'</option>';$vistos[$pid]=true;}if($p['baixa'])$h.='<option value="'.$pid.':'.(int)$p['baixa'].'">Parcela '.$esc($p['numero']).' / '.($p['estorno_de']?'Estorno':'Baixa').' #'.(int)$p['baixa'].' - '.$esc($p['data_baixa']).'</option>';}
- $h.='</select></label><label>Tipo<select name="tipo">';
+ $h.='</select></label><label>Tipo<select name="tipo" required>';
  foreach(['NOTA_FISCAL'=>'Nota fiscal','FATURA'=>'Fatura','BOLETO'=>'Boleto','COMPROVANTE'=>'Comprovante','COBRANCA'=>'Cobrança','OUTRO'=>'Outro'] as $k=>$l)$h.='<option value="'.$k.'">'.$l.'</option>';
  $h.='</select></label><label>Descrição<input name="descricao" maxlength="180" required></label><label>Arquivo (até 10 MiB)<input type="file" name="arquivo" accept=".pdf,.jpg,.jpeg,.png" required></label><button>Anexar</button></form>';
  }
  foreach(Documentos::listar($central,$u,$o,$e,$t) as $d){
  $id=(int)$d['id'];$h.='<div class="painel"><strong>'.$esc($d['nome_original']).'</strong><p>'.$esc($d['descricao']).' | '.$esc($d['tipo']).' | '.$esc($d['criado_em']).' | '.($d['arquivado_em']?'Arquivado':'Ativo').'</p><p>Parcela ID: '.$esc($d['parcela_id']??'-').' / Baixa ID: '.$esc($d['baixa_id']??'-').'</p><a class="acao-icone" data-icone="baixar" title="Baixar documento" aria-label="Baixar documento" href="/financeiro/documentos/baixar?empresa='.$e.'&amp;titulo='.$t.'&amp;documento='.$id.'">Baixar</a>';
- if($editar)$h.=$form($d['arquivado_em']?'restaurar':'arquivar').'<input type="hidden" name="documento" value="'.$id.'"><button class="acao-icone" data-icone="'.($d['arquivado_em']?'restaurar':'arquivar').'" title="'.($d['arquivado_em']?'Restaurar':'Arquivar').' documento" aria-label="'.($d['arquivado_em']?'Restaurar':'Arquivar').' documento">'.($d['arquivado_em']?'Restaurar':'Arquivar').'</button></form>';
+ if($editar){
+  $acao=$d['arquivado_em']?'restaurar':'arquivar';$rotulo=$d['arquivado_em']?'Restaurar':'Arquivar';$janela='doc-fin-'.$id;
+  $h.='<button type="button" class="acao-icone" data-icone="'.$acao.'" data-janela="'.$janela.'" title="'.$rotulo.' documento" aria-label="'.$rotulo.' documento" aria-haspopup="dialog">'.$rotulo.'</button>';
+  $h.='<dialog id="'.$janela.'" class="janela-sobreposta" aria-labelledby="'.$janela.'-titulo"><header class="janela-sobreposta-cabecalho"><h3 id="'.$janela.'-titulo">'.$rotulo.' documento</h3><button type="button" class="janela-fechar" aria-label="Fechar">×</button></header><section class="janela-sobreposta-corpo"><p>Confirme a operação para '.$esc($d['nome_original']).'.</p>'.$form($acao).'<input type="hidden" name="documento" value="'.$id.'"><button>Confirmar '.$rotulo.'</button></form></section></dialog>';
+ }
  $h.='</div>';
  }
  pagina('Documentos financeiros',$h.'</div><a href="/financeiro?natureza='.$esc($titulo['natureza']).'">Voltar</a>');
