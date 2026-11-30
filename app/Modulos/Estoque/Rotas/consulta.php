@@ -31,6 +31,24 @@ $r->adicionar('GET','/estoque/consulta',static function():void{
  $linhas=match($sec){'posicao'=>Consultas::posicao($c,$u,$o,$id,$filtro,$apos),'produtos'=>Produtos::listar($c,$u,$o,$id,$apos),'servicos'=>Servicos::listar($c,$u,$o,$id,$apos),'grupos_servicos'=>Servicos::grupos($c,$u,$o,$id,$apos),default=>Auxiliares::listar($c,$u,$o,$id,$sec,$apos)};
  $campos=match($sec){'grupos','locais'=>['id'=>'Código','nome'=>'Nome','ativo'=>'Ativo'],'unidades'=>['id'=>'Código','nome'=>'Nome','sigla'=>'Sigla','ativo'=>'Ativo'],'posicao'=>['id'=>'Código','nome'=>'Produto','saldo'=>'Saldo','estoque_minimo'=>'Mínimo','estoque_maximo'=>'Máximo','ativo'=>'Ativo'],'produtos'=>['id'=>'Código','nome'=>'Produto','preco_varejo'=>'Preço (R$)','ativo'=>'Ativo'],'grupos_servicos'=>['id'=>'Código','nome'=>'Grupo','ativo'=>'Ativo'],'servicos'=>['id'=>'Código','nome'=>'Serviço','preco'=>'Preço (R$)','ativo'=>'Ativo','comercializavel_pdv'=>'PDV']};
  $editar=false;
+ if($sec==='produtos'){
+ [, $edValores]=CadastrosBasicos::contexto($c,$u,$o,'estoque.editar');
+ if(in_array($id,array_map('intval',array_column($edValores,'id')),true)){
+ $produtoValores=filter_var($_GET['valores']??0,FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);
+ if($produtoValores===false)throw new DomainException('Código inválido.');
+ if($produtoValores){
+ $ls=Produtos::listar($c,$u,$o,$id,$produtoValores-1);
+ if(!$ls||(int)$ls[0]['id']!==$produtoValores)throw new DomainException('Produto indisponível.');
+ $v=$ls[0];
+ $h.='<section class="painel"><h3>Valores por empresa — '.$e($v['nome']).'</h3><form method="post" action="/estoque/valores"><input type="hidden" name="csrf" value="'.$e(\Fulcrum\Nucleo\ProtecaoCsrf::token()).'"><input type="hidden" name="empresa" value="'.$id.'"><input type="hidden" name="produto" value="'.$produtoValores.'">';
+ foreach(['estoque_minimo'=>['Estoque mínimo','0.0001'],'estoque_maximo'=>['Estoque máximo','0.0001'],'custo_aquisicao'=>['Custo de aquisição','0.000001'],'despesas_acessorias'=>['Despesas acessórias','0.000001'],'outras_despesas'=>['Outras despesas','0.000001'],'preco_varejo'=>['Preço de varejo','0.01'],'comissao'=>['Comissão (%)','0.0001']] as $k=>[$rotulo,$passo])$h.='<label>'.$rotulo.'<input type="number" name="'.$k.'" min="0" step="'.$passo.'"'.($k==='estoque_maximo'?'':' required').($k==='comissao'?' max="100"':'').' value="'.$e($v[$k]??'').'"></label>';
+ $h.='<button>Salvar valores</button></form>';
+ foreach(\Fulcrum\Modulos\Estoque\Servicos\ValoresComerciais::indicadores($v) as $k=>$valor)$h.='<p>'.$e(str_replace('_',' ',$k)).': '.$e($valor??'—').'</p>';
+ $h.='</section>';
+ }
+ $h.='<form method="get"><input type="hidden" name="secao" value="produtos"><input type="hidden" name="empresa" value="'.$id.'"><label>Código do produto para editar valores<input type="number" name="valores" min="1" required></label><button>Editar valores</button></form>';
+ }
+ }
  if(in_array($sec,['produtos','posicao','grupos','unidades','locais'],true)){
  $h.='<p>';
  foreach(['produtos'=>'Produtos','posicao'=>'Posição','grupos'=>'Grupos','unidades'=>'Unidades','locais'=>'Locais'] as $k=>$rotulo)$h.='<a href="/estoque/consulta?secao='.$k.'&amp;empresa='.$id.'">'.$rotulo.'</a> &nbsp; ';
@@ -189,4 +207,22 @@ $r->adicionar('POST','/estoque/produtos',static function():void{
  ir('/estoque/consulta?secao=produtos&empresa='.$empresa);
  }catch(DomainException $x){http_response_code(400);pagina('Cadastro recusado','<p>'.htmlspecialchars($x->getMessage(),ENT_QUOTES,'UTF-8').'</p><a href="/estoque/consulta?secao=produtos">Voltar</a>');}
  catch(Throwable $x){error_log('[Fulcrum] Falha no cadastro de produto');http_response_code(409);pagina('Cadastro não concluído','<a href="/estoque/consulta?secao=produtos">Voltar</a>');}
+});
+
+$r->adicionar('POST','/estoque/valores',static function():void{
+ if(!Autenticacao::autenticado()){http_response_code(401);return;}
+ if(Ambiente::obter('ESTOQUE_HABILITADO','false')!=='true'){http_response_code(404);return;}
+ if(!\Fulcrum\Nucleo\ProtecaoCsrf::validar(is_string($_POST['csrf']??null)?$_POST['csrf']:null)){http_response_code(403);return;}
+ try{
+ $empresa=filter_var($_POST['empresa']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+ $produto=filter_var($_POST['produto']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+ if(!$empresa||!$produto)throw new DomainException('Dados inválidos.');
+ $dados=[];foreach(['estoque_minimo','estoque_maximo','custo_aquisicao','despesas_acessorias','outras_despesas','preco_varejo','comissao'] as $k){if(!is_string($_POST[$k]??null))throw new DomainException('Campo inválido.');$dados[$k]=$_POST[$k];}
+ $c=BancoDados::central();$u=(int)$_SESSION['usuario_id'];$o=(int)($_SESSION['organizacao_id']??0);
+ [, $emp]=CadastrosBasicos::contexto($c,$u,$o,'estoque.consultar');
+ if(!in_array($empresa,array_map('intval',array_column($emp,'id')),true))throw new DomainException('Empresa não autorizada.');
+ \Fulcrum\Modulos\Estoque\Servicos\ValoresComerciais::salvar($c,$u,$o,$empresa,$produto,$dados);
+ ir('/estoque/consulta?secao=produtos&empresa='.$empresa.'&valores='.$produto);
+ }catch(DomainException $x){http_response_code(400);pagina('Valores recusados','<p>'.htmlspecialchars($x->getMessage(),ENT_QUOTES,'UTF-8').'</p><a href="/estoque/consulta?secao=produtos">Voltar</a>');}
+ catch(Throwable $x){error_log('[Fulcrum] Falha nos valores comerciais');http_response_code(409);pagina('Cadastro não concluído','<a href="/estoque/consulta?secao=produtos">Voltar</a>');}
 });
