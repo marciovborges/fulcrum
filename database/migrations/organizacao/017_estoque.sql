@@ -132,3 +132,23 @@ CREATE TABLE estoque_fornecedores (
  FOREIGN KEY(pessoa_id) REFERENCES pessoas(id),
  CHECK(ultimo_custo IS NULL OR ultimo_custo>=0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE estoque_tabelas_precos (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ empresa_id BIGINT UNSIGNED NOT NULL,
+ nome VARCHAR(150) NOT NULL,
+ ativo TINYINT(1) NOT NULL DEFAULT 1,
+ UNIQUE KEY uq_tabela_empresa_id(empresa_id,id),
+ UNIQUE KEY uq_tabela_nome(empresa_id,nome),
+ FOREIGN KEY(empresa_id) REFERENCES empresas(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE estoque_precos (
+ empresa_id BIGINT UNSIGNED NOT NULL,
+ tabela_id BIGINT UNSIGNED NOT NULL,
+ produto_id BIGINT UNSIGNED NOT NULL,
+ preco DECIMAL(15,2) NOT NULL,
+ PRIMARY KEY(empresa_id,tabela_id,produto_id),
+ FOREIGN KEY(empresa_id,tabela_id) REFERENCES estoque_tabelas_precos(empresa_id,id),
+ FOREIGN KEY(empresa_id,produto_id) REFERENCES estoque_produtos_empresas(empresa_id,produto_id),
+ CHECK(preco>=0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
