@@ -22,7 +22,9 @@ jobs:
       - name: Verificar PHP e extensoes
         run: |
           php -v
-          php -r 'foreach (["pdo", "pdo_mysql", "pdo_sqlite", "mbstring", "sodium", "fileinfo"] as $e) { if (!extension_loaded($e)) { fwrite(STDERR, "Extensao ausente: $e\n"); exit(1); } }'
+          php -r 'foreach (["pdo", "pdo_mysql", "pdo_sqlite", "mbstring", "sodium", "fileinfo", "zip"] as $e) { if (!extension_loaded($e)) { fwrite(STDERR, "Extensao ausente: $e\n"); exit(1); } }'
+      - name: Validar sintaxe PHP
+        run: find app bootstrap public scripts tests -type f -name '*.php' -print0 | xargs -0 -r -n1 php -l
       - name: Instalar dependencias
         run: composer install --no-interaction --prefer-dist
       - name: Validar scripts operacionais
