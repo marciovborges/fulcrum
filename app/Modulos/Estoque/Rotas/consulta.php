@@ -74,8 +74,14 @@ $r->adicionar('GET','/estoque/consulta',static function():void{
  if(in_array($id,array_map('intval',array_column($movEmp,'id')),true)){
  $csrf=$e(\Fulcrum\Nucleo\ProtecaoCsrf::token());
  $inicio='<form method="post" action="/estoque/movimentos"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="empresa" value="'.$id.'">';
- $produto='<label>Código do produto<input type="number" name="produto" min="1" required></label>';
- $local='<label>Código do local<input type="number" name="local" min="1" required></label>';
+ $produto='<label>Produto<input type="number" name="produto" min="1" required list="estoque-produtos"></label>';
+ $h.='<datalist id="estoque-produtos">';
+ foreach(Produtos::listar($c,$u,$o,$id) as $a)if($a['ativo']&&$a['movimenta_estoque'])$h.='<option value="'.(int)$a['id'].'" label="'.$e($a['nome']).'"></option>';
+ $h.='</datalist>';
+ $local='<label>Local de estoque<input type="number" name="local" min="1" required list="estoque-locais"></label>';
+ $h.='<datalist id="estoque-locais">';
+ foreach(Auxiliares::listar($c,$u,$o,$id,'locais') as $a)if($a['ativo'])$h.='<option value="'.(int)$a['id'].'" label="'.$e($a['nome']).'"></option>';
+ $h.='</datalist>';
  $q='<label>Quantidade<input type="number" name="quantidade" min="0.0001" step="0.0001" required></label>';
  $fim='<label>Motivo<input name="motivo" required maxlength="250"></label><button>Confirmar operação</button></form>';
  $h.='<section class="painel"><h3>Entrada, saída ou ajuste</h3>'.$inicio.'<input type="hidden" name="acao" value="registrar">'.$produto.$local.'<label>Tipo<select name="tipo"><option value="ENTRADA">Entrada</option><option value="SAIDA">Saída</option><option value="AJUSTE_ENTRADA">Ajuste de entrada</option><option value="AJUSTE_SAIDA">Ajuste de saída</option></select></label>'.$q.$fim.'</section>';
