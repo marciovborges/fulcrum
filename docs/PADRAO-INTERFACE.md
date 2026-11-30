@@ -26,3 +26,5 @@ Cada parcela apresenta ícones independentes para documentos, edição/reparcela
 Identificadores numéricos positivos usam controles numéricos; estados binários usam seleção explícita, sem valor padrão. Os rótulos devem indicar a entidade correspondente. A validação no servidor permanece obrigatória.
 
 O título HTML da aba do navegador é fixo: Fulcrum, inclusive durante manutenção. Os títulos internos das páginas continuam específicos da funcionalidade.
+
+Favicon institucional em public/assets/favicon.svg: representação geométrica de alavanca e ponto de apoio, nas cores da interface. Referenciado no layout principal e na manutenção.

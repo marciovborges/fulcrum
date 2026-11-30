@@ -23,3 +23,5 @@ echo "Interface de cadastros OK\n";
 $entrada=file_get_contents(dirname(__DIR__).'/public/index.php');
 preg_match_all('~<title>(.*?)</title>~s',$entrada,$titulos);
 exigirInterface(count($titulos[1])===2&&array_unique($titulos[1])===['Fulcrum'],'Título da aba deve permanecer Fulcrum');
+
+exigirInterface(substr_count($entrada,'rel="icon"')===2&&is_file(dirname(__DIR__).'/public/assets/favicon.svg'),'Favicon ausente');
