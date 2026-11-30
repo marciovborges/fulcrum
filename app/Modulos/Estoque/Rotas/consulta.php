@@ -409,18 +409,14 @@ $r->adicionar('POST','/estoque/movimentos',static function():void{
  };
  $operacao=$texto('operacao');
  if(!preg_match('/^[a-f0-9]{64}$/D',$operacao))throw new DomainException('Identificador de operação inválido.');
- $chave=hash('sha256',$u.':'.$o.':'.$empresa.':'.$operacao);
- $usadas=$_SESSION['estoque_operacoes']??[];
- if(isset($usadas[$chave]))throw new DomainException('Operação já enviada. Consulte o histórico antes de repetir.');
- $usadas[$chave]=time();
- $_SESSION['estoque_operacoes']=array_slice($usadas,-500,null,true);
+ $chave=$operacao;
  $resultado=match($acao){
- 'inventariar_lote'=>\Fulcrum\Modulos\Estoque\Servicos\Movimentos::inventariarLote($c,$u,$o,$empresa,$lote(),$motivo),
- 'registrar'=>\Fulcrum\Modulos\Estoque\Servicos\Movimentos::registrar($c,$u,$o,$empresa,$inteiro('produto'),$inteiro('local'),$texto('tipo'),$texto('quantidade'),$motivo),
- 'transferir'=>\Fulcrum\Modulos\Estoque\Servicos\Movimentos::transferir($c,$u,$o,$empresa,$inteiro('produto'),$inteiro('local'),$inteiro('destino'),$texto('quantidade'),$motivo,$inteiro('empresa_destino')),
- 'estornar'=>\Fulcrum\Modulos\Estoque\Servicos\Movimentos::estornar($c,$u,$o,$empresa,$inteiro('original'),$motivo),
- 'estornar_transferencia'=>\Fulcrum\Modulos\Estoque\Servicos\Movimentos::estornarTransferencia($c,$u,$o,$empresa,$inteiro('original'),$motivo,$inteiro('empresa_destino')),
- 'inventariar'=>\Fulcrum\Modulos\Estoque\Servicos\Movimentos::inventariar($c,$u,$o,$empresa,$inteiro('produto'),$inteiro('local'),$texto('esperado'),$texto('contado'),$motivo),
+ 'inventariar_lote'=>\Fulcrum\Modulos\Estoque\Servicos\Movimentos::inventariarLote($c,$u,$o,$empresa,$lote(),$motivo,$chave),
+ 'registrar'=>\Fulcrum\Modulos\Estoque\Servicos\Movimentos::registrar($c,$u,$o,$empresa,$inteiro('produto'),$inteiro('local'),$texto('tipo'),$texto('quantidade'),$motivo,$chave),
+ 'transferir'=>\Fulcrum\Modulos\Estoque\Servicos\Movimentos::transferir($c,$u,$o,$empresa,$inteiro('produto'),$inteiro('local'),$inteiro('destino'),$texto('quantidade'),$motivo,$inteiro('empresa_destino'),$chave),
+ 'estornar'=>\Fulcrum\Modulos\Estoque\Servicos\Movimentos::estornar($c,$u,$o,$empresa,$inteiro('original'),$motivo,$chave),
+ 'estornar_transferencia'=>\Fulcrum\Modulos\Estoque\Servicos\Movimentos::estornarTransferencia($c,$u,$o,$empresa,$inteiro('original'),$motivo,$inteiro('empresa_destino'),$chave),
+ 'inventariar'=>\Fulcrum\Modulos\Estoque\Servicos\Movimentos::inventariar($c,$u,$o,$empresa,$inteiro('produto'),$inteiro('local'),$texto('esperado'),$texto('contado'),$motivo,$chave),
  default=>throw new DomainException('Operação inválida.')};
  $_SESSION['estoque_resultado']=$resultado===null?'Inventário sem divergência.':'Operação registrada: '.json_encode($resultado,JSON_THROW_ON_ERROR);
  ir('/estoque/consulta?secao=posicao&empresa='.$empresa);
