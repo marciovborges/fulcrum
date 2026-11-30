@@ -11,3 +11,10 @@ if(isset($g['Comercial'])||isset($g['Contratos']['Novo contrato'])||isset($g['Co
 $g=Menu::grupos(false,false,false,true,true,true,true);
 if(!isset($g['Contratos']['Novo contrato'],$g['Contratos']['Indicadores financeiros'])||!Menu::ativo('/comercial/contratos?secao=consulta','/comercial/contratos',[]))throw new RuntimeException('Navegação de contratos');
 echo "OK: menu de contratos e permissões\n";
+
+putenv('PROVENTUS_HABILITADO=false');
+if(!isset(Menu::grupos(true,false,false,false)['Plataforma SaaS']['Planos comerciais']))throw new RuntimeException('Menu legado indisponivel');
+putenv('PROVENTUS_HABILITADO=true');
+$g=Menu::grupos(true,false,false,false);
+if($g['Plataforma SaaS']!==['Acessar Proventus'=>\Fulcrum\Nucleo\PlataformaExterna::URL]||isset(Menu::grupos(false,false,false,false)['Plataforma SaaS']))throw new RuntimeException('Menu externo incorreto');
+putenv('PROVENTUS_HABILITADO');

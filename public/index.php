@@ -435,6 +435,7 @@ $r->adicionar('GET','/relatorios',static function():void{
  catch(Throwable $e){error_log('[Fulcrum] Falha nos relatórios');http_response_code(503);pagina('Relatórios','<p>Relatório indisponível.</p>');}
 });
 $r->adicionar('GET','/plataforma',static function():void{
+ if(\Fulcrum\Nucleo\PlataformaExterna::habilitada()){if(!Permissoes::plataforma(BancoDados::central(),(int)($_SESSION['usuario_id']??0))){http_response_code(403);return;}header('Location: '.\Fulcrum\Nucleo\PlataformaExterna::URL,true,303);return;}
  if(!Autenticacao::autenticado())ir('/login');
  try{
   $d=\Fulcrum\Modulos\Administracao\Servicos\Plataforma::consultar(BancoDados::central(),(int)$_SESSION['usuario_id']);
@@ -476,6 +477,7 @@ $r->adicionar('GET','/plataforma',static function():void{
  catch(Throwable $e){error_log('[Fulcrum] Falha na plataforma');http_response_code(503);pagina('Plataforma','<p>Serviço indisponível.</p>');}
 });
 $r->adicionar('GET','/plataforma/provisionamento',static function():void{
+ if(\Fulcrum\Nucleo\PlataformaExterna::habilitada()){if(!Permissoes::plataforma(BancoDados::central(),(int)($_SESSION['usuario_id']??0))){http_response_code(403);return;}header('Location: '.\Fulcrum\Nucleo\PlataformaExterna::URL,true,303);return;}
  if(!Autenticacao::autenticado())ir('/login');
  $db=BancoDados::central();$u=(int)$_SESSION['usuario_id'];if(!Permissoes::plataforma($db,$u)){http_response_code(403);return;}
  $h='<section class="painel"><h2>Verificar banco operacional</h2><form method="get"><label>Organização<select name="organizacao_id" required>';
@@ -486,6 +488,7 @@ $r->adicionar('GET','/plataforma/provisionamento',static function():void{
  pagina('Provisionamento',$h);
 });
 $r->adicionar('GET','/plataforma/auditoria',static function():void{
+ if(\Fulcrum\Nucleo\PlataformaExterna::habilitada()){if(!Permissoes::plataforma(BancoDados::central(),(int)($_SESSION['usuario_id']??0))){http_response_code(403);return;}header('Location: '.\Fulcrum\Nucleo\PlataformaExterna::URL,true,303);return;}
  if(!Autenticacao::autenticado())ir('/login');
  $db=BancoDados::central();$u=(int)$_SESSION['usuario_id'];if(!Permissoes::plataforma($db,$u)){http_response_code(403);return;}
  try{
@@ -497,6 +500,7 @@ $r->adicionar('GET','/plataforma/auditoria',static function():void{
  }catch(Throwable $e){http_response_code(503);pagina('Auditoria','<p>Consulta indisponível.</p>');}
 });
 $r->adicionar('POST','/plataforma',static function():void{
+ if(\Fulcrum\Nucleo\PlataformaExterna::habilitada()){http_response_code(409);pagina('Plataforma SaaS','<p>Operação não realizada. Utilize o Proventus.</p>');return;}
  if(!Autenticacao::autenticado())ir('/login');
  if(!ProtecaoCsrf::validar(is_string($_POST['csrf']??null)?$_POST['csrf']:null)){http_response_code(403);return;}
  $db=BancoDados::central();$u=(int)$_SESSION['usuario_id'];if(!Permissoes::plataforma($db,$u)){http_response_code(403);return;}
