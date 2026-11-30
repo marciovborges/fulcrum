@@ -23,7 +23,13 @@ final class Rascunhos {
   $db=self::contexto($c,$u,$o,$e);
   return self::transacao($db,function()use($db,$u,$e,$cliente,$origem,$chave){
    if($cliente!==null){$s=$db->prepare('SELECT id FROM pessoas WHERE empresa_id=? AND id=? AND cliente=1 AND ativa=1 FOR UPDATE');$s->execute([$e,$cliente]);if(!$s->fetchColumn())throw new DomainException('Cliente indisponível.');}
-   $db->prepare('INSERT INTO vendas(empresa_id,pessoa_id,usuario_id,origem,chave) VALUES(?,?,?,?,?)')->execute([$e,$cliente,$u,$origem,$chave]);
+   try{$db->prepare('INSERT INTO vendas(empresa_id,pessoa_id,usuario_id,origem,chave) VALUES(?,?,?,?,?)')->execute([$e,$cliente,$u,$origem,$chave]);}
+   catch(\PDOException $x){
+    if((int)($x->errorInfo[1]??0)!==1062)throw $x;
+    $s=$db->prepare('SELECT id,pessoa_id,usuario_id,origem FROM vendas WHERE empresa_id=? AND chave=? FOR UPDATE');$s->execute([$e,$chave]);$anterior=$s->fetch(PDO::FETCH_ASSOC);
+    if(!$anterior||(int)$anterior['usuario_id']!==$u||$anterior['origem']!==$origem||($anterior['pessoa_id']===null?null:(int)$anterior['pessoa_id'])!==$cliente)throw new DomainException('Chave de venda em conflito.');
+    return (int)$anterior['id'];
+   }
    $id=(int)$db->lastInsertId();Permissoes::auditar($db,$u,'vendas.criar',json_encode([$e,$id],JSON_THROW_ON_ERROR));return $id;
   });
  }
@@ -76,5 +82,12 @@ final class Rascunhos {
    $db->prepare("UPDATE vendas SET situacao='CANCELADA' WHERE empresa_id=? AND id=?")->execute([$e,$v]);
    Permissoes::auditar($db,$u,'vendas.rascunho.cancelar',json_encode([$e,$v],JSON_THROW_ON_ERROR));
   });
+ }
+ public static function listar(PDO $c,int $u,int $o,int $e,string $situacao='RASCUNHO',int $antes=0):array {
+  $db=self::contexto($c,$u,$o,$e);
+  if(!in_array($situacao,['RASCUNHO','FINALIZADA','CANCELADA'],true)||$antes<0)throw new DomainException('Filtro inválido.');
+  $sql='SELECT v.*,p.nome AS cliente FROM vendas v LEFT JOIN pessoas p ON p.id=v.pessoa_id AND p.empresa_id=v.empresa_id WHERE v.empresa_id=? AND v.situacao=?';
+  $args=[$e,$situacao];if($antes){$sql.=' AND v.id<?';$args[]=$antes;}
+  $s=$db->prepare($sql.' ORDER BY v.id DESC LIMIT 100');$s->execute($args);return $s->fetchAll(PDO::FETCH_ASSOC);
  }
 }
