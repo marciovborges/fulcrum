@@ -118,3 +118,17 @@ CREATE TABLE estoque_estornos (
  FOREIGN KEY(compensacao_id) REFERENCES estoque_movimentos(id),
  CHECK(original_id<>compensacao_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE estoque_fornecedores (
+ empresa_id BIGINT UNSIGNED NOT NULL,
+ produto_id BIGINT UNSIGNED NOT NULL,
+ pessoa_id BIGINT UNSIGNED NOT NULL,
+ referencia VARCHAR(80) NULL,
+ ultimo_custo DECIMAL(18,6) NULL,
+ prazo_dias SMALLINT UNSIGNED NULL,
+ ativo TINYINT(1) NOT NULL DEFAULT 1,
+ PRIMARY KEY(empresa_id,produto_id,pessoa_id),
+ FOREIGN KEY(empresa_id,produto_id) REFERENCES estoque_produtos_empresas(empresa_id,produto_id),
+ FOREIGN KEY(pessoa_id) REFERENCES pessoas(id),
+ CHECK(ultimo_custo IS NULL OR ultimo_custo>=0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
