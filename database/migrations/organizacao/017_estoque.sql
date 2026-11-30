@@ -7,22 +7,16 @@ CREATE TABLE estoque_configuracoes (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 CREATE TABLE estoque_grupos (
  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
- empresa_id BIGINT UNSIGNED NOT NULL,
  nome VARCHAR(150) NOT NULL,
  ativo TINYINT(1) NOT NULL DEFAULT 1,
- UNIQUE KEY uq_estoque_grupo_empresa(empresa_id,id),
- UNIQUE KEY uq_estoque_grupo_nome(empresa_id,nome),
- FOREIGN KEY(empresa_id) REFERENCES empresas(id)
+ UNIQUE KEY uq_estoque_grupo_nome(nome)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 CREATE TABLE estoque_unidades (
  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
- empresa_id BIGINT UNSIGNED NOT NULL,
  sigla VARCHAR(12) NOT NULL,
  nome VARCHAR(100) NOT NULL,
  ativo TINYINT(1) NOT NULL DEFAULT 1,
- UNIQUE KEY uq_estoque_unidade_empresa(empresa_id,id),
- UNIQUE KEY uq_estoque_unidade_sigla(empresa_id,sigla),
- FOREIGN KEY(empresa_id) REFERENCES empresas(id)
+ UNIQUE KEY uq_estoque_unidade_sigla(sigla)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 CREATE TABLE estoque_locais (
  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -35,7 +29,6 @@ CREATE TABLE estoque_locais (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 CREATE TABLE estoque_produtos (
  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
- empresa_id BIGINT UNSIGNED NOT NULL,
  grupo_id BIGINT UNSIGNED NULL,
  unidade_id BIGINT UNSIGNED NOT NULL,
  codigo_referencia VARCHAR(80) NULL,
@@ -58,12 +51,10 @@ CREATE TABLE estoque_produtos (
  nome VARCHAR(180) NOT NULL,
  tipo ENUM('REVENDA','CONSUMO','USO_INTERNO') NOT NULL,
  ativo TINYINT(1) NOT NULL DEFAULT 1,
- UNIQUE KEY uq_estoque_produto_empresa(empresa_id,id),
  INDEX idx_estoque_produto_barras(codigo_barras),
- INDEX idx_estoque_produto_nome(empresa_id,nome),
- FOREIGN KEY(empresa_id) REFERENCES empresas(id),
- FOREIGN KEY(empresa_id,grupo_id) REFERENCES estoque_grupos(empresa_id,id),
- FOREIGN KEY(empresa_id,unidade_id) REFERENCES estoque_unidades(empresa_id,id),
+ INDEX idx_estoque_produto_nome(nome),
+ FOREIGN KEY(grupo_id) REFERENCES estoque_grupos(id),
+ FOREIGN KEY(unidade_id) REFERENCES estoque_unidades(id),
  CHECK(peso_liquido IS NULL OR peso_liquido>=0),
  CHECK(peso_bruto IS NULL OR peso_bruto>=0),
  CHECK(largura IS NULL OR largura>=0),

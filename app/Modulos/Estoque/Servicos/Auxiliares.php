@@ -18,8 +18,9 @@ final class Auxiliares {
     public static function listar(PDO $central,int $u,int $org,int $empresa,string $tipo): array {
         $t=self::tabela($tipo);
         $db=self::contexto($central,$u,$org,$empresa,'estoque.consultar');
-        $s=$db->prepare("SELECT * FROM $t WHERE empresa_id=? ORDER BY nome,id LIMIT 200");
-        $s->execute([$empresa]);return $s->fetchAll(PDO::FETCH_ASSOC);
+        $local=$tipo==='locais';
+        $s=$db->prepare("SELECT * FROM $t ".($local?"WHERE empresa_id=? ":"")."ORDER BY nome,id LIMIT 200");
+        $s->execute($local?[$empresa]:[]);return $s->fetchAll(PDO::FETCH_ASSOC);
     }
     public static function salvar(PDO $central,int $u,int $org,int $empresa,string $tipo,int $id,string $nome,string $sigla=''): int {
         $t=self::tabela($tipo);
@@ -27,16 +28,19 @@ final class Auxiliares {
         if($id<0||$nome===''||mb_strlen($nome)>($tipo==='unidades'?100:150))throw new DomainException('Nome ou registro inválido.');
         if($tipo==='unidades'&&($sigla===''||mb_strlen($sigla)>12))throw new DomainException('Sigla inválida.');
         $db=self::contexto($central,$u,$org,$empresa,'estoque.editar');
+        $local=$tipo==='locais';
+        if(!$local&&!Permissoes::organizacao($central,$u,$org))throw new DomainException('Cadastro compartilhado exige administração da organização.');
         $db->beginTransaction();
         try {
             if($id){
-                $s=$db->prepare("SELECT id FROM $t WHERE empresa_id=? AND id=? FOR UPDATE");
-                $s->execute([$empresa,$id]);if(!$s->fetchColumn())throw new DomainException('Registro não autorizado.');
-                if($tipo==='unidades')$db->prepare("UPDATE $t SET nome=?,sigla=? WHERE empresa_id=? AND id=?")->execute([$nome,$sigla,$empresa,$id]);
-                else $db->prepare("UPDATE $t SET nome=? WHERE empresa_id=? AND id=?")->execute([$nome,$empresa,$id]);
+                $s=$db->prepare("SELECT id FROM $t WHERE ".($local?"empresa_id=? AND ":"")."id=? FOR UPDATE");
+                $s->execute($local?[$empresa,$id]:[$id]);if(!$s->fetchColumn())throw new DomainException('Registro não autorizado.');
+                if($tipo==='unidades')$db->prepare("UPDATE $t SET nome=?,sigla=? WHERE id=?")->execute([$nome,$sigla,$id]);
+                else $db->prepare("UPDATE $t SET nome=? WHERE ".($local?"empresa_id=? AND ":"")."id=?")->execute($local?[$nome,$empresa,$id]:[$nome,$id]);
             }else{
-                if($tipo==='unidades')$db->prepare("INSERT INTO $t(empresa_id,nome,sigla) VALUES(?,?,?)")->execute([$empresa,$nome,$sigla]);
-                else $db->prepare("INSERT INTO $t(empresa_id,nome) VALUES(?,?)")->execute([$empresa,$nome]);
+                if($tipo==='unidades')$db->prepare("INSERT INTO $t(nome,sigla) VALUES(?,?)")->execute([$nome,$sigla]);
+                elseif($local) $db->prepare("INSERT INTO $t(empresa_id,nome) VALUES(?,?)")->execute([$empresa,$nome]);
+                else $db->prepare("INSERT INTO $t(nome) VALUES(?)")->execute([$nome]);
                 $id=(int)$db->lastInsertId();
             }
             Permissoes::auditar($db,$u,'estoque.auxiliar.salvar',$tipo.' empresa='.$empresa.' registro='.$id);
