@@ -50,6 +50,32 @@ $r->adicionar('GET','/estoque/consulta',static function():void{
  }
 
  }
+ if($sec==='produtos'){
+ [, $ed]=CadastrosBasicos::contexto($c,$u,$o,'estoque.editar');
+ $editar=in_array($id,array_map('intval',array_column($ed,'id')),true)&&\Fulcrum\Nucleo\Permissoes::organizacao($c,$u,$o);
+ if($editar){
+ $codigo=filter_var($_GET['editar']??0,FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);
+ if($codigo===false)throw new DomainException('Código inválido.');
+ $v=['tipo'=>'REVENDA','ativo'=>1,'movimenta_estoque'=>1,'comercializavel_pdv'=>1,'vendido_separadamente'=>1,'habilita_fiscal'=>0];
+ if($codigo){$ls=Produtos::listar($c,$u,$o,$id,$codigo-1);if(!$ls||(int)$ls[0]['id']!==$codigo)throw new DomainException('Produto indisponível.');$v=$ls[0];}
+ $h.='<section class="painel"><h3>'.($codigo?'Editar produto '.$codigo:'Novo produto').'</h3><form method="post" action="/estoque/produtos"><input type="hidden" name="csrf" value="'.$e(\Fulcrum\Nucleo\ProtecaoCsrf::token()).'"><input type="hidden" name="empresa" value="'.$id.'"><input type="hidden" name="id" value="'.$codigo.'">';
+ foreach(['nome'=>['Nome',180],'codigo_referencia'=>['Referência',80],'codigo_barras'=>['Código de barras',50],'marca'=>['Marca',100],'modelo'=>['Modelo',100]] as $k=>[$rotulo,$limite])$h.='<label>'.$rotulo.'<input name="'.$k.'" maxlength="'.$limite.'"'.($k==='nome'?' required':'').' value="'.$e($v[$k]??'').'"></label>';
+ $h.='<label>Tipo<select name="tipo">';
+ foreach(['REVENDA'=>'Revenda','CONSUMO'=>'Consumo','USO_INTERNO'=>'Uso interno'] as $k=>$rotulo)$h.='<option value="'.$k.'"'.($v['tipo']===$k?' selected':'').'>'.$rotulo.'</option>';
+ $h.='</select></label>';
+ foreach(['unidades'=>['unidade_id','Unidade'],'grupos'=>['grupo_id','Grupo']] as $tipo=>[$k,$rotulo]){
+ $h.='<label>'.$rotulo.'<select name="'.$k.'" required><option value="'.($tipo==='grupos'?'0':'').'">'.($tipo==='grupos'?'Sem grupo':'Selecione').'</option>';
+ $cursor=0;do{$ls=Auxiliares::listar($c,$u,$o,$id,$tipo,$cursor);foreach($ls as $a){$cursor=(int)$a['id'];if(!$a['ativo'])continue;$h.='<option value="'.$cursor.'"'.($cursor===(int)($v[$k]??0)?' selected':'').'>'.$e($a['nome']).'</option>';}}while(count($ls)===200);
+ $h.='</select></label>';
+ }
+ foreach(['descricao'=>'Descrição','observacoes'=>'Observações'] as $k=>$rotulo)$h.='<label>'.$rotulo.'<textarea name="'.$k.'" maxlength="16000">'.$e($v[$k]??'').'</textarea></label>';
+ foreach(['peso_liquido'=>'Peso líquido (kg)','peso_bruto'=>'Peso bruto (kg)','largura'=>'Largura (m)','altura'=>'Altura (m)','comprimento'=>'Comprimento (m)'] as $k=>$rotulo)$h.='<label>'.$rotulo.'<input type="number" min="0" step="0.0001" name="'.$k.'" value="'.$e($v[$k]??'').'"></label>';
+ foreach(['ncm'=>8,'cest'=>7] as $k=>$limite)$h.='<label>'.strtoupper($k).'<input name="'.$k.'" maxlength="'.$limite.'" value="'.$e($v[$k]??'').'"></label>';
+ foreach(['ativo'=>'Ativo','movimenta_estoque'=>'Movimenta estoque','comercializavel_pdv'=>'Disponível no PDV','vendido_separadamente'=>'Venda separada','habilita_fiscal'=>'Cadastro fiscal'] as $k=>$rotulo)$h.='<label>'.$rotulo.'<select name="'.$k.'"><option value="1"'.($v[$k]?' selected':'').'>Sim</option><option value="0"'.(!$v[$k]?' selected':'').'>Não</option></select></label>';
+ $h.='<button>Salvar produto</button></form><a href="/estoque/consulta?secao=produtos&amp;empresa='.$id.'">Cancelar edição</a></section>';
+ $h.='<section class="painel"><h3>Vincular produto existente à empresa</h3><form method="post" action="/estoque/produtos"><input type="hidden" name="csrf" value="'.$e(\Fulcrum\Nucleo\ProtecaoCsrf::token()).'"><input type="hidden" name="empresa" value="'.$id.'"><input type="hidden" name="acao" value="vincular"><label>Código do produto<input type="number" name="id" min="1" required></label><button>Vincular</button></form></section>';
+ }
+ }
  if($sec==='servicos'){
  [, $ed]=CadastrosBasicos::contexto($c,$u,$o,'estoque.editar');
  $editar=in_array($id,array_map('intval',array_column($ed,'id')),true);
@@ -141,4 +167,26 @@ $r->adicionar('POST','/estoque/auxiliares',static function():void{
  ir('/estoque/consulta?secao='.$tipo.'&empresa='.$empresa);
  }catch(DomainException $x){http_response_code(400);pagina('Cadastro recusado','<p>'.htmlspecialchars($x->getMessage(),ENT_QUOTES,'UTF-8').'</p><a href="/estoque/consulta">Voltar</a>');}
  catch(Throwable $x){error_log('[Fulcrum] Falha no cadastro auxiliar');http_response_code(409);pagina('Cadastro não concluído','<a href="/estoque/consulta">Voltar</a>');}
+});
+
+$r->adicionar('POST','/estoque/produtos',static function():void{
+ if(!Autenticacao::autenticado()){http_response_code(401);return;}
+ if(Ambiente::obter('ESTOQUE_HABILITADO','false')!=='true'){http_response_code(404);return;}
+ if(!\Fulcrum\Nucleo\ProtecaoCsrf::validar(is_string($_POST['csrf']??null)?$_POST['csrf']:null)){http_response_code(403);return;}
+ try{
+ $empresa=filter_var($_POST['empresa']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+ $codigo=filter_var($_POST['id']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);
+ if(!$empresa||$codigo===false)throw new DomainException('Dados inválidos.');
+ $c=BancoDados::central();$u=(int)$_SESSION['usuario_id'];$o=(int)($_SESSION['organizacao_id']??0);
+ [, $emp]=CadastrosBasicos::contexto($c,$u,$o,'estoque.consultar');
+ if(!in_array($empresa,array_map('intval',array_column($emp,'id')),true))throw new DomainException('Empresa não autorizada.');
+ if(($_POST['acao']??'')==='vincular'){if(!$codigo)throw new DomainException('Código inválido.');Produtos::vincular($c,$u,$o,$empresa,$codigo);}
+ else{
+ $dados=[];foreach(['nome','tipo','unidade_id','grupo_id','codigo_referencia','codigo_barras','marca','modelo','descricao','observacoes','peso_liquido','peso_bruto','largura','altura','comprimento','ncm','cest','ativo','movimenta_estoque','comercializavel_pdv','vendido_separadamente','habilita_fiscal'] as $k){if(!is_string($_POST[$k]??null))throw new DomainException('Campo inválido.');$dados[$k]=$_POST[$k];}
+ if($codigo){$ls=Produtos::listar($c,$u,$o,$empresa,$codigo-1);if(!$ls||(int)$ls[0]['id']!==$codigo)throw new DomainException('Produto não vinculado.');}
+ Produtos::salvar($c,$u,$o,$empresa,$codigo,$dados);
+ }
+ ir('/estoque/consulta?secao=produtos&empresa='.$empresa);
+ }catch(DomainException $x){http_response_code(400);pagina('Cadastro recusado','<p>'.htmlspecialchars($x->getMessage(),ENT_QUOTES,'UTF-8').'</p><a href="/estoque/consulta?secao=produtos">Voltar</a>');}
+ catch(Throwable $x){error_log('[Fulcrum] Falha no cadastro de produto');http_response_code(409);pagina('Cadastro não concluído','<a href="/estoque/consulta?secao=produtos">Voltar</a>');}
 });
