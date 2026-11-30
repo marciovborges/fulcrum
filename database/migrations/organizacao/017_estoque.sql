@@ -152,3 +152,18 @@ CREATE TABLE estoque_precos (
  FOREIGN KEY(empresa_id,produto_id) REFERENCES estoque_produtos_empresas(empresa_id,produto_id),
  CHECK(preco>=0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE estoque_servicos (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ empresa_id BIGINT UNSIGNED NOT NULL,
+ nome VARCHAR(180) NOT NULL,
+ descricao TEXT NULL,
+ preco DECIMAL(15,2) NOT NULL DEFAULT 0,
+ custo DECIMAL(18,6) NOT NULL DEFAULT 0,
+ comissao DECIMAL(7,4) NOT NULL DEFAULT 0,
+ ativo TINYINT(1) NOT NULL DEFAULT 1,
+ comercializavel_pdv TINYINT(1) NOT NULL DEFAULT 1,
+ FOREIGN KEY(empresa_id) REFERENCES empresas(id),
+ INDEX idx_servicos_empresa(empresa_id,id),
+ CHECK(preco>=0 AND custo>=0 AND comissao BETWEEN 0 AND 100)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
