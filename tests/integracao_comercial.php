@@ -289,6 +289,14 @@ conferir($prod::listar($central,1,1,1,0,'_')===[],'Sublinhado literal na pesquis
 conferir($prod::listar($central,1,1,1,1,'REF-100')===[],'Cursor na pesquisa');
 $nega(fn()=>$prod::listar($central,1,1,2,0,'REF-100'));
 $nega(fn()=>$prod::listar($central,1,1,1,0,str_repeat('a',181)));
+$chave=str_repeat('a',64);
+$mov::registrar($central,1,1,1,1,1,'ENTRADA','1','Idempotencia',$chave);
+$nega(fn()=>$mov::registrar($central,1,1,1,1,1,'ENTRADA','1','Reenvio',$chave));
+conferir($saldo(1)==='5.0000','Reenvio persistente nao altera saldo');
+$chave2=str_repeat('b',64);
+$nega(fn()=>$mov::registrar($central,1,1,1,1,1,'SAIDA','999','Falha',$chave2));
+$mov::registrar($central,1,1,1,1,1,'SAIDA','1','Nova tentativa',$chave2);
+conferir($saldo(1)==='4.0000','Rollback libera chave');
 echo "Integração estoque OK\n";
 $_SESSION['empresas_ids']=[2];
 [, $fin]=$ctx::contexto($central,1,1,'financeiro.consultar');
