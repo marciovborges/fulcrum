@@ -21,6 +21,8 @@ $r->adicionar('GET','/estoque/consulta',static function():void{
  if(!is_string($sec)||!isset($titulos[$sec]))throw new DomainException('Seção inválida.');
  $id=filter_var($_GET['empresa']??$emp[0]['id'],FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
  $apos=filter_var($_GET['apos']??0,FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);
+ $busca=$_GET['busca']??'';
+ if(!is_string($busca)||mb_strlen($busca)>180)throw new DomainException('Busca inválida.');
  $filtro=$_GET['filtro']??'';
  $filtros=[''=>'Todos','negativo'=>'Negativo','reposicao'=>'Abaixo do mínimo','excesso'=>'Acima do máximo','zerado'=>'Zerado'];
  if(!$id||$apos===false||!is_string($filtro)||!isset($filtros[$filtro])||!in_array($id,array_map('intval',array_column($emp,'id')),true))throw new DomainException('Consulta inválida.');
@@ -28,9 +30,10 @@ $r->adicionar('GET','/estoque/consulta',static function():void{
  foreach($emp as $x)$h.='<option value="'.(int)$x['id'].'"'.($id===(int)$x['id']?' selected':'').'>'.$e($x['nome']).'</option>';
  $h.='</select></label>';
  if($sec==='posicao'){$h.='<label>Filtro<select name="filtro">';foreach($filtros as $k=>$v)$h.='<option value="'.$e($k).'"'.($k===$filtro?' selected':'').'>'.$e($v).'</option>';$h.='</select></label>';}
+ if($sec==='produtos')$h.='<label>Pesquisar produto<input name="busca" maxlength="180" placeholder="Nome, referência ou código de barras" value="'.$e($busca).'"></label>';
  $h.='<button>Consultar</button></form>';
  if($sec==='posicao'&&isset($_SESSION['estoque_resultado'])){$h.='<p role="status">'.$e($_SESSION['estoque_resultado']).'</p>';unset($_SESSION['estoque_resultado']);}
- $linhas=match($sec){'posicao'=>Consultas::posicao($c,$u,$o,$id,$filtro,$apos),'produtos'=>Produtos::listar($c,$u,$o,$id,$apos),'servicos'=>Servicos::listar($c,$u,$o,$id,$apos),'grupos_servicos'=>Servicos::grupos($c,$u,$o,$id,$apos),'tabelas_precos'=>TabelasPrecos::listar($c,$u,$o,$id,$apos),default=>Auxiliares::listar($c,$u,$o,$id,$sec,$apos)};
+ $linhas=match($sec){'posicao'=>Consultas::posicao($c,$u,$o,$id,$filtro,$apos),'produtos'=>Produtos::listar($c,$u,$o,$id,$apos,$busca),'servicos'=>Servicos::listar($c,$u,$o,$id,$apos),'grupos_servicos'=>Servicos::grupos($c,$u,$o,$id,$apos),'tabelas_precos'=>TabelasPrecos::listar($c,$u,$o,$id,$apos),default=>Auxiliares::listar($c,$u,$o,$id,$sec,$apos)};
  $campos=match($sec){'tabelas_precos','grupos','locais'=>['id'=>'Código','nome'=>'Nome','ativo'=>'Ativo'],'unidades'=>['id'=>'Código','nome'=>'Nome','sigla'=>'Sigla','ativo'=>'Ativo'],'posicao'=>['id'=>'Código','nome'=>'Produto','saldo'=>'Saldo','estoque_minimo'=>'Mínimo','estoque_maximo'=>'Máximo','ativo'=>'Ativo'],'produtos'=>['id'=>'Código','nome'=>'Produto','preco_varejo'=>'Preço (R$)','ativo'=>'Ativo'],'grupos_servicos'=>['id'=>'Código','nome'=>'Grupo','ativo'=>'Ativo'],'servicos'=>['id'=>'Código','nome'=>'Serviço','preco'=>'Preço (R$)','ativo'=>'Ativo','comercializavel_pdv'=>'PDV']};
  $editar=false;
  if($sec==='posicao'){
@@ -58,14 +61,16 @@ $r->adicionar('GET','/estoque/consulta',static function():void{
  if(count($ms)===200)$h.='<a href="/estoque/consulta?secao=posicao&amp;empresa='.$id.'&amp;historico='.$ph.'&amp;apos_local='.$aposLocal.'&amp;antes='.(int)end($ms)['id'].'">Movimentações anteriores</a>';
  $h.='</section>';
  }
- [$dbConf,$empConf]=CadastrosBasicos::contexto($c,$u,$o,'estoque.configurar');
+ $dbConf=null;$empConf=[];
+ try{[$dbConf,$empConf]=CadastrosBasicos::contexto($c,$u,$o,'estoque.configurar');}catch(DomainException $x){}
  if(in_array($id,array_map('intval',array_column($empConf,'id')),true)){
  $neg=\Fulcrum\Modulos\Estoque\Servicos\Configuracoes::permiteNegativo($dbConf,$id);
  $h.='<section class="painel"><h3>Política de saldo negativo</h3><form method="post" action="/estoque/configuracao"><input type="hidden" name="csrf" value="'.$e(\Fulcrum\Nucleo\ProtecaoCsrf::token()).'"><input type="hidden" name="empresa" value="'.$id.'"><label>Permitir saldo negativo<select name="permitir"><option value="0"'.(!$neg?' selected':'').'>Não</option><option value="1"'.($neg?' selected':'').'>Sim</option></select></label><button>Salvar política</button></form></section>';
  }
  }
  if($sec==='posicao'){
- [, $movEmp]=CadastrosBasicos::contexto($c,$u,$o,'estoque.movimentar');
+ $movEmp=[];
+ try{[, $movEmp]=CadastrosBasicos::contexto($c,$u,$o,'estoque.movimentar');}catch(DomainException $x){}
  if(in_array($id,array_map('intval',array_column($movEmp,'id')),true)){
  $csrf=$e(\Fulcrum\Nucleo\ProtecaoCsrf::token());
  $inicio='<form method="post" action="/estoque/movimentos"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="empresa" value="'.$id.'">';
@@ -226,7 +231,7 @@ $r->adicionar('GET','/estoque/consulta',static function():void{
  $h.='<div class="tabela-rolagem"><table><thead><tr>';foreach($campos as $rotulo)$h.='<th>'.$e($rotulo).'</th>';if($editar)$h.='<th>Ações</th>';$h.='</tr></thead><tbody>';
  foreach($linhas as $l){$h.='<tr>';foreach($campos as $k=>$rotulo){$v=$l[$k]??'—';if(in_array($k,['ativo','comercializavel_pdv'],true))$v=(int)$v?'Sim':'Não';$h.='<td>'.$e($v).'</td>';}if($editar)$h.='<td><a href="/estoque/consulta?secao='.$e($sec).'&amp;empresa='.$id.'&amp;editar='.(int)$l['id'].'">Editar</a></td>';$h.='</tr>';}
  $h.='</tbody></table></div>';if(!$linhas)$h.='<p>Nenhum registro encontrado.</p>';
- if(count($linhas)===200)$h.='<a href="/estoque/consulta?'.$e(http_build_query(['secao'=>$sec,'empresa'=>$id,'filtro'=>$filtro,'apos'=>(int)end($linhas)['id']])).'">Próxima página</a>';
+ if(count($linhas)===200)$h.='<a href="/estoque/consulta?'.$e(http_build_query(['secao'=>$sec,'empresa'=>$id,'filtro'=>$filtro,'busca'=>$busca,'apos'=>(int)end($linhas)['id']])).'">Próxima página</a>';
  pagina($titulos[$sec],$h);
  }catch(DomainException $x){http_response_code(400);pagina('Consulta recusada','<p>Revise os filtros e o contexto selecionado.</p>');}
  catch(Throwable $x){error_log('[Fulcrum] Falha na consulta de estoque');http_response_code(503);pagina('Consulta indisponível','<p>Não foi possível consultar os registros.</p>');}
