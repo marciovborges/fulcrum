@@ -3,8 +3,9 @@ declare(strict_types=1);
 namespace Fulcrum\Nucleo;
 final class Ajuda {
  public const TEXTOS=[
+ '/estoque/grupos-servicos'=>['Grupos de serviços','Selecione a empresa, informe o nome e a situação do grupo. Grupos inativos não podem ser selecionados em novos cadastros.'],
  '/estoque/servicos'=>['Cadastro de serviço','Informe nome, preço, custo, comissão e disponibilidade no PDV. Confira a empresa antes de cadastrar.'],
- '/estoque/consulta'=>['Itens e estoque','Selecione a empresa autorizada. Consulte produtos, serviços ou posição de estoque pelo menu. Na posição, filtre saldos negativos, zerados, abaixo do mínimo ou acima do máximo. Os saldos somam todos os locais da empresa. Use Próxima página para continuar. Na lista de serviços, usuários autorizados podem cadastrar novos serviços.'],
+ '/estoque/consulta'=>['Itens e estoque','Selecione a empresa autorizada. Consulte produtos, serviços ou posição de estoque pelo menu. Na posição, filtre saldos negativos, zerados, abaixo do mínimo ou acima do máximo. Os saldos somam todos os locais da empresa. Use Próxima página para continuar. Na lista de serviços, usuários autorizados podem cadastrar e editar serviços, alterar sua situação e selecionar grupos. Use Gerenciar grupos de serviços para cadastrar ou editar os grupos da empresa.'],
  '/' => ['Visão geral','Selecione a organização e as empresas em visualização. Os indicadores refletem o contexto autorizado. Use o menu para acessar os módulos.'],
  '/login'=>['Acesso','Informe e-mail e senha. Se disponível, use a recuperação de senha. Nunca compartilhe credenciais.'],
  '/login/mfa'=>['Verificação em duas etapas','Informe o código do autenticador ou um código de recuperação de uso único.'],
