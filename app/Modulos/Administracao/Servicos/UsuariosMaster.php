@@ -22,4 +22,25 @@ final class UsuariosMaster {
    $central->commit();return $id;
   }catch(\Throwable $x){if($central->inTransaction())$central->rollBack();throw $x;}
  }
+ public static function listar(PDO $central,int $master,int $org,int $apos=0):array {
+  if($apos<0||!Permissoes::organizacao($central,$master,$org))throw new DomainException('Acesso negado.');
+  $s=$central->prepare('SELECT u.id,u.nome,u.email,u.ativo AS identidade_ativa,v.ativo,v.administrador FROM usuarios_organizacoes v JOIN usuarios u ON u.id=v.usuario_id WHERE v.organizacao_id=? AND u.id>? ORDER BY u.id LIMIT 100');
+  $s->execute([$org,$apos]);return $s->fetchAll(PDO::FETCH_ASSOC);
+ }
+ public static function alterarEstado(PDO $central,int $master,int $org,int $alvo,bool $ativo):void {
+  if(!Permissoes::organizacao($central,$master,$org))throw new DomainException('Acesso negado.');
+  $central->beginTransaction();
+  try{
+   Limites::bloquear($central,$org);
+   if(!Permissoes::organizacao($central,$master,$org))throw new DomainException('Acesso negado.');
+   $s=$central->prepare('SELECT v.ativo,v.administrador,u.ativo AS identidade_ativa FROM usuarios_organizacoes v JOIN usuarios u ON u.id=v.usuario_id WHERE v.organizacao_id=? AND v.usuario_id=? FOR UPDATE');$s->execute([$org,$alvo]);$v=$s->fetch(PDO::FETCH_ASSOC);
+   if(!$v||(int)$v['administrador']===1)throw new DomainException('Usuário indisponível para alteração.');
+   if((bool)$v['ativo']!==$ativo){
+    if($ativo){if(!(int)$v['identidade_ativa'])throw new DomainException('Identidade indisponível.');LimitesUsuarios::reservar($central,$org);}
+    $central->prepare('UPDATE usuarios_organizacoes SET ativo=? WHERE organizacao_id=? AND usuario_id=?')->execute([(int)$ativo,$org,$alvo]);
+    Permissoes::auditar($central,$master,'usuario.operacional.estado',json_encode([$org,$alvo,$ativo],JSON_THROW_ON_ERROR));
+   }
+   $central->commit();
+  }catch(\Throwable $x){if($central->inTransaction())$central->rollBack();throw $x;}
+ }
 }
