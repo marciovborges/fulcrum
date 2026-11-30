@@ -17,3 +17,5 @@ Serviço Movimentos registra entradas, saídas e ajustes com motivo obrigatório
 Transferências internas: Movimentos::transferir valida dois locais distintos da mesma empresa, bloqueia em ordem crescente e registra ambos os movimentos atomicamente. O par de IDs fica na auditoria; vínculo relacional e estorno de transferências ainda pendentes. Transferências entre empresas não estão habilitadas.
 
 Vínculos relacionais de transferências e estornos adicionados à migração 017 ainda não publicada. Estorno individual compensatório preserva original, impede repetição e respeita saldo negativo; permite corrigir histórico mesmo de produto/local inativo. Transferências exigirão estorno conjunto próprio. Não aplicar sobre instalação que já tenha registrado 017 sem migração complementar.
+
+Estorno integral de transferência interna: Movimentos::estornarTransferencia recebe o ID relacional retornado por transferir, gera par inverso vinculado, impede estorno repetido ou de compensação e respeita a política vigente. Mantém a trava por empresa. Testes específicos de integração ainda necessários.

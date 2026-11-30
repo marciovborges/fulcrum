@@ -62,8 +62,9 @@ final class Movimentos {
                 $ids[]=(int)$db->lastInsertId();
             }
             $db->prepare('INSERT INTO estoque_transferencias(saida_id,entrada_id) VALUES(?,?)')->execute($ids);
+            $transferencia=(int)$db->lastInsertId();
             Permissoes::auditar($db,$u,'estoque.transferir',json_encode(['empresa'=>$empresa,'produto'=>$produto,'saida'=>$ids[0],'entrada'=>$ids[1],'origem'=>$origem,'destino'=>$destino,'anterior'=>$saldos,'novo'=>$novos],JSON_THROW_ON_ERROR));
-            $db->commit();return ['saida'=>$ids[0],'entrada'=>$ids[1]];
+            $db->commit();return ['transferencia'=>$transferencia,'saida'=>$ids[0],'entrada'=>$ids[1]];
         }catch(\Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
     }
     public static function estornar(PDO $central,int $u,int $org,int $empresa,int $original,string $motivo): int {
@@ -90,6 +91,41 @@ final class Movimentos {
             $db->prepare('INSERT INTO estoque_estornos(original_id,compensacao_id) VALUES(?,?)')->execute([$original,$id]);
             Permissoes::auditar($db,$u,'estoque.estornar','original='.$original.' compensacao='.$id.' empresa='.$empresa.' saldo='.$saldo.'->'.$novo);
             $db->commit();return $id;
+        }catch(\Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
+    }
+    public static function estornarTransferencia(PDO $central,int $u,int $org,int $empresa,int $transferencia,string $motivo): array {
+        $motivo=trim($motivo);
+        if($motivo===''||mb_strlen($motivo)>250)throw new DomainException('Motivo inválido.');
+        [$db,$empresas]=CadastrosBasicos::contexto($central,$u,$org,'estoque.movimentar');
+        if(!in_array($empresa,array_map('intval',array_column($empresas,'id')),true))throw new DomainException('Empresa não autorizada.');
+        $db->beginTransaction();
+        try{
+            $s=$db->prepare('SELECT id FROM empresas WHERE id=? AND ativa=1 FOR UPDATE');$s->execute([$empresa]);
+            if(!$s->fetchColumn())throw new DomainException('Empresa indisponível.');
+            $s=$db->prepare('SELECT t.saida_id,t.entrada_id FROM estoque_transferencias t JOIN estoque_movimentos a ON a.id=t.saida_id JOIN estoque_movimentos b ON b.id=t.entrada_id WHERE t.id=? AND a.empresa_id=? AND b.empresa_id=? FOR UPDATE');
+            $s->execute([$transferencia,$empresa,$empresa]);$t=$s->fetch(PDO::FETCH_ASSOC);
+            if(!$t)throw new DomainException('Transferência inexistente.');
+            $s=$db->prepare('SELECT * FROM estoque_movimentos WHERE id IN (?,?) ORDER BY id FOR UPDATE');$s->execute([$t['saida_id'],$t['entrada_id']]);$movs=$s->fetchAll(PDO::FETCH_ASSOC);
+            $porId=array_column($movs,null,'id');$a=$porId[$t['saida_id']];$b=$porId[$t['entrada_id']];
+            if($a['tipo']!=='TRANSFERENCIA_SAIDA'||$b['tipo']!=='TRANSFERENCIA_ENTRADA'||$a['produto_id']!==$b['produto_id']||$a['quantidade']!==$b['quantidade']||$a['local_id']===$b['local_id'])throw new DomainException('Transferência inconsistente.');
+            $s=$db->prepare('SELECT original_id FROM estoque_estornos WHERE original_id IN (?,?) OR compensacao_id IN (?,?)');$s->execute([$a['id'],$b['id'],$a['id'],$b['id']]);
+            if($s->fetchColumn())throw new DomainException('Transferência já estornada ou compensatória.');
+            $permite=Configuracoes::permiteNegativo($db,$empresa);$ids=[];
+            foreach([$b,$a] as $m){
+                $entrada=$m['tipo']==='TRANSFERENCIA_SAIDA';
+                $chave=[$empresa,$m['produto_id'],$m['local_id']];
+                $s=$db->prepare('SELECT quantidade FROM estoque_saldos WHERE empresa_id=? AND produto_id=? AND local_id=? FOR UPDATE');$s->execute($chave);$saldo=$s->fetchColumn();
+                if($saldo===false)throw new DomainException('Saldo inexistente.');
+                $novo=PoliticaSaldo::calcular((string)$saldo,(string)$m['quantidade'],$entrada,$permite);
+                $db->prepare('UPDATE estoque_saldos SET quantidade=? WHERE empresa_id=? AND produto_id=? AND local_id=?')->execute([$novo,...$chave]);
+                $db->prepare('INSERT INTO estoque_movimentos(empresa_id,produto_id,local_id,tipo,quantidade,usuario_id,motivo) VALUES(?,?,?,?,?,?,?)')->execute([...$chave,$entrada?'TRANSFERENCIA_ENTRADA':'TRANSFERENCIA_SAIDA',$m['quantidade'],$u,$motivo]);
+                $id=(int)$db->lastInsertId();$ids[]=$id;
+                $db->prepare('INSERT INTO estoque_estornos(original_id,compensacao_id) VALUES(?,?)')->execute([$m['id'],$id]);
+            }
+            $db->prepare('INSERT INTO estoque_transferencias(saida_id,entrada_id) VALUES(?,?)')->execute($ids);
+            $reversao=(int)$db->lastInsertId();
+            Permissoes::auditar($db,$u,'estoque.transferencia.estornar','empresa='.$empresa.' original='.$transferencia.' reversao='.$reversao);
+            $db->commit();return ['transferencia'=>$reversao,'saida'=>$ids[0],'entrada'=>$ids[1]];
         }catch(\Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
     }
 }
