@@ -167,3 +167,15 @@ CREATE TABLE estoque_servicos (
  INDEX idx_servicos_empresa(empresa_id,id),
  CHECK(preco>=0 AND custo>=0 AND comissao BETWEEN 0 AND 100)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE estoque_grupos_servicos (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ empresa_id BIGINT UNSIGNED NOT NULL,
+ nome VARCHAR(150) NOT NULL,
+ ativo TINYINT(1) NOT NULL DEFAULT 1,
+ UNIQUE KEY uq_grupo_servico_nome(empresa_id,nome),
+ UNIQUE KEY uq_grupo_servico_id(empresa_id,id),
+ FOREIGN KEY(empresa_id) REFERENCES empresas(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+ALTER TABLE estoque_servicos ADD COLUMN grupo_id BIGINT UNSIGNED NULL,
+ ADD FOREIGN KEY(empresa_id,grupo_id) REFERENCES estoque_grupos_servicos(empresa_id,id);

@@ -35,3 +35,5 @@ Inventário em lote: até 200 pares produto/local distintos por empresa, contage
 Tabelas de preços por empresa, preços específicos por produto, inativação e auditoria. Ausência de preço específico utiliza o varejo; preço zero explícito não é ausência. A venda deverá preservar o preço praticado e validar permissões e elegibilidade no momento da confirmação. Ainda não há vigência, regras de quantidade ou interface. PDV exclusivamente online no escopo atual.
 
 Cadastro inicial de serviços por empresa, código automático, descrição, preço, custo de referência, comissão, situação e disponibilidade no PDV. Não movimenta estoque. Catálogo inicialmente individual por empresa, sem compartilhamento, grupos, tabelas de preços de serviços ou regras fiscais; estes pontos serão avaliados na evolução comercial. Auditoria registra valores e situação, não o conteúdo da descrição.
+
+Grupos de serviços por empresa, vínculo opcional, nome único, inativação sem excluir vínculos existentes. Grupo inativo não impede comercialização de serviços já vinculados, mas impede novas gravações com esse grupo. Migração 017 ainda em desenvolvimento.

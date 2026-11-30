@@ -269,6 +269,14 @@ $serv::salvar($central,1,1,1,$idServico,'Instalação','','120.50','30','5',true
 conferir($serv::listar($central,1,1,1,0,true)===[],'Serviço indisponível no PDV');
 $serv::salvar($central,1,1,1,$idServico,'Instalação','','120.50','30','5',false,true);
 conferir($serv::listar($central,1,1,1,0,true)===[],'Serviço inativo');
+$grupoServ=$serv::salvarGrupo($central,1,1,1,0,'Manutenção');
+$serv::salvar($central,1,1,1,$idServico,'Instalação','','120.50','30','5',true,true,$grupoServ);
+conferir((int)$serv::listar($central,1,1,1)[0]['grupo_id']===$grupoServ,'Grupo do serviço');
+$nega(fn()=>$serv::salvarGrupo($central,1,1,1,0,'Manutenção'));
+$nega(fn()=>$serv::salvar($central,1,1,1,$idServico,'Instalação','','120','30','5',true,true,999999));
+$serv::salvarGrupo($central,1,1,1,$grupoServ,'Manutenção',false);
+$nega(fn()=>$serv::salvar($central,1,1,1,$idServico,'Instalação','','120','30','5',true,true,$grupoServ));
+conferir(count($serv::grupos($central,1,1,1))===1,'Grupo preservado');
 echo "Integração estoque OK\n";
 $_SESSION['empresas_ids']=[2];
 [, $fin]=$ctx::contexto($central,1,1,'financeiro.consultar');

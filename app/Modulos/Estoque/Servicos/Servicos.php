@@ -16,25 +16,49 @@ final class Servicos {
         $s=$db->prepare('SELECT * FROM estoque_servicos WHERE empresa_id=? AND id>?'.($pdv?' AND ativo=1 AND comercializavel_pdv=1':'').' ORDER BY id LIMIT 200');
         $s->execute([$empresa,$apos]);return $s->fetchAll(PDO::FETCH_ASSOC);
     }
-    public static function salvar(PDO $central,int $u,int $org,int $empresa,int $id,string $nome,string $descricao,string $preco,string $custo,string $comissao,bool $ativo=true,bool $pdv=true): int {
+    public static function salvar(PDO $central,int $u,int $org,int $empresa,int $id,string $nome,string $descricao,string $preco,string $custo,string $comissao,bool $ativo=true,bool $pdv=true,?int $grupo=null): int {
         $nome=trim($nome);$descricao=trim($descricao);
         if($id<0||$nome===''||mb_strlen($nome)>180||mb_strlen($descricao)>16000||!preg_match('/^[0-9]{1,13}(?:\.[0-9]{1,2})?$/D',$preco)||!preg_match('/^[0-9]{1,12}(?:\.[0-9]{1,6})?$/D',$custo)||!preg_match('/^[0-9]{1,3}(?:\.[0-9]{1,4})?$/D',$comissao)||PoliticaSaldo::unidades($comissao)>1000000)throw new DomainException('Dados do serviço inválidos.');
         $db=self::contexto($central,$u,$org,$empresa,'estoque.editar');
         $db->beginTransaction();
         try{
-            $v=[$nome,$descricao===''?null:$descricao,$preco,$custo,$comissao,(int)$ativo,(int)$pdv];
+            if($grupo!==null){
+                $s=$db->prepare('SELECT id FROM estoque_grupos_servicos WHERE empresa_id=? AND id=? AND ativo=1 FOR UPDATE');$s->execute([$empresa,$grupo]);if(!$s->fetchColumn())throw new DomainException('Grupo indisponível.');
+            }
+            $v=[$nome,$descricao===''?null:$descricao,$preco,$custo,$comissao,(int)$ativo,(int)$pdv,$grupo];
             $anterior=null;
             if($id){
                 $s=$db->prepare('SELECT * FROM estoque_servicos WHERE empresa_id=? AND id=? FOR UPDATE');$s->execute([$empresa,$id]);$anterior=$s->fetch(PDO::FETCH_ASSOC);
                 if(!$anterior)throw new DomainException('Serviço inexistente.');
-                $db->prepare('UPDATE estoque_servicos SET nome=?,descricao=?,preco=?,custo=?,comissao=?,ativo=?,comercializavel_pdv=? WHERE empresa_id=? AND id=?')->execute([...$v,$empresa,$id]);
+                $db->prepare('UPDATE estoque_servicos SET nome=?,descricao=?,preco=?,custo=?,comissao=?,ativo=?,comercializavel_pdv=?,grupo_id=? WHERE empresa_id=? AND id=?')->execute([...$v,$empresa,$id]);
             }else{
-                $db->prepare('INSERT INTO estoque_servicos(nome,descricao,preco,custo,comissao,ativo,comercializavel_pdv,empresa_id) VALUES(?,?,?,?,?,?,?,?)')->execute([...$v,$empresa]);$id=(int)$db->lastInsertId();
+                $db->prepare('INSERT INTO estoque_servicos(nome,descricao,preco,custo,comissao,ativo,comercializavel_pdv,grupo_id,empresa_id) VALUES(?,?,?,?,?,?,?,?,?)')->execute([...$v,$empresa]);$id=(int)$db->lastInsertId();
             }
             // Descrição extensa não é duplicada no registro de auditoria.
             unset($anterior['descricao']);
-            Permissoes::auditar($db,$u,'estoque.servico.salvar',json_encode(['empresa'=>$empresa,'id'=>$id,'anterior'=>$anterior,'novo'=>[$nome,$preco,$custo,$comissao,$ativo,$pdv]],JSON_THROW_ON_ERROR));
+            Permissoes::auditar($db,$u,'estoque.servico.salvar',json_encode(['empresa'=>$empresa,'id'=>$id,'anterior'=>$anterior,'novo'=>[$nome,$preco,$custo,$comissao,$ativo,$pdv,$grupo]],JSON_THROW_ON_ERROR));
             $db->commit();return $id;
         }catch(\Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
     }
+    public static function grupos(PDO $central,int $u,int $org,int $empresa,int $apos=0): array {
+        $db=self::contexto($central,$u,$org,$empresa,'estoque.consultar');
+        $s=$db->prepare('SELECT * FROM estoque_grupos_servicos WHERE empresa_id=? AND id>? ORDER BY id LIMIT 200');$s->execute([$empresa,$apos]);return $s->fetchAll(PDO::FETCH_ASSOC);
+    }
+    public static function salvarGrupo(PDO $central,int $u,int $org,int $empresa,int $id,string $nome,bool $ativo=true): int {
+        $nome=trim($nome);
+        if($id<0||$nome===''||mb_strlen($nome)>150)throw new DomainException('Grupo inválido.');
+        $db=self::contexto($central,$u,$org,$empresa,'estoque.editar');
+        $db->beginTransaction();
+        try{
+            if($id){
+                $s=$db->prepare('SELECT id FROM estoque_grupos_servicos WHERE empresa_id=? AND id=? FOR UPDATE');$s->execute([$empresa,$id]);if(!$s->fetchColumn())throw new DomainException('Grupo inexistente.');
+                $db->prepare('UPDATE estoque_grupos_servicos SET nome=?,ativo=? WHERE empresa_id=? AND id=?')->execute([$nome,(int)$ativo,$empresa,$id]);
+            }else{
+                $db->prepare('INSERT INTO estoque_grupos_servicos(empresa_id,nome,ativo) VALUES(?,?,?)')->execute([$empresa,$nome,(int)$ativo]);$id=(int)$db->lastInsertId();
+            }
+            Permissoes::auditar($db,$u,'estoque.grupo_servico.salvar',json_encode([$empresa,$id,$nome,$ativo],JSON_THROW_ON_ERROR));
+            $db->commit();return $id;
+        }catch(\Throwable $e){if($db->inTransaction())$db->rollBack();if($e instanceof \PDOException&&(int)($e->errorInfo[1]??0)===1062)throw new DomainException('Grupo duplicado.');throw $e;}
+    }
+
 }
