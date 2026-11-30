@@ -20,7 +20,7 @@ $r->adicionar('GET','/financeiro/fechamento',static function():void{
  readfile($path);exit;
  }
  if(($_GET['formato']??'')==='csv'){
- header('Content-Type: text/csv; charset=UTF-8');header('Content-Disposition: attachment; filename="despesas-'.$e.'-'.$mes.'.csv"');header('Cache-Control: private, no-store');
+ header('X-Content-Type-Options: nosniff');header('Content-Type: text/csv; charset=UTF-8');header('Content-Disposition: attachment; filename="despesas-'.$e.'-'.$mes.'.csv"');header('Cache-Control: private, no-store');
  $f=fopen('php://output','w');fwrite($f,"\xEF\xBB\xBF");
  fputcsv($f,['ID','Competência','Emissão','Fornecedor','Descrição','Documento','Valor','Anexos','Notas fiscais','Baixas sem comprovante'],';','"','');
  foreach($d['linhas'] as $l)fputcsv($f,[$l['id'],$l['data_competencia'],$l['data_emissao'],FechamentoContabil::csvCampo($l['pessoa']),FechamentoContabil::csvCampo($l['descricao']),FechamentoContabil::csvCampo((string)$l['documento']),str_replace('.',',',$l['valor']),$l['anexos'],$l['fiscais'],$l['baixas_sem_comprovante']],';','"','');
@@ -31,6 +31,7 @@ $r->adicionar('GET','/financeiro/fechamento',static function():void{
  foreach($emp as $x)$h.='<option value="'.(int)$x['id'].'"'.((int)$x['id']===$e?' selected':'').'>'.$esc($x['nome']).'</option>';
  $h.='</select></label><label>Competência<input type="month" name="mes" value="'.$esc($mes).'" required></label><button>Consultar</button></form>';
  $h.='<div class="painel"><p>Títulos: '.count($d['linhas']).' | Total: R$ '.$esc($d['total']).' | Sem anexos: '.$d['sem'].' | Sem nota fiscal identificada: '.$d['fiscal'].' | Baixas sem comprovante específico: '.$d['baixas'].'</p><p>Indicadores de revisão, não certificação contábil.</p><a href="/financeiro/fechamento?empresa='.$e.'&amp;mes='.$esc($mes).'&amp;formato=csv">Exportar CSV</a> | <a href="/financeiro/fechamento?empresa='.$e.'&amp;mes='.$esc($mes).'&amp;formato=zip">Baixar pacote ZIP</a></div>';
+ if(!$d['linhas'])$h.='<p role="status">Nenhuma despesa encontrada para a empresa e competência selecionadas.</p>';
  foreach($d['linhas'] as $l)$h.='<section class="painel"><strong>'.$esc($l['descricao']).'</strong><p>'.$esc($l['pessoa']).' | '.$esc($l['data_competencia']).' | R$ '.$esc($l['valor']).'</p><a href="/financeiro/documentos?empresa='.$e.'&amp;titulo='.(int)$l['id'].'">'.((int)$l['anexos']?'Anexos: '.(int)$l['anexos']:'Sem anexos').'</a><p>Notas fiscais: '.(int)$l['fiscais'].' | Baixas sem comprovante específico: '.(int)$l['baixas_sem_comprovante'].'</p></section>';
  pagina('Fechamento contábil',$h);
  }catch(DomainException $x){http_response_code(400);pagina('Consulta indisponível','<p>'.htmlspecialchars($x->getMessage(),ENT_QUOTES,'UTF-8').'</p><a href="/financeiro">Voltar</a>');}
