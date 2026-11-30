@@ -43,3 +43,5 @@ Interface inicial de consulta de produtos, serviços e posição de estoque, com
 Cadastro inicial de serviços pela interface: empresa selecionada, nome, descrição, preço, custo, comissão e disponibilidade PDV. Código automático, serviço inicialmente ativo, sem grupo nesta etapa. POST protegido por CSRF, permissões e flag de homologação. Edição e grupos na interface permanecem pendentes.
 
 A interface de serviços permite edição pelo código, alteração de situação e associação a grupos da mesma empresa. Grupos inativos vinculados são exibidos explicitamente e devem ser substituídos ou removidos antes de salvar. A gestão dos próprios grupos pela interface permanece pendente.
+
+A seção grupos_servicos permite consultar, criar, editar e inativar grupos de serviços por empresa. Acesso pelo cadastro de serviços, com CSRF e permissões existentes. Não exclui grupos nem altera vínculos históricos.
