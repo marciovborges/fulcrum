@@ -37,3 +37,5 @@ Tabelas de preços por empresa, preços específicos por produto, inativação e
 Cadastro inicial de serviços por empresa, código automático, descrição, preço, custo de referência, comissão, situação e disponibilidade no PDV. Não movimenta estoque. Catálogo inicialmente individual por empresa, sem compartilhamento, grupos, tabelas de preços de serviços ou regras fiscais; estes pontos serão avaliados na evolução comercial. Auditoria registra valores e situação, não o conteúdo da descrição.
 
 Grupos de serviços por empresa, vínculo opcional, nome único, inativação sem excluir vínculos existentes. Grupo inativo não impede comercialização de serviços já vinculados, mas impede novas gravações com esse grupo. Migração 017 ainda em desenvolvimento.
+
+Interface inicial de consulta de produtos, serviços e posição de estoque, com paginação, filtros, ajuda contextual e autorização por empresa. Protegida por ESTOQUE_HABILITADO=true (padrão false); ativar somente em homologação com migração 017 completa. Sem operações de escrita nesta etapa.
