@@ -34,3 +34,8 @@ Registrar commit, ambiente, data, executor e evidência de cada caso. Qualquer f
 
 ## Retorno
 Desabilitar a interface por configuração se necessário. Não apagar movimentos nem executar rollback destrutivo de migração com dados. Usar backup e procedimento de recuperação previamente ensaiado.
+
+## Evidência CI — 30/11/2026
+Candidata: 2c927b685e87bd61b966df5a56b194edf9594357. Execuções 46537889422 e 46537881174 aprovadas. Job de integração 142268580511: migrações registradas, integração estoque OK, 5000 produtos sintéticos adicionais, posição 4,32 ms, pesquisa 5,34 ms. Medição pontual em MariaDB CI, não SLA de produção.
+
+A candidata está aprovada na CI, mas não liberada para produção. O executor operacional ainda limita migrações a 016 fora da CI. Antes de habilitar 017/018 em produção, ensaiar backup/restauração e migração em instalação isolada da Hostinger, registrar aceite funcional e revisar a autorização operacional. Não contornar o limite nem aplicar SQL manualmente. Compras permanece excluído.
