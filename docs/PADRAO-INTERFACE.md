@@ -24,3 +24,5 @@ Cada parcela apresenta ícones independentes para documentos, edição/reparcela
 ## Formulários administrativos
 
 Identificadores numéricos positivos usam controles numéricos; estados binários usam seleção explícita, sem valor padrão. Os rótulos devem indicar a entidade correspondente. A validação no servidor permanece obrigatória.
+
+O título HTML da aba do navegador é fixo: Fulcrum, inclusive durante manutenção. Os títulos internos das páginas continuam específicos da funcionalidade.
