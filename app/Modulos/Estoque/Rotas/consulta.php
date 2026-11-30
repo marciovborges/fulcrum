@@ -51,7 +51,7 @@ $r->adicionar('GET','/estoque/consulta',static function():void{
  $h.='</tbody></table>';
  if(count($ls)===200)$h.='<a href="/estoque/consulta?secao=posicao&amp;empresa='.$id.'&amp;historico='.$ph.'&amp;antes='.$antes.'&amp;apos_local='.(int)end($ls)['id'].'">Próximos locais</a>';
  $h.='<h3>Histórico de movimentações</h3><div class="tabela-rolagem"><table><thead><tr>';
- $cols=['id'=>'Código','local_nome'=>'Local','tipo'=>'Tipo','quantidade'=>'Quantidade','motivo'=>'Motivo','usuario_id'=>'Usuário','transferencia_id'=>'Transferência','original_id'=>'Original','compensacao_id'=>'Estorno'];
+ $cols=['id'=>'Código','local_nome'=>'Local','tipo'=>'Tipo','quantidade'=>'Quantidade','motivo'=>'Motivo','criado_em'=>'Data e hora','usuario_id'=>'Usuário','transferencia_id'=>'Transferência','original_id'=>'Original','compensacao_id'=>'Estorno'];
  foreach($cols as $rotulo)$h.='<th>'.$e($rotulo).'</th>';
  $h.='</tr></thead><tbody>';
  $ms=Consultas::historico($c,$u,$o,$id,$ph,$antes);
@@ -74,7 +74,7 @@ $r->adicionar('GET','/estoque/consulta',static function():void{
  if(in_array($id,array_map('intval',array_column($movEmp,'id')),true)){
  $csrf=$e(\Fulcrum\Nucleo\ProtecaoCsrf::token());
  $inicio=static fn()=>'<form method="post" action="/estoque/movimentos"><input type="hidden" name="operacao" value="'.bin2hex(random_bytes(32)).'"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="empresa" value="'.$id.'">';
- $produto='<label>Produto<input type="number" name="produto" min="1" required list="estoque-produtos"></label>';
+ $produto='<label>Produto<input type="number" name="produto" min="1" required list="estoque-produtos" value="'.$e($ph?:'').'"></label>';
  $h.='<datalist id="estoque-produtos">';
  foreach(Produtos::listar($c,$u,$o,$id) as $a)if($a['ativo']&&$a['movimenta_estoque'])$h.='<option value="'.(int)$a['id'].'" label="'.$e($a['nome']).'"></option>';
  $h.='</datalist>';
