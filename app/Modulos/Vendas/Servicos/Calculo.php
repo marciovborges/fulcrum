@@ -18,7 +18,7 @@ final class Calculo {
   // Decomposição evita overflow e arredonda metade para cima.
   $inteira=intdiv($q,10000);$fracao=$q%10000;
   if($p&&$inteira>intdiv(999999999999999,$p))throw new DomainException('Total fora do limite.');
-  $bruto=$inteira*$p+intdiv($fracao*$p+5000,10000);
+  $bruto=$inteira*$p+$fracao*intdiv($p,10000)+intdiv($fracao*($p%10000)+5000,10000);
   if($bruto>999999999999999||$d>$bruto)throw new DomainException('Total ou desconto inválido.');
   return self::decimal($bruto-$d);
  }
