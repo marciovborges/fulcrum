@@ -18,4 +18,12 @@ foreach (['=1+1','+SUM(A1)','-2+3','@SUM(A1)'," \t=1","\r+1"] as $entrada) {
 foreach (['Fornecedor Ltda','Nota fiscal 123','123,45','Descrição com acentuação',''] as $entrada) {
  if (FechamentoContabil::csvCampo($entrada)!==$entrada) throw new RuntimeException('Campo CSV legítimo alterado');
 }
+// Competências inválidas devem ser rejeitadas antes de qualquer acesso ao banco.
+$pdoSemConexao=(new ReflectionClass(PDO::class))->newInstanceWithoutConstructor();
+foreach(['2026-00','2026-13','2026-1','26-01','0999-12','9999-01','2026-01-01',''] as $competenciaInvalida){
+    $rejeitada=false;
+    try { \Fulcrum\Modulos\Financeiro\Servicos\FechamentoContabil::consultar($pdoSemConexao,1,1,1,$competenciaInvalida); }
+    catch (DomainException $e) { $rejeitada=true; }
+    if(!$rejeitada)throw new RuntimeException('Competência inválida aceita: '.$competenciaInvalida);
+}
 echo "OK: proteção CSV do fechamento contábil\n";
