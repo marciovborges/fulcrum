@@ -222,6 +222,15 @@ $inter=$mov::transferir($central,1,1,1,1,1,3,'1','Transferência entre empresas'
 conferir($saldo(1)==='1.0000'&&(string)$db->query('SELECT quantidade FROM estoque_saldos WHERE empresa_id=2 AND produto_id=1 AND local_id=3')->fetchColumn()==='1.0000','Transferência entre empresas');
 $mov::estornarTransferencia($central,1,1,1,$inter['transferencia'],'Estorno',2);
 conferir($saldo(1)==='2.0000'&&(string)$db->query('SELECT quantidade FROM estoque_saldos WHERE empresa_id=2 AND produto_id=1 AND local_id=3')->fetchColumn()==='0.0000','Estorno entre empresas');
+$db->exec("INSERT INTO perfis_permissoes VALUES(1,'estoque.consultar')");
+$db->exec("UPDATE estoque_produtos_empresas SET estoque_minimo=3 WHERE empresa_id=1 AND produto_id=1");
+$consulta=\Fulcrum\Modulos\Estoque\Servicos\Consultas::class;
+$pos=$consulta::posicao($central,1,1,1,'reposicao');
+conferir(count($pos)===1&&(string)$pos[0]['saldo']==='2.0000','Posição e reposição');
+conferir($consulta::posicao($central,1,1,1,'negativo')===[],'Filtro negativo');
+conferir(count($consulta::locais($central,1,1,1,1))===2,'Locais da empresa');
+conferir(count($consulta::historico($central,1,1,1,1))>0,'Histórico');
+$nega(fn()=>$consulta::posicao($central,1,1,2));
 echo "Integração estoque OK\n";
 $_SESSION['empresas_ids']=[2];
 [, $fin]=$ctx::contexto($central,1,1,'financeiro.consultar');
