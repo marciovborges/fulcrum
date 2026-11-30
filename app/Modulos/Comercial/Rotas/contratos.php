@@ -12,8 +12,13 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  $c=BancoDados::central();$u=(int)$_SESSION['usuario_id'];$o=(int)($_SESSION['organizacao_id']??0);
  [$db,$emp]=CadastrosBasicos::contexto($c,$u,$o,'comercial.consultar');
  if(!$emp)throw new DomainException('Sem empresa autorizada.');
- $secao=(string)($_GET['secao']??'consulta');
+ $secao=$_GET['secao']??'consulta';
  if(!in_array($secao,['consulta','novo','comerciais','financeiros','feriados'],true))throw new DomainException('Seção inválida.');
+ if($secao==='novo'||$secao==='financeiros'){
+ [, $autorizadas]=CadastrosBasicos::contexto($c,$u,$o,$secao==='novo'?'comercial.editar':'financeiro.consultar');
+ $emp=array_values(array_filter($emp,static fn($x)=>in_array((int)$x['id'],array_map('intval',array_column($autorizadas,'id')),true)));
+ if(!$emp)throw new DomainException('Sem empresa autorizada para esta seção.');
+ }
  $titulos=['consulta'=>'Consultar contratos','novo'=>'Novo contrato','comerciais'=>'Indicadores comerciais','financeiros'=>'Indicadores financeiros','feriados'=>'Feriados'];
  if(($_GET['empresa']??'')==='todas'&&in_array($secao,['consulta','comerciais','financeiros'],true)){
  $esc=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
@@ -174,7 +179,7 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  $did=(int)$doc['id'];$h.='<p>'.$esc($doc['nome_original']).' — '.$esc($doc['tipo']).' — '.$esc($doc['descricao']).' — '.($doc['arquivado_em']?'Arquivado':'Ativo').' <a href="/comercial/documentos/baixar?empresa='.$e.'&amp;contrato='.$id.'&amp;documento='.$did.'">Baixar</a></p>';
  if($editar)$h.=$form($doc['arquivado_em']?'restaurar':'arquivar',$id).'<input type="hidden" name="documento" value="'.$did.'"><button>'.($doc['arquivado_em']?'Restaurar':'Arquivar').'</button></form>';
  }
- if($editar)$h.=$form('anexar',$id).$anexo.'<button>Anexar documento</button></form>';
+ if($editar)$h.=$form('anexar',$id).str_replace(['name="arquivo"','name="anexo_descricao"','Documento opcional'],['name="arquivo" required','name="anexo_descricao" required','Documento'],$anexo).'<button>Anexar documento</button></form>';
  $h.='</details></section>';
  }
  if(!$detalhe){
@@ -230,6 +235,6 @@ $r->adicionar('POST','/comercial/contratos',static function():void{
  elseif($acao==='reajustar'&&$id)Contratos::reajustar($c,$u,$o,$e,$id,(string)($_POST['competencia']??''),(string)($_POST['valor']??''));
  elseif($acao==='cobrar'&&$id){$t=Cobrancas::gerar($c,$u,$o,$e,$id,(string)($_POST['competencia']??''));pagina('Resultado da cobrança','<p>'.($t===null?'Nenhuma nova cobrança elegível.':'Título financeiro #'.(int)$t).'</p><a href="/comercial/contratos?empresa='.$e.'">Voltar</a>');return;}
  else throw new DomainException('Operação inválida.');
- ir('/comercial/contratos?empresa='.$e.(in_array($acao,['feriado_salvar','feriado_remover'],true)?'&secao=feriados':''));
+ ir('/comercial/contratos?empresa='.$e.(in_array($acao,['feriado_salvar','feriado_remover'],true)?'&secao=feriados':($id?'&contrato='.$id:'')));
  }catch(DomainException $x){http_response_code(400);pagina('Operação recusada','<p>'.htmlspecialchars($x->getMessage(),ENT_QUOTES,'UTF-8').'</p><a href="/comercial/contratos?empresa='.$e.'">Voltar</a>');}
 });

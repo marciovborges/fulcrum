@@ -6,3 +6,8 @@ $g=Menu::grupos(false,false,false,true);
 $h=Menu::html($g,'/financeiro',['natureza'=>'RECEITA']);
 if(isset($g['Administração'])||isset($g['Plataforma SaaS'])||!str_contains($h,'<details class="menu-modulo" open>')||!str_contains($h,'href="/financeiro?natureza=RECEITA" aria-current="page"')||substr_count($h,'aria-current="page"')!==1||Menu::secaoAdmin('editar_empresa')!=='empresas'||Menu::secaoSaas('estado_plano')!=='planos')throw new RuntimeException('Falha no menu');
 echo "OK: navegação hierárquica\n";
+$g=Menu::grupos(false,false,false,true,true,false,false);
+if(isset($g['Comercial'])||isset($g['Contratos']['Novo contrato'])||isset($g['Contratos']['Indicadores financeiros'])||!isset($g['Cadastros']['Feriados']))throw new RuntimeException('Permissões do menu de contratos');
+$g=Menu::grupos(false,false,false,true,true,true,true);
+if(!isset($g['Contratos']['Novo contrato'],$g['Contratos']['Indicadores financeiros'])||!Menu::ativo('/comercial/contratos?secao=consulta','/comercial/contratos',[]))throw new RuntimeException('Navegação de contratos');
+echo "OK: menu de contratos e permissões\n";
