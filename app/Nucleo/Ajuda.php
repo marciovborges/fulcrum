@@ -14,11 +14,11 @@ final class Ajuda {
  '/redefinir'=>['Redefinição','Escolha uma nova senha conforme as regras exibidas.'],
  '/minha-conta'=>['Minha conta','Altere a senha e gerencie a autenticação em duas etapas quando habilitada. Guarde códigos de recuperação em local seguro.'],
  '/administracao'=>['Administração','Use as seções para administrar usuários, organizações, empresas, perfis, permissões e vínculos conforme sua autorização.'],
- '/cadastros'=>['Cadastros','Selecione o tipo de cadastro no menu. Inclua ou edite pessoas, contas, categorias e centros de custo conforme suas permissões.'],
+ '/cadastros'=>['Cadastros','Selecione o tipo de cadastro no menu. Inclua pessoas, contas, categorias e centros de custo conforme suas permissões. Use os ícones de edição e alteração de situação para abrir janelas próprias; confirme antes de inativar ou reativar.'],
  '/financeiro'=>['Contas a pagar e receber',[
    ['Cadastro de títulos','Cadastre títulos, informe competência, valor e parcelas. Gere a prévia editável antes de salvar.'],
    ['Baixas e documentos','Registre baixas totais ou parciais e estornos. No cadastro e na baixa, é possível incluir um arquivo opcional PDF, JPEG ou PNG de até 10 MiB, com tipo e descrição. Se o anexo falhar, a operação financeira não será gravada. Outros anexos podem ser incluídos posteriormente.'],
-   ['Edição e consulta','Edite ou reparcele conforme as restrições do histórico. Use o marcador de anexos para consultar documentos e o filtro para identificar pendências.']
+   ['Edição e consulta','Edite ou reparcele conforme as restrições do histórico. Use os ícones individuais de documentos, edição, duplicação, baixa, cancelamento e estorno conforme a situação e suas permissões. Os formulários de operação abrem em janelas próprias. Use o filtro para identificar pendências.']
   ]],
  '/financeiro/editar'=>['Editar título','Revise os dados do título ou reparcele o saldo elegível. Baixas existentes restringem alterações. Confira datas e valores antes de confirmar.'],
  '/financeiro/duplicar'=>['Duplicar título','Use os dados do título original como ponto de partida. Confira competência, vencimento e valor. Documentos e baixas não são copiados.'],

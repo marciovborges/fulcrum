@@ -8,7 +8,7 @@ final class Cadastros {
     private static function oculto(string $n,$v):string{return '<input type="hidden" name="'.self::e($n).'" value="'.self::e($v).'">';}
     public static function renderizar(array $listas,array $empresas,array $editaveis):string {
         $html='<p>Cadastros das empresas selecionadas. Até 200 registros por categoria.</p>';
-        $nomes=array_column($empresas,'nome','id');$ed=array_map('intval',array_column($editaveis,'id'));
+        $janelas='';$nomes=array_column($empresas,'nome','id');$ed=array_map('intval',array_column($editaveis,'id'));
         foreach(CadastrosBasicos::TIPOS as $tipo=>[$titulo,$estado,$campos]){
             if(!array_key_exists($tipo,$listas))continue;
             $html.='<section class="painel lista-admin"><h3>'.self::e($titulo).'</h3>';
@@ -17,12 +17,20 @@ final class Cadastros {
             foreach($listas[$tipo]??[] as $r){
                 $html.='<tr><td>'.self::e($nomes[$r['empresa_id']]??'').'</td><td>'.self::e($r['nome']).'</td><td>'.($r[$estado]?'Ativo':'Inativo').'</td><td>';
                 if(in_array((int)$r['empresa_id'],$ed,true)){
-                    $html.='<details><summary>Editar</summary>'.self::formulario($tipo,$campos,$editaveis,$r).'</details><form method="post" action="/cadastros">'.self::oculto('csrf',ProtecaoCsrf::token()).self::oculto('tipo_cadastro',$tipo).self::oculto('empresa_id',$r['empresa_id']).self::oculto('id',$r['id']).self::oculto('operacao','estado').self::oculto('ativo',$r[$estado]?'0':'1').'<button class="secundario">'.($r[$estado]?'Inativar':'Reativar').'</button></form>';
+                    $base='cad-'.$tipo.'-'.(int)$r['empresa_id'].'-'.(int)$r['id'];
+                    $rotulo=$r[$estado]?'Inativar':'Reativar';
+                    $html.='<div class="acoes-registro"><button type="button" class="acao-icone" data-icone="editar" data-janela="'.$base.'-editar" title="Editar" aria-label="Editar" aria-haspopup="dialog">Editar</button><button type="button" class="acao-icone" data-icone="'.($r[$estado]?'cancelar':'restaurar').'" data-janela="'.$base.'-estado" title="'.$rotulo.'" aria-label="'.$rotulo.'" aria-haspopup="dialog">'.$rotulo.'</button></div>';
+                    $janelas.=self::janela($base.'-editar','Editar — '.$r['nome'],self::formulario($tipo,$campos,$editaveis,$r));
+                    $janelas.=self::janela($base.'-estado',$rotulo.' — '.$r['nome'],'<p>Confirme a alteração da situação deste registro.</p><form method="post" action="/cadastros">'.self::oculto('csrf',ProtecaoCsrf::token()).self::oculto('tipo_cadastro',$tipo).self::oculto('empresa_id',$r['empresa_id']).self::oculto('id',$r['id']).self::oculto('operacao','estado').self::oculto('ativo',$r[$estado]?'0':'1').'<button>Confirmar '.$rotulo.'</button></form>');
+
                 }
                 $html.='</td></tr>';
             }
             $html.='</tbody></table></div></section>';
-        }return $html;
+        }return $html.$janelas;
+    }
+    private static function janela(string $id,string $titulo,string $corpo):string{
+        return '<dialog id="'.$id.'" class="janela-sobreposta" aria-labelledby="'.$id.'-titulo"><header class="janela-sobreposta-cabecalho"><h3 id="'.$id.'-titulo">'.self::e($titulo).'</h3><button type="button" class="janela-fechar" aria-label="Fechar">×</button></header><section class="janela-sobreposta-corpo">'.$corpo.'</section></dialog>';
     }
     private static function formulario(string $tipo,array $campos,array $empresas,array $r):string{
         $h='<form method="post" action="/cadastros">'.self::oculto('csrf',ProtecaoCsrf::token()).self::oculto('tipo_cadastro',$tipo).self::oculto('id',$r['id']??0);
@@ -31,7 +39,7 @@ final class Cadastros {
         foreach($campos as $c){
             $v=$r[$c]??'';$h.='<label>'.self::e(ucfirst($c));
             $op=match($c){'tipo'=>$tipo==='pessoas'?['FISICA','JURIDICA']:['CAIXA','BANCO','CARTEIRA'],'natureza'=>['RECEITA','DESPESA'],'cliente','fornecedor'=>['0','1'],default=>[]};
-            if($op){$h.='<select name="'.$c.'">';foreach($op as $o)$h.='<option value="'.$o.'" '.((string)$v===$o?'selected':'').'>'.self::e(in_array($c,['cliente','fornecedor'],true)?($o==='1'?'Sim':'Não'):$o).'</option>';$h.='</select>';}
+            if($op){$h.='<select name="'.$c.'" required>';foreach($op as $o)$h.='<option value="'.$o.'" '.((string)$v===$o?'selected':'').'>'.self::e(in_array($c,['cliente','fornecedor'],true)?($o==='1'?'Sim':'Não'):$o).'</option>';$h.='</select>';}
             else $h.='<input name="'.$c.'" value="'.self::e($v).'" '.($c==='nome'?'required':'').'>';
             $h.='</label>';
         }return $h.'<button>Salvar</button></form>';

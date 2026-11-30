@@ -42,8 +42,8 @@ $r->adicionar('GET','/financeiro/documentos',static function():void{
  $h.='</select></label><label>Descrição<input name="descricao" maxlength="180" required></label><label>Arquivo (até 10 MiB)<input type="file" name="arquivo" accept=".pdf,.jpg,.jpeg,.png" required></label><button>Anexar</button></form>';
  }
  foreach(Documentos::listar($central,$u,$o,$e,$t) as $d){
- $id=(int)$d['id'];$h.='<div class="painel"><strong>'.$esc($d['nome_original']).'</strong><p>'.$esc($d['descricao']).' | '.$esc($d['tipo']).' | '.$esc($d['criado_em']).' | '.($d['arquivado_em']?'Arquivado':'Ativo').'</p><p>Parcela ID: '.$esc($d['parcela_id']??'-').' / Baixa ID: '.$esc($d['baixa_id']??'-').'</p><a href="/financeiro/documentos/baixar?empresa='.$e.'&amp;titulo='.$t.'&amp;documento='.$id.'">Baixar</a>';
- if($editar)$h.=$form($d['arquivado_em']?'restaurar':'arquivar').'<input type="hidden" name="documento" value="'.$id.'"><button>'.($d['arquivado_em']?'Restaurar':'Arquivar').'</button></form>';
+ $id=(int)$d['id'];$h.='<div class="painel"><strong>'.$esc($d['nome_original']).'</strong><p>'.$esc($d['descricao']).' | '.$esc($d['tipo']).' | '.$esc($d['criado_em']).' | '.($d['arquivado_em']?'Arquivado':'Ativo').'</p><p>Parcela ID: '.$esc($d['parcela_id']??'-').' / Baixa ID: '.$esc($d['baixa_id']??'-').'</p><a class="acao-icone" data-icone="baixar" title="Baixar documento" aria-label="Baixar documento" href="/financeiro/documentos/baixar?empresa='.$e.'&amp;titulo='.$t.'&amp;documento='.$id.'">Baixar</a>';
+ if($editar)$h.=$form($d['arquivado_em']?'restaurar':'arquivar').'<input type="hidden" name="documento" value="'.$id.'"><button class="acao-icone" data-icone="'.($d['arquivado_em']?'restaurar':'arquivar').'" title="'.($d['arquivado_em']?'Restaurar':'Arquivar').' documento" aria-label="'.($d['arquivado_em']?'Restaurar':'Arquivar').' documento">'.($d['arquivado_em']?'Restaurar':'Arquivar').'</button></form>';
  $h.='</div>';
  }
  pagina('Documentos financeiros',$h.'</div><a href="/financeiro?natureza='.$esc($titulo['natureza']).'">Voltar</a>');
