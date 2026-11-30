@@ -145,15 +145,30 @@ final class Movimentos {
     }
     // Contagem pontual com saldo esperado: evita sobrescrever movimentações posteriores.
     public static function inventariar(PDO $central,int $u,int $org,int $empresa,int $produto,int $local,string $esperado,string $contado,string $motivo): ?int {
+        return self::inventariarLote($central,$u,$org,$empresa,[['produto'=>$produto,'local'=>$local,'esperado'=>$esperado,'contado'=>$contado]],$motivo)[0];
+    }
+    public static function inventariarLote(PDO $central,int $u,int $org,int $empresa,array $itens,string $motivo): array {
         $motivo=trim($motivo);
-        $e=PoliticaSaldo::unidades($esperado);$c=PoliticaSaldo::unidades($contado);
-        if($c<0||$motivo===''||mb_strlen($motivo)>250)throw new DomainException('Contagem ou motivo inválido.');
+        if(!array_is_list($itens)||count($itens)<1||count($itens)>200||$motivo===''||mb_strlen($motivo)>250)throw new DomainException('Lote ou motivo inválido.');
+        $vistos=[];
+        foreach($itens as $i){
+            if(!is_array($i)||!is_int($i['produto']??null)||!is_int($i['local']??null)||$i['produto']<1||$i['local']<1||!is_string($i['esperado']??null)||!is_string($i['contado']??null))throw new DomainException('Item inválido.');
+            PoliticaSaldo::unidades($i['esperado']);
+            if(PoliticaSaldo::unidades($i['contado'])<0)throw new DomainException('Contagem negativa.');
+            $k=$i['produto'].':'.$i['local'];
+            if(isset($vistos[$k]))throw new DomainException('Item duplicado no inventário.');
+            $vistos[$k]=true;
+        }
         [$db,$empresas]=CadastrosBasicos::contexto($central,$u,$org,'estoque.movimentar');
         if(!in_array($empresa,array_map('intval',array_column($empresas,'id')),true))throw new DomainException('Empresa não autorizada.');
         $db->beginTransaction();
         try{
             $s=$db->prepare('SELECT id FROM empresas WHERE id=? AND ativa=1 FOR UPDATE');$s->execute([$empresa]);
             if(!$s->fetchColumn())throw new DomainException('Empresa indisponível.');
+            $resultados=[];
+            foreach($itens as $i){
+                $produto=$i['produto'];$local=$i['local'];
+                $e=PoliticaSaldo::unidades($i['esperado']);$c=PoliticaSaldo::unidades($i['contado']);
             $s=$db->prepare('SELECT p.id FROM estoque_produtos p JOIN estoque_produtos_empresas v ON v.produto_id=p.id WHERE v.empresa_id=? AND p.id=? AND p.ativo=1 AND p.movimenta_estoque=1 FOR UPDATE');$s->execute([$empresa,$produto]);
             if(!$s->fetchColumn())throw new DomainException('Produto indisponível.');
             $s=$db->prepare('SELECT id FROM estoque_locais WHERE empresa_id=? AND id=? AND ativo=1 FOR UPDATE');$s->execute([$empresa,$local]);
@@ -171,7 +186,9 @@ final class Movimentos {
                 $id=(int)$db->lastInsertId();
             }
             Permissoes::auditar($db,$u,'estoque.inventariar',json_encode(['empresa'=>$empresa,'produto'=>$produto,'local'=>$local,'esperado'=>$saldo,'contado'=>PoliticaSaldo::decimal($c),'movimento'=>$id,'motivo'=>$motivo],JSON_THROW_ON_ERROR));
-            $db->commit();return $id;
+            $resultados[]=$id;
+            }
+            $db->commit();return $resultados;
         }catch(\Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
     }
 }
