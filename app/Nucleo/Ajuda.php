@@ -30,7 +30,9 @@ final class Ajuda {
  '/financeiro/fechamento'=>['Fechamento contábil',[
    ['Consulta','Selecione empresa e mês de competência. Confira despesas não canceladas e alertas documentais.'],
    ['Exportação e limites','Exporte CSV ou ZIP com anexos ativos e manifesto. O ZIP admite até 50 MiB e mil documentos.'],
-   ['Atenção','A exportação não congela os dados nem certifica regularidade fiscal.']
+   ['Indicadores','Sem anexos significa ausência de documentos ativos no título. Sem nota fiscal identificada é um alerta de revisão, não uma irregularidade. Baixas sem comprovante específico considera baixas não estornadas sem comprovante ativo vinculado diretamente.'],
+   ['Conferência','Abra os anexos de cada título para revisar os documentos. O manifesto JSON do ZIP identifica os arquivos e seus hashes SHA-256. A consulta admite até 10 mil títulos.'],
+   ['Atenção','A consulta utiliza competência, não regime de caixa. A exportação não congela os dados, não envia arquivos ao contador nem certifica regularidade fiscal.']
   ]],
  '/comercial/contratos'=>['Contratos',[
    ['Consulta e contexto','Selecione a empresa ou Consolide empresas selecionadas para consultar totais das empresas autorizadas. A cobertura financeira pode ser menor que a comercial e é informada na tela. Operações de escrita permanecem individuais.'],
