@@ -318,6 +318,23 @@ try{
  printf("Estoque volume: 5000 produtos; posicao %.2f ms; pesquisa %.2f ms\n",$ms,(hrtime(true)-$inicio)/1e6);
 }catch(Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
 echo "Integração estoque OK\n";
+$db->exec("INSERT INTO perfis_permissoes VALUES(1,'vendas.editar')");
+$ras=\Fulcrum\Modulos\Vendas\Servicos\Rascunhos::class;
+$v=$ras::criar($central,1,1,1,null,'PDV',str_repeat('c',64));
+$i=$ras::incluir($central,1,1,1,$v,'PRODUTO',1,'2');
+$j=$ras::incluir($central,1,1,1,$v,'SERVICO',$idServico,'1');
+conferir($ras::consultar($central,1,1,1,$v)['total']==='170.50','Venda mista');
+$nega(fn()=>$ras::alterar($central,1,1,1,$v,$i,'2','1'));
+$db->exec("INSERT INTO perfis_permissoes VALUES(1,'vendas.descontar')");
+$ras::alterar($central,1,1,1,$v,$i,'3','5');
+conferir($ras::consultar($central,1,1,1,$v)['total']==='190.50','Alteração e desconto');
+$nega(fn()=>$ras::consultar($central,1,1,2,$v));
+$ras::excluir($central,1,1,1,$v,$j);
+conferir($ras::consultar($central,1,1,1,$v)['total']==='70.00','Exclusão');
+$ras::cancelar($central,1,1,1,$v);
+$nega(fn()=>$ras::incluir($central,1,1,1,$v,'PRODUTO',1,'1'));
+conferir($saldo(1)==='4.0000','Rascunho não movimenta estoque');
+echo "Integração vendas OK\n";
 $_SESSION['empresas_ids']=[2];
 [, $fin]=$ctx::contexto($central,1,1,'financeiro.consultar');
 conferir($fin===[],'Selecao restringe permissao');
