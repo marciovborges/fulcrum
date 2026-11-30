@@ -29,6 +29,7 @@ final class Rascunhos {
  }
  public static function incluir(PDO $c,int $u,int $o,int $e,int $v,string $tipo,int $id,string $q,string $desconto='0',?int $tabela=null):int {
   $db=self::contexto($c,$u,$o,$e);
+  if(Calculo::centavos($desconto)>0&&!Permissoes::empresa($c,$u,$o,$e,'vendas.descontar'))throw new DomainException('Desconto não autorizado.');
   return self::transacao($db,function()use($db,$u,$e,$v,$tipo,$id,$q,$desconto,$tabela){
    self::bloquear($db,$e,$v);
    if($tipo==='PRODUTO'){
@@ -46,5 +47,34 @@ final class Rascunhos {
  public static function excluir(PDO $c,int $u,int $o,int $e,int $v,int $id):void {
   $db=self::contexto($c,$u,$o,$e);
   self::transacao($db,function()use($db,$u,$e,$v,$id){self::bloquear($db,$e,$v);$s=$db->prepare('DELETE FROM vendas_itens WHERE empresa_id=? AND venda_id=? AND id=?');$s->execute([$e,$v,$id]);if($s->rowCount()!==1)throw new DomainException('Item inexistente.');Permissoes::auditar($db,$u,'vendas.item.excluir',json_encode([$e,$v,$id],JSON_THROW_ON_ERROR));});
+ }
+ public static function consultar(PDO $c,int $u,int $o,int $e,int $v):array {
+  $db=self::contexto($c,$u,$o,$e);
+  $s=$db->prepare('SELECT * FROM vendas WHERE empresa_id=? AND id=?');$s->execute([$e,$v]);$venda=$s->fetch(PDO::FETCH_ASSOC);
+  if(!$venda)throw new DomainException('Venda inexistente.');
+  $s=$db->prepare('SELECT * FROM vendas_itens WHERE empresa_id=? AND venda_id=? ORDER BY id');$s->execute([$e,$v]);
+  $itens=$s->fetchAll(PDO::FETCH_ASSOC);$total=0;
+  foreach($itens as $item){$total+=Calculo::centavos((string)$item['total']);if($total>999999999999999)throw new DomainException('Total fora do limite.');}
+  return ['venda'=>$venda,'itens'=>$itens,'total'=>Calculo::decimal($total)];
+ }
+ public static function alterar(PDO $c,int $u,int $o,int $e,int $v,int $id,string $q,string $desconto):void {
+  $db=self::contexto($c,$u,$o,$e);
+  if(Calculo::centavos($desconto)>0&&!Permissoes::empresa($c,$u,$o,$e,'vendas.descontar'))throw new DomainException('Desconto não autorizado.');
+  self::transacao($db,function()use($db,$u,$e,$v,$id,$q,$desconto){
+   self::bloquear($db,$e,$v);
+   $s=$db->prepare('SELECT preco_unitario FROM vendas_itens WHERE empresa_id=? AND venda_id=? AND id=? FOR UPDATE');$s->execute([$e,$v,$id]);$preco=$s->fetchColumn();
+   if($preco===false)throw new DomainException('Item inexistente.');
+   $total=Calculo::item($q,(string)$preco,$desconto);
+   $db->prepare('UPDATE vendas_itens SET quantidade=?,desconto=?,total=? WHERE empresa_id=? AND venda_id=? AND id=?')->execute([$q,$desconto,$total,$e,$v,$id]);
+   Permissoes::auditar($db,$u,'vendas.item.alterar',json_encode([$e,$v,$id,$q,$desconto],JSON_THROW_ON_ERROR));
+  });
+ }
+ public static function cancelar(PDO $c,int $u,int $o,int $e,int $v):void {
+  $db=self::contexto($c,$u,$o,$e);
+  self::transacao($db,function()use($db,$u,$e,$v){
+   self::bloquear($db,$e,$v);
+   $db->prepare("UPDATE vendas SET situacao='CANCELADA' WHERE empresa_id=? AND id=?")->execute([$e,$v]);
+   Permissoes::auditar($db,$u,'vendas.rascunho.cancelar',json_encode([$e,$v],JSON_THROW_ON_ERROR));
+  });
  }
 }
