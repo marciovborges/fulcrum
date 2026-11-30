@@ -143,6 +143,24 @@ $q=$db->prepare("INSERT INTO baixas_financeiras(empresa_id,parcela_id,conta_id,d
 $q->execute([$parcelaDespesa,$baixaDespesa]);
 $f=$fechamento::consultar($central,1,1,1,'2026-01');
 conferir($f['baixas']===0,'Baixa estornada nao exige comprovante');
+// Exportação real: conteúdo, manifesto e exclusão de documentos arquivados.
+$pacote=\Fulcrum\Modulos\Financeiro\Servicos\PacoteContabil::class;
+$arquivo=$pacote::gerar($central,1,1,1,'2026-01');
+$zip=new ZipArchive();
+try{
+ conferir($zip->open($arquivo)===true,'Abertura ZIP');
+ $manifesto=json_decode($zip->getFromName('manifesto.json'),true,512,JSON_THROW_ON_ERROR);
+ conferir($manifesto['empresa']===1&&$manifesto['competencia']==='2026-01','Identidade do pacote');
+ conferir(count($manifesto['documentos'])===1,'Somente documento ativo');
+ $doc=$manifesto['documentos'][0];
+ conferir($doc['tipo']==='NOTA_FISCAL'&&$zip->getFromName($doc['arquivo'])==='x','Conteudo fiscal');
+ conferir(hash('sha256',$zip->getFromName($doc['arquivo']))===$doc['sha256'],'Integridade do manifesto');
+ $csv=$zip->getFromName('relacao-despesas.csv');
+ conferir(is_string($csv)&&str_contains($csv,'Despesa janeiro')&&!str_contains($csv,'Outra empresa')&&!str_contains($csv,'Cancelada'),'Escopo CSV');
+}finally{$zip->close();unlink($arquivo);}
+$db->exec("UPDATE financeiro_documentos SET sha256=REPEAT('0',64) WHERE titulo_id=".$titulo." AND tipo='NOTA_FISCAL'");
+try{$arquivo=$pacote::gerar($central,1,1,1,'2026-01');unlink($arquivo);throw new RuntimeException('Documento corrompido aceito');}catch(DomainException $e){conferir(str_contains($e->getMessage(),'integridade'),'Erro de integridade esperado');}
+$db->exec("UPDATE financeiro_documentos SET sha256=SHA2(conteudo,256) WHERE titulo_id=".$titulo." AND tipo='NOTA_FISCAL'");
 $f=$fechamento::consultar($central,1,1,1,'2026-03');
 conferir($f['linhas']===[]&&(string)$f['total']==='0.00','Fechamento vazio');
 try{$fechamento::consultar($central,1,1,2,'2026-01');throw new RuntimeException('Fechamento sem permissao');}catch(DomainException $e){}
