@@ -30,3 +30,12 @@ $i=\Fulcrum\Modulos\Estoque\Servicos\ValoresComerciais::indicadores(array_replac
 if($i['margem_bruta_percentual']!==null||$i['markup_percentual']!=='-100.0000')throw new RuntimeException('Preço zero incorreto');
 $i=\Fulcrum\Modulos\Estoque\Servicos\ValoresComerciais::indicadores(array_replace($baseIndicadores,['custo_aquisicao'=>'0','despesas_acessorias'=>'0','outras_despesas'=>'0']));
 if($i['markup_fator']!==null||$i['margem_bruta_percentual']!=='100.0000')throw new RuntimeException('Custo zero incorreto');
+
+ // Transferências conservam a quantidade total, inclusive com frações.
+ foreach([['10.0000','2.0000','3.2500','6.7500','5.2500'],['0.0001','0.0000','0.0001','0.0000','0.0001']] as [$origem,$destino,$q,$so,$sd]){
+  $a=P::calcular($origem,$q,false,false);
+  $b=P::calcular($destino,$q,true,false);
+  if($a!==$so||$b!==$sd||P::unidades($a)+P::unidades($b)!==P::unidades($origem)+P::unidades($destino))throw new RuntimeException('Transferência não conserva saldo.');
+  if(P::calcular($a,$q,true,false)!==$origem||P::calcular($b,$q,false,false)!==$destino)throw new RuntimeException('Compensação incorreta.');
+ }
+ echo "Conservacao e compensacao de saldos OK\n";
