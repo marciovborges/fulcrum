@@ -70,3 +70,20 @@ dialog.janela-sobreposta::backdrop{background:rgba(15,28,42,.62);}
 .janela-sobreposta .janela-fechar{background:#2d506e;color:#fff;width:auto;}
 .janela-sobreposta button:focus-visible,.ajuda-abrir:focus-visible{outline:2px solid #b7791f;outline-offset:3px;}
 @media print{.ajuda-contextual{display:none!important;}}
+
+/* Padrão transversal de tabelas e obrigatoriedade. */
+@media screen {
+ table thead th {background:#2d506e;color:#fff;}
+ table tbody tr:nth-child(odd) {background:#fff;}
+ table tbody tr:nth-child(even) {background:#e8eff5;}
+ table tbody tr:hover,table tbody tr:focus-within {background:#d3e1ed;}
+ table tbody td {padding:6px 8px;vertical-align:middle;}
+ .tabela-rolagem {max-width:100%;overflow-x:auto;}
+}
+.campo-obrigatorio-marca {color:#b42318;font-weight:700;margin-inline-start:.25em;}
+.legenda-obrigatorios {font-size:.875rem;margin:0 0 .5rem;}
+.campo-validacao-invalida {outline:2px solid #b42318;outline-offset:1px;}
+.acao-icone {display:inline-flex;align-items:center;justify-content:center;min-width:32px;min-height:32px;padding:4px;color:#2d506e;background:transparent;border:1px solid transparent;border-radius:4px;}
+.acao-icone:hover,.acao-icone:focus-visible {background:#d3e1ed;outline:2px solid #2d506e;}
+.acao-icone svg {width:18px;height:18px;pointer-events:none;}
+.acoes-registro {display:flex;align-items:center;gap:4px;flex-wrap:nowrap;}

@@ -66,3 +66,46 @@ document.querySelectorAll('.ajuda-contextual').forEach(function(bloco){
  janela.querySelectorAll('.janela-fechar').forEach(function(b){b.addEventListener('click',function(){janela.close();});});
  janela.addEventListener('close',function(){abrir.focus();});
 });
+
+ // Identificação transversal de campos obrigatórios, inclusive alterações dinâmicas.
+ (() => {
+ const seletor = 'input:not([type="hidden"]),select,textarea';
+ const atualizar = () => {
+   document.querySelectorAll('label').forEach(rotulo => {
+     const campo = rotulo.control;
+     const obrigatorio = campo && campo.matches(seletor) && campo.required && !campo.disabled;
+     const marca = rotulo.querySelector(':scope > .campo-obrigatorio-marca');
+     if (obrigatorio && !marca) {
+       const nova = document.createElement('span');
+       nova.className = 'campo-obrigatorio-marca';
+       nova.setAttribute('aria-hidden','true');
+       nova.textContent = '*';
+       const primeiro = Array.from(rotulo.childNodes).find(n => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
+       if (primeiro) primeiro.after(nova);
+       else if (rotulo.contains(campo)) campo.before(nova);
+       else rotulo.append(nova);
+     } else if (!obrigatorio && marca) marca.remove();
+   });
+   document.querySelectorAll('form').forEach(form => {
+     const obrigatorio = Array.from(form.elements).some(c => c.matches(seletor) && c.required && !c.disabled);
+     const legenda = form.querySelector(':scope > .legenda-obrigatorios');
+     if (obrigatorio && !legenda) {
+       const p = document.createElement('p');
+       p.className = 'legenda-obrigatorios';
+       const marca = document.createElement('span');
+       marca.className = 'campo-obrigatorio-marca';
+       marca.textContent = '*';
+       p.append(marca, ' Campos de preenchimento obrigatório.');
+       form.prepend(p);
+     } else if (!obrigatorio && legenda) legenda.remove();
+   });
+ };
+ document.addEventListener('invalid', e => {
+   if (e.target.matches(seletor)) e.target.classList.add('campo-validacao-invalida');
+ }, true);
+ for (const evento of ['input','change']) document.addEventListener(evento, e => {
+   if (e.target.matches(seletor) && e.target.validity.valid) e.target.classList.remove('campo-validacao-invalida');
+ });
+ atualizar();
+ new MutationObserver(atualizar).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['required','disabled','for','id']});
+ })();
