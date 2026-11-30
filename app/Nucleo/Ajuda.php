@@ -55,8 +55,14 @@ final class Ajuda {
   $e=static fn(string $v):string=>htmlspecialchars($v,ENT_QUOTES,'UTF-8');
   if($rota==='/comercial/contratos'){
    $secao=$_GET['secao']??'consulta';
-   $indices=['consulta'=>[0,1,4,5,6,7,8,9],'novo'=>[3,6],'comerciais'=>[0,2],'financeiros'=>[0,2],'feriados'=>[3]];
-   if(is_string($secao)&&isset($indices[$secao]))$texto=array_intersect_key($texto,array_flip($indices[$secao]));
+   $secoes=[
+    'novo'=>['Novo contrato',[$texto[3],$texto[6]]],
+    'comerciais'=>['Indicadores comerciais',[['Carteira','Selecione uma empresa ou consolide as empresas autorizadas. Consulte contratos ativos vigentes, suspensos, próximos do término e receitas nominais mensais e anuais. Valores nominais não representam recebimentos.']]],
+    'financeiros'=>['Indicadores financeiros',[['Cobertura','Selecione uma empresa ou consolide empresas com autorização comercial e financeira.'],['Valores','Consulte principal em aberto, vencido e títulos não cancelados por competência nos últimos 12 meses. A série reflete a posição atual, não um histórico congelado.']]],
+    'feriados'=>['Feriados',[['Calendário','Selecione a empresa. Cadastre data e descrição ou remova um feriado pelo ícone de ação, confirmando na janela. Alterações afetam somente cobranças futuras ainda não emitidas.']]]
+   ];
+   if(is_string($secao)&&isset($secoes[$secao]))[$nome,$texto]=$secoes[$secao];
+   else $texto=array_intersect_key($texto,array_flip([0,1,4,5,6,7,8,9]));
   }
   $corpo='';
   if(is_array($texto)){

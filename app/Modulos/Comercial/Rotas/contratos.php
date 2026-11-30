@@ -90,13 +90,20 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  }
  if($secao==='feriados'){
  $q=$db->prepare('SELECT data,descricao FROM feriados_empresas WHERE empresa_id=? AND data>=? ORDER BY data LIMIT 366');$q->execute([$e,date('Y-01-01')]);
- $h.='<details class="painel"><summary>Calendário de feriados da empresa</summary><p>Feriados cadastrados a partir do início deste ano. Vencimentos são deslocados para o próximo dia útil.</p>';
- foreach($q->fetchAll(PDO::FETCH_ASSOC) as $x){
- $h.='<p>'.$esc($x['data']).' — '.$esc($x['descricao']).'</p>';
- if($editar)$h.=$form('feriado_remover').'<input type="hidden" name="data" value="'.$esc($x['data']).'"><button>Remover feriado</button></form>';
- }
+ $h.='<section class="painel"><h3>Calendário de feriados da empresa</h3><p>Feriados cadastrados a partir do início deste ano. Vencimentos são deslocados para o próximo dia útil.</p>';
+ $janelas='';
  if($editar)$h.=$form('feriado_salvar').'<label>Data<input type="date" name="data" required></label><label>Descrição<input name="descricao" maxlength="150" required></label><button>Salvar feriado</button></form>';
- $h.='</details>';
+ $h.='<div class="tabela-rolagem"><table><thead><tr><th>Data</th><th>Descrição</th><th>Ações</th></tr></thead><tbody>';
+ foreach($q->fetchAll(PDO::FETCH_ASSOC) as $x){
+ $janela='feriado-'.$e.'-'.$esc($x['data']);
+ $h.='<tr><td>'.$esc($x['data']).'</td><td>'.$esc($x['descricao']).'</td><td>';
+ if($editar){
+ $h.='<button type="button" class="acao-icone" data-icone="cancelar" data-janela="'.$janela.'" title="Remover feriado" aria-label="Remover feriado" aria-haspopup="dialog">Remover feriado</button>';
+ $janelas.='<dialog id="'.$janela.'" class="janela-sobreposta" aria-labelledby="'.$janela.'-titulo"><header class="janela-sobreposta-cabecalho"><h3 id="'.$janela.'-titulo">Remover feriado</h3><button type="button" class="janela-fechar" aria-label="Fechar">×</button></header><section class="janela-sobreposta-corpo"><p>Confirme a remoção de '.$esc($x['data']).' — '.$esc($x['descricao']).'.</p>'.$form('feriado_remover').'<input type="hidden" name="data" value="'.$esc($x['data']).'"><button>Confirmar remoção</button></form></section></dialog>';
+ }
+ $h.='</td></tr>';
+ }
+ $h.='</tbody></table></div></section>'.$janelas;
 
  pagina($titulos[$secao],$h);return;}
  $campos=static function(array $v)use($db,$e,$esc):string{
