@@ -19,7 +19,9 @@ final class Produtos {
     public static function salvar(PDO $central,int $u,int $org,int $empresa,int $id,array $dados): int {
         $db=self::contexto($central,$u,$org,$empresa,'estoque.editar');
         if(!Permissoes::organizacao($central,$u,$org))throw new DomainException('Cadastro compartilhado exige administração da organização.');
-        $nome=trim((string)($dados['nome']??''));
+        $nome=$dados['nome']??'';
+        if(!is_string($nome))throw new DomainException('Nome inválido.');
+        $nome=trim($nome);
         $tipo=$dados['tipo']??'';
         $unidade=filter_var($dados['unidade_id']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
         $grupo=filter_var($dados['grupo_id']??0,FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);
@@ -27,7 +29,7 @@ final class Produtos {
         $campos=['nome'=>$nome,'tipo'=>$tipo,'unidade_id'=>$unidade,'grupo_id'=>$grupo?:null];
         foreach(['codigo_referencia'=>80,'codigo_barras'=>50,'marca'=>100,'modelo'=>100,'descricao'=>16000,'observacoes'=>16000] as $campo=>$limite){
             $v=$dados[$campo]??'';if(!is_string($v)||mb_strlen($v)>$limite)throw new DomainException('Campo inválido: '.$campo);
-            $campos[$campo]=trim($v)?:null;
+            $v=trim($v);$campos[$campo]=$v===''?null:$v;
         }
         $db->beginTransaction();
         try {
