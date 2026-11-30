@@ -21,9 +21,7 @@ $r->adicionar('GET','/financeiro/fechamento',static function():void{
  $d=FechamentoContabil::consultar($c,$u,$o,$e,$mes);
  if(($_GET['formato']??'')==='csv'){
  header('X-Content-Type-Options: nosniff');header('Content-Type: text/csv; charset=UTF-8');header('Content-Disposition: attachment; filename="despesas-'.$e.'-'.$mes.'.csv"');header('Cache-Control: private, no-store');
- $f=fopen('php://output','w');fwrite($f,"\xEF\xBB\xBF");
- fputcsv($f,['ID','Competência','Emissão','Fornecedor','Descrição','Documento','Valor','Anexos','Notas fiscais','Baixas sem comprovante'],';','"','');
- foreach($d['linhas'] as $l)fputcsv($f,[$l['id'],$l['data_competencia'],$l['data_emissao'],FechamentoContabil::csvCampo($l['pessoa']),FechamentoContabil::csvCampo($l['descricao']),FechamentoContabil::csvCampo((string)$l['documento']),str_replace('.',',',$l['valor']),$l['anexos'],$l['fiscais'],$l['baixas_sem_comprovante']],';','"','');
+ $f=fopen('php://output','w');FechamentoContabil::escreverCsv($f,$d);
  fclose($f);exit;
  }
  $esc=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
