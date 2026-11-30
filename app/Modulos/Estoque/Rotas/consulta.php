@@ -34,6 +34,37 @@ $r->adicionar('GET','/estoque/consulta',static function():void{
  $campos=match($sec){'tabelas_precos','grupos','locais'=>['id'=>'Código','nome'=>'Nome','ativo'=>'Ativo'],'unidades'=>['id'=>'Código','nome'=>'Nome','sigla'=>'Sigla','ativo'=>'Ativo'],'posicao'=>['id'=>'Código','nome'=>'Produto','saldo'=>'Saldo','estoque_minimo'=>'Mínimo','estoque_maximo'=>'Máximo','ativo'=>'Ativo'],'produtos'=>['id'=>'Código','nome'=>'Produto','preco_varejo'=>'Preço (R$)','ativo'=>'Ativo'],'grupos_servicos'=>['id'=>'Código','nome'=>'Grupo','ativo'=>'Ativo'],'servicos'=>['id'=>'Código','nome'=>'Serviço','preco'=>'Preço (R$)','ativo'=>'Ativo','comercializavel_pdv'=>'PDV']};
  $editar=false;
  if($sec==='posicao'){
+ $ph=filter_var($_GET['historico']??0,FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);
+ $antes=filter_var($_GET['antes']??0,FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);
+ $aposLocal=filter_var($_GET['apos_local']??0,FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);
+ if($ph===false||$antes===false||$aposLocal===false)throw new DomainException('Filtro inválido.');
+ $h.='<form method="get"><input type="hidden" name="secao" value="posicao"><input type="hidden" name="empresa" value="'.$id.'"><label>Código do produto<input type="number" name="historico" min="1" required value="'.$e($ph?:'').'"></label><button>Consultar histórico e locais</button></form>';
+ if($ph){
+ $ps=Produtos::listar($c,$u,$o,$id,$ph-1);
+ if(!$ps||(int)$ps[0]['id']!==$ph)throw new DomainException('Produto indisponível.');
+ $h.='<section class="painel"><h3>Saldos por local — '.$e($ps[0]['nome']).'</h3><table><thead><tr><th>Código</th><th>Local</th><th>Saldo</th><th>Ativo</th></tr></thead><tbody>';
+ $ls=Consultas::locais($c,$u,$o,$id,$ph,$aposLocal);
+ foreach($ls as $a)$h.='<tr><td>'.(int)$a['id'].'</td><td>'.$e($a['nome']).'</td><td>'.$e($a['saldo']).'</td><td>'.($a['ativo']?'Sim':'Não').'</td></tr>';
+ $h.='</tbody></table>';
+ if(count($ls)===200)$h.='<a href="/estoque/consulta?secao=posicao&amp;empresa='.$id.'&amp;historico='.$ph.'&amp;antes='.$antes.'&amp;apos_local='.(int)end($ls)['id'].'">Próximos locais</a>';
+ $h.='<h3>Histórico de movimentações</h3><div class="tabela-rolagem"><table><thead><tr>';
+ $cols=['id'=>'Código','local_nome'=>'Local','tipo'=>'Tipo','quantidade'=>'Quantidade','motivo'=>'Motivo','usuario_id'=>'Usuário','transferencia_id'=>'Transferência','original_id'=>'Original','compensacao_id'=>'Estorno'];
+ foreach($cols as $rotulo)$h.='<th>'.$e($rotulo).'</th>';
+ $h.='</tr></thead><tbody>';
+ $ms=Consultas::historico($c,$u,$o,$id,$ph,$antes);
+ foreach($ms as $m){$h.='<tr>';foreach($cols as $k=>$rotulo)$h.='<td>'.$e($m[$k]??'—').'</td>';$h.='</tr>';}
+ $h.='</tbody></table></div>';
+ if(!$ms)$h.='<p>Nenhuma movimentação encontrada.</p>';
+ if(count($ms)===200)$h.='<a href="/estoque/consulta?secao=posicao&amp;empresa='.$id.'&amp;historico='.$ph.'&amp;apos_local='.$aposLocal.'&amp;antes='.(int)end($ms)['id'].'">Movimentações anteriores</a>';
+ $h.='</section>';
+ }
+ [$dbConf,$empConf]=CadastrosBasicos::contexto($c,$u,$o,'estoque.configurar');
+ if(in_array($id,array_map('intval',array_column($empConf,'id')),true)){
+ $neg=\Fulcrum\Modulos\Estoque\Servicos\Configuracoes::permiteNegativo($dbConf,$id);
+ $h.='<section class="painel"><h3>Política de saldo negativo</h3><form method="post" action="/estoque/configuracao"><input type="hidden" name="csrf" value="'.$e(\Fulcrum\Nucleo\ProtecaoCsrf::token()).'"><input type="hidden" name="empresa" value="'.$id.'"><label>Permitir saldo negativo<select name="permitir"><option value="0"'.(!$neg?' selected':'').'>Não</option><option value="1"'.($neg?' selected':'').'>Sim</option></select></label><button>Salvar política</button></form></section>';
+ }
+ }
+ if($sec==='posicao'){
  [, $movEmp]=CadastrosBasicos::contexto($c,$u,$o,'estoque.movimentar');
  if(in_array($id,array_map('intval',array_column($movEmp,'id')),true)){
  $csrf=$e(\Fulcrum\Nucleo\ProtecaoCsrf::token());
@@ -360,4 +391,19 @@ $r->adicionar('POST','/estoque/movimentos',static function():void{
  ir('/estoque/consulta?secao=posicao&empresa='.$empresa);
  }catch(DomainException $x){http_response_code(400);pagina('Operação recusada','<p>'.htmlspecialchars($x->getMessage(),ENT_QUOTES,'UTF-8').'</p><a href="/estoque/consulta">Voltar</a>');}
  catch(Throwable $x){error_log('[Fulcrum] Falha na movimentação de estoque');http_response_code(409);pagina('Operação não concluída','<a href="/estoque/consulta">Voltar</a>');}
+});
+
+$r->adicionar('POST','/estoque/configuracao',static function():void{
+ if(!Autenticacao::autenticado()){http_response_code(401);return;}
+ if(Ambiente::obter('ESTOQUE_HABILITADO','false')!=='true'){http_response_code(404);return;}
+ if(!\Fulcrum\Nucleo\ProtecaoCsrf::validar(is_string($_POST['csrf']??null)?$_POST['csrf']:null)){http_response_code(403);return;}
+ try{
+ $empresa=filter_var($_POST['empresa']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+ if(!$empresa||!in_array($_POST['permitir']??null,['0','1'],true))throw new DomainException('Dados inválidos.');
+ $c=BancoDados::central();$u=(int)$_SESSION['usuario_id'];$o=(int)($_SESSION['organizacao_id']??0);
+ \Fulcrum\Modulos\Estoque\Servicos\Configuracoes::salvar($c,$u,$o,$empresa,$_POST['permitir']==='1');
+ $_SESSION['estoque_resultado']='Política de estoque atualizada.';
+ ir('/estoque/consulta?secao=posicao&empresa='.$empresa);
+ }catch(DomainException $x){http_response_code(400);pagina('Configuração recusada','<p>'.htmlspecialchars($x->getMessage(),ENT_QUOTES,'UTF-8').'</p><a href="/estoque/consulta">Voltar</a>');}
+ catch(Throwable $x){error_log('[Fulcrum] Falha na configuração de estoque');http_response_code(409);pagina('Configuração não concluída','<a href="/estoque/consulta">Voltar</a>');}
 });
