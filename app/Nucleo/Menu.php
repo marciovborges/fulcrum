@@ -38,7 +38,17 @@ final class Menu {
    foreach(self::SAAS as $k=>$v)$g['Plataforma SaaS'][$v]='/plataforma?secao='.$k;
    $g['Plataforma SaaS']+=['Provisionamento'=>'/plataforma/provisionamento','Auditoria'=>'/plataforma/auditoria'];
   }
-  return $g;
+  return self::ordenar($g);
+ }
+ private static function ordenar(array $grupos): array {
+  $comparar=static function(string $a,string $b):int {
+   $normalizar=static fn(string $v):string=>strtr(mb_strtolower($v,'UTF-8'),['á'=>'a','à'=>'a','â'=>'a','ã'=>'a','ä'=>'a','é'=>'e','ê'=>'e','è'=>'e','í'=>'i','ì'=>'i','ó'=>'o','ô'=>'o','õ'=>'o','ò'=>'o','ú'=>'u','ü'=>'u','ù'=>'u','ç'=>'c']);
+   return strnatcmp($normalizar($a),$normalizar($b))?:strcmp($a,$b);
+  };
+  uksort($grupos,$comparar);
+  foreach($grupos as &$links)uksort($links,$comparar);
+  unset($links);
+  return $grupos;
  }
  public static function ativo(string $url,string $path,array $query): bool {
   if(parse_url($url,PHP_URL_PATH)!==$path)return false;
@@ -79,7 +89,7 @@ final class Menu {
  public static function html(array $grupos,string $path,array $query): string {
   $esc=static fn($s)=>htmlspecialchars($s,ENT_QUOTES,'UTF-8');
   $h='<a class="menu-raiz" href="/"'.($path==='/'?' aria-current="page"':'').'>'.self::icone('Visão geral').'<span class="menu-texto">Visão geral</span></a>';
-  foreach($grupos as $nome=>$links){
+  foreach(self::ordenar($grupos) as $nome=>$links){
    $open=false;$sub='';
    foreach($links as $rotulo=>$url){$at=self::ativo($url,$path,$query);$open=$open||$at;$sub.='<a href="'.$esc($url).'"'.($at?' aria-current="page"':'').'>'.$esc($rotulo).'</a>';}
    $h.='<details class="menu-modulo"'.($open?' open':'').'><summary>'.self::icone($nome).'<span class="menu-texto">'.$esc($nome).'</span></summary><div class="menu-subitens">'.$sub.'</div></details>';
