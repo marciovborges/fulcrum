@@ -81,6 +81,7 @@ $r->adicionar('GET','/estoque/consulta',static function():void{
  $h.='<section class="painel"><h3>Estorno individual</h3>'.$inicio.'<input type="hidden" name="acao" value="estornar"><label>Código do movimento original<input type="number" name="original" min="1" required></label>'.$fim.'</section>';
  $h.='<section class="painel"><h3>Estorno de transferência</h3>'.$inicio.'<input type="hidden" name="acao" value="estornar_transferencia"><label>Código da transferência<input type="number" name="original" min="1" required></label>'.$dest.$fim.'</section>';
  $h.='<section class="painel"><h3>Inventário individual</h3>'.$inicio.'<input type="hidden" name="acao" value="inventariar">'.$produto.$local.'<label>Saldo esperado<input type="number" name="esperado" step="0.0001" required></label><label>Quantidade contada<input type="number" name="contado" min="0" step="0.0001" required></label>'.$fim.'</section>';
+ $h.='<section class="painel"><h3>Inventário em lote</h3>'.$inicio.'<input type="hidden" name="acao" value="inventariar_lote"><p>Até 200 itens. Uma linha por produto e local: produto;local;saldo esperado;quantidade contada. Use ponto decimal.</p><label>Itens<textarea name="itens" required maxlength="30000" rows="8" placeholder="12;3;10.0000;9.0000"></textarea></label>'.$fim.'</section>';
  }
  }
  if($sec==='tabelas_precos'){
@@ -380,7 +381,23 @@ $r->adicionar('POST','/estoque/movimentos',static function():void{
  $c=BancoDados::central();$u=(int)$_SESSION['usuario_id'];$o=(int)($_SESSION['organizacao_id']??0);
  [, $emp]=CadastrosBasicos::contexto($c,$u,$o,'estoque.consultar');
  if(!in_array($empresa,array_map('intval',array_column($emp,'id')),true))throw new DomainException('Empresa não autorizada.');
+ $lote=static function()use($texto):array{
+ $linhas=preg_split('/\r\n|\n|\r/',trim($texto('itens')));
+ if(count($linhas)>200)throw new DomainException('Limite de 200 itens.');
+ $itens=[];
+ foreach($linhas as $linha){
+ $partes=array_map('trim',explode(';',$linha));
+ if(count($partes)!==4)throw new DomainException('Informe produto;local;esperado;contado.');
+ [$p,$l,$e,$q]=$partes;
+ $p=filter_var($p,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+ $l=filter_var($l,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+ if(!$p||!$l)throw new DomainException('Código inválido no inventário.');
+ $itens[]=['produto'=>$p,'local'=>$l,'esperado'=>$e,'contado'=>$q];
+ }
+ return $itens;
+ };
  $resultado=match($acao){
+ 'inventariar_lote'=>\Fulcrum\Modulos\Estoque\Servicos\Movimentos::inventariarLote($c,$u,$o,$empresa,$lote(),$motivo),
  'registrar'=>\Fulcrum\Modulos\Estoque\Servicos\Movimentos::registrar($c,$u,$o,$empresa,$inteiro('produto'),$inteiro('local'),$texto('tipo'),$texto('quantidade'),$motivo),
  'transferir'=>\Fulcrum\Modulos\Estoque\Servicos\Movimentos::transferir($c,$u,$o,$empresa,$inteiro('produto'),$inteiro('local'),$inteiro('destino'),$texto('quantidade'),$motivo,$inteiro('empresa_destino')),
  'estornar'=>\Fulcrum\Modulos\Estoque\Servicos\Movimentos::estornar($c,$u,$o,$empresa,$inteiro('original'),$motivo),
