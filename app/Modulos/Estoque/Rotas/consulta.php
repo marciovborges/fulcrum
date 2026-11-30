@@ -7,6 +7,7 @@ use Fulcrum\Modulos\Financeiro\Servicos\CadastrosBasicos;
 use Fulcrum\Modulos\Estoque\Servicos\Consultas;
 use Fulcrum\Modulos\Estoque\Servicos\Auxiliares;
 use Fulcrum\Modulos\Estoque\Servicos\Produtos;
+use Fulcrum\Modulos\Estoque\Servicos\TabelasPrecos;
 use Fulcrum\Modulos\Estoque\Servicos\Servicos;
 $r->adicionar('GET','/estoque/consulta',static function():void{
  if(!Autenticacao::autenticado())ir('/login');
@@ -16,7 +17,7 @@ $r->adicionar('GET','/estoque/consulta',static function():void{
  [, $emp]=CadastrosBasicos::contexto($c,$u,$o,'estoque.consultar');
  if(!$emp){http_response_code(403);return;}
  $e=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
- $sec=$_GET['secao']??'posicao';$titulos=['posicao'=>'Posição de estoque','produtos'=>'Produtos','servicos'=>'Serviços','grupos_servicos'=>'Grupos de serviços','grupos'=>'Grupos de produtos','unidades'=>'Unidades de medida','locais'=>'Locais de estoque'];
+ $sec=$_GET['secao']??'posicao';$titulos=['posicao'=>'Posição de estoque','produtos'=>'Produtos','servicos'=>'Serviços','grupos_servicos'=>'Grupos de serviços','grupos'=>'Grupos de produtos','unidades'=>'Unidades de medida','locais'=>'Locais de estoque','tabelas_precos'=>'Tabelas de preços'];
  if(!is_string($sec)||!isset($titulos[$sec]))throw new DomainException('Seção inválida.');
  $id=filter_var($_GET['empresa']??$emp[0]['id'],FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
  $apos=filter_var($_GET['apos']??0,FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);
@@ -28,9 +29,28 @@ $r->adicionar('GET','/estoque/consulta',static function():void{
  $h.='</select></label>';
  if($sec==='posicao'){$h.='<label>Filtro<select name="filtro">';foreach($filtros as $k=>$v)$h.='<option value="'.$e($k).'"'.($k===$filtro?' selected':'').'>'.$e($v).'</option>';$h.='</select></label>';}
  $h.='<button>Consultar</button></form>';
- $linhas=match($sec){'posicao'=>Consultas::posicao($c,$u,$o,$id,$filtro,$apos),'produtos'=>Produtos::listar($c,$u,$o,$id,$apos),'servicos'=>Servicos::listar($c,$u,$o,$id,$apos),'grupos_servicos'=>Servicos::grupos($c,$u,$o,$id,$apos),default=>Auxiliares::listar($c,$u,$o,$id,$sec,$apos)};
- $campos=match($sec){'grupos','locais'=>['id'=>'Código','nome'=>'Nome','ativo'=>'Ativo'],'unidades'=>['id'=>'Código','nome'=>'Nome','sigla'=>'Sigla','ativo'=>'Ativo'],'posicao'=>['id'=>'Código','nome'=>'Produto','saldo'=>'Saldo','estoque_minimo'=>'Mínimo','estoque_maximo'=>'Máximo','ativo'=>'Ativo'],'produtos'=>['id'=>'Código','nome'=>'Produto','preco_varejo'=>'Preço (R$)','ativo'=>'Ativo'],'grupos_servicos'=>['id'=>'Código','nome'=>'Grupo','ativo'=>'Ativo'],'servicos'=>['id'=>'Código','nome'=>'Serviço','preco'=>'Preço (R$)','ativo'=>'Ativo','comercializavel_pdv'=>'PDV']};
+ $linhas=match($sec){'posicao'=>Consultas::posicao($c,$u,$o,$id,$filtro,$apos),'produtos'=>Produtos::listar($c,$u,$o,$id,$apos),'servicos'=>Servicos::listar($c,$u,$o,$id,$apos),'grupos_servicos'=>Servicos::grupos($c,$u,$o,$id,$apos),'tabelas_precos'=>TabelasPrecos::listar($c,$u,$o,$id,$apos),default=>Auxiliares::listar($c,$u,$o,$id,$sec,$apos)};
+ $campos=match($sec){'tabelas_precos','grupos','locais'=>['id'=>'Código','nome'=>'Nome','ativo'=>'Ativo'],'unidades'=>['id'=>'Código','nome'=>'Nome','sigla'=>'Sigla','ativo'=>'Ativo'],'posicao'=>['id'=>'Código','nome'=>'Produto','saldo'=>'Saldo','estoque_minimo'=>'Mínimo','estoque_maximo'=>'Máximo','ativo'=>'Ativo'],'produtos'=>['id'=>'Código','nome'=>'Produto','preco_varejo'=>'Preço (R$)','ativo'=>'Ativo'],'grupos_servicos'=>['id'=>'Código','nome'=>'Grupo','ativo'=>'Ativo'],'servicos'=>['id'=>'Código','nome'=>'Serviço','preco'=>'Preço (R$)','ativo'=>'Ativo','comercializavel_pdv'=>'PDV']};
  $editar=false;
+ if($sec==='tabelas_precos'){
+ [, $edT]=CadastrosBasicos::contexto($c,$u,$o,'estoque.editar');
+ $editar=in_array($id,array_map('intval',array_column($edT,'id')),true);
+ $codigo=filter_var($_GET['editar']??0,FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);
+ $produto=filter_var($_GET['produto']??0,FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);
+ if($codigo===false||$produto===false)throw new DomainException('Código inválido.');
+ $v=['nome'=>'','ativo'=>1];
+ if($codigo){$ls=TabelasPrecos::listar($c,$u,$o,$id,$codigo-1);if(!$ls||(int)$ls[0]['id']!==$codigo)throw new DomainException('Tabela inexistente.');$v=$ls[0];}
+ $csrf=$e(\Fulcrum\Nucleo\ProtecaoCsrf::token());
+ if($editar){
+ $h.='<section class="painel"><h3>'.($codigo?'Editar tabela':'Nova tabela').'</h3><form method="post" action="/estoque/tabelas-precos"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="empresa" value="'.$id.'"><input type="hidden" name="id" value="'.$codigo.'"><input type="hidden" name="acao" value="salvar"><label>Nome<input name="nome" required maxlength="150" value="'.$e($v['nome']).'"></label><label>Ativo<select name="ativo"><option value="1"'.($v['ativo']?' selected':'').'>Sim</option><option value="0"'.(!$v['ativo']?' selected':'').'>Não</option></select></label><button>Salvar tabela</button></form><a href="/estoque/consulta?secao=tabelas_precos&amp;empresa='.$id.'">Nova tabela / cancelar</a></section>';
+ }
+ $h.='<section class="painel"><h3>Consultar preço efetivo</h3><form method="get"><input type="hidden" name="secao" value="tabelas_precos"><input type="hidden" name="empresa" value="'.$id.'"><label>Código da tabela (0 = varejo)<input type="number" name="editar" min="0" required value="'.$codigo.'"></label><label>Código do produto<input type="number" name="produto" min="1" required value="'.$e($produto?:'').'"></label><button>Consultar</button></form>';
+ if($produto){$preco=TabelasPrecos::consultar($c,$u,$o,$id,$produto,$codigo?:null);$h.='<p>Preço efetivo: R$ '.$e($preco).'</p>';}
+ if($editar&&$codigo&&$v['ativo']){
+ $h.='<h3>Definir preço específico</h3><form method="post" action="/estoque/tabelas-precos"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="empresa" value="'.$id.'"><input type="hidden" name="id" value="'.$codigo.'"><input type="hidden" name="acao" value="definir"><label>Código do produto<input type="number" name="produto" min="1" required value="'.$e($produto?:'').'"></label><label>Preço específico (R$)<input type="number" name="preco" min="0" step="0.01" required></label><button>Definir preço</button><button name="remover" value="1" formnovalidate>Remover preço específico</button></form><p>Sem preço específico, utiliza-se o preço de varejo.</p>';
+ }
+ $h.='</section>';
+ }
  if($sec==='produtos'){
  $pf=filter_var($_GET['fornecedores']??0,FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);
  $af=filter_var($_GET['apos_fornecedor']??0,FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);
@@ -76,9 +96,9 @@ $r->adicionar('GET','/estoque/consulta',static function():void{
  $h.='<form method="get"><input type="hidden" name="secao" value="produtos"><input type="hidden" name="empresa" value="'.$id.'"><label>Código do produto para editar valores<input type="number" name="valores" min="1" required></label><button>Editar valores</button></form>';
  }
  }
- if(in_array($sec,['produtos','posicao','grupos','unidades','locais'],true)){
+ if(in_array($sec,['produtos','posicao','grupos','unidades','locais','tabelas_precos'],true)){
  $h.='<p>';
- foreach(['produtos'=>'Produtos','posicao'=>'Posição','grupos'=>'Grupos','unidades'=>'Unidades','locais'=>'Locais'] as $k=>$rotulo)$h.='<a href="/estoque/consulta?secao='.$k.'&amp;empresa='.$id.'">'.$rotulo.'</a> &nbsp; ';
+ foreach(['produtos'=>'Produtos','posicao'=>'Posição','grupos'=>'Grupos','unidades'=>'Unidades','locais'=>'Locais','tabelas_precos'=>'Tabelas de preços'] as $k=>$rotulo)$h.='<a href="/estoque/consulta?secao='.$k.'&amp;empresa='.$id.'">'.$rotulo.'</a> &nbsp; ';
  $h.='</p>';
  }
  if(in_array($sec,['grupos','unidades','locais'],true)){
@@ -270,4 +290,30 @@ $r->adicionar('POST','/estoque/fornecedores',static function():void{
  ir('/estoque/consulta?secao=produtos&empresa='.$ids['empresa'].'&fornecedores='.$ids['produto']);
  }catch(DomainException $x){http_response_code(400);pagina('Fornecedor recusado','<p>'.htmlspecialchars($x->getMessage(),ENT_QUOTES,'UTF-8').'</p><a href="/estoque/consulta?secao=produtos">Voltar</a>');}
  catch(Throwable $x){error_log('[Fulcrum] Falha no fornecedor do produto');http_response_code(409);pagina('Cadastro não concluído','<a href="/estoque/consulta?secao=produtos">Voltar</a>');}
+});
+
+$r->adicionar('POST','/estoque/tabelas-precos',static function():void{
+ if(!Autenticacao::autenticado()){http_response_code(401);return;}
+ if(Ambiente::obter('ESTOQUE_HABILITADO','false')!=='true'){http_response_code(404);return;}
+ if(!\Fulcrum\Nucleo\ProtecaoCsrf::validar(is_string($_POST['csrf']??null)?$_POST['csrf']:null)){http_response_code(403);return;}
+ try{
+ $empresa=filter_var($_POST['empresa']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+ $codigo=filter_var($_POST['id']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);
+ if(!$empresa||$codigo===false)throw new DomainException('Dados inválidos.');
+ $c=BancoDados::central();$u=(int)$_SESSION['usuario_id'];$o=(int)($_SESSION['organizacao_id']??0);
+ [, $emp]=CadastrosBasicos::contexto($c,$u,$o,'estoque.consultar');
+ if(!in_array($empresa,array_map('intval',array_column($emp,'id')),true))throw new DomainException('Empresa não autorizada.');
+ $acao=$_POST['acao']??null;
+ if($acao==='salvar'){
+ if(!is_string($_POST['nome']??null)||!in_array($_POST['ativo']??null,['0','1'],true))throw new DomainException('Dados inválidos.');
+ $codigo=TabelasPrecos::salvar($c,$u,$o,$empresa,$codigo,$_POST['nome'],$_POST['ativo']==='1');
+ }elseif($acao==='definir'){
+ $produto=filter_var($_POST['produto']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+ $remover=($_POST['remover']??null)==='1';
+ if(!$codigo||!$produto||(!$remover&&!is_string($_POST['preco']??null)))throw new DomainException('Dados inválidos.');
+ TabelasPrecos::definir($c,$u,$o,$empresa,$codigo,$produto,$remover?null:$_POST['preco']);
+ }else throw new DomainException('Ação inválida.');
+ ir('/estoque/consulta?secao=tabelas_precos&empresa='.$empresa.'&editar='.$codigo);
+ }catch(DomainException $x){http_response_code(400);pagina('Tabela recusada','<p>'.htmlspecialchars($x->getMessage(),ENT_QUOTES,'UTF-8').'</p><a href="/estoque/consulta?secao=tabelas_precos">Voltar</a>');}
+ catch(Throwable $x){error_log('[Fulcrum] Falha na tabela de preços');http_response_code(409);pagina('Cadastro não concluído','<a href="/estoque/consulta?secao=tabelas_precos">Voltar</a>');}
 });
