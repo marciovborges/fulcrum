@@ -61,8 +61,35 @@ final class Movimentos {
                 $db->prepare('INSERT INTO estoque_movimentos(empresa_id,produto_id,local_id,tipo,quantidade,usuario_id,motivo) VALUES(?,?,?,?,?,?,?)')->execute([$empresa,$produto,$local,$tipo,$quantidade,$u,$motivo]);
                 $ids[]=(int)$db->lastInsertId();
             }
+            $db->prepare('INSERT INTO estoque_transferencias(saida_id,entrada_id) VALUES(?,?)')->execute($ids);
             Permissoes::auditar($db,$u,'estoque.transferir',json_encode(['empresa'=>$empresa,'produto'=>$produto,'saida'=>$ids[0],'entrada'=>$ids[1],'origem'=>$origem,'destino'=>$destino,'anterior'=>$saldos,'novo'=>$novos],JSON_THROW_ON_ERROR));
             $db->commit();return ['saida'=>$ids[0],'entrada'=>$ids[1]];
+        }catch(\Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
+    }
+    public static function estornar(PDO $central,int $u,int $org,int $empresa,int $original,string $motivo): int {
+        $motivo=trim($motivo);
+        if($motivo===''||mb_strlen($motivo)>250)throw new DomainException('Motivo inválido.');
+        [$db,$empresas]=CadastrosBasicos::contexto($central,$u,$org,'estoque.movimentar');
+        if(!in_array($empresa,array_map('intval',array_column($empresas,'id')),true))throw new DomainException('Empresa não autorizada.');
+        $db->beginTransaction();
+        try{
+            $s=$db->prepare('SELECT id FROM empresas WHERE id=? AND ativa=1 FOR UPDATE');$s->execute([$empresa]);
+            if(!$s->fetchColumn())throw new DomainException('Empresa indisponível.');
+            $s=$db->prepare('SELECT * FROM estoque_movimentos WHERE empresa_id=? AND id=? FOR UPDATE');$s->execute([$empresa,$original]);$m=$s->fetch(PDO::FETCH_ASSOC);
+            if(!$m||!in_array($m['tipo'],['ENTRADA','SAIDA','AJUSTE_ENTRADA','AJUSTE_SAIDA'],true))throw new DomainException('Movimento não elegível para estorno individual.');
+            $s=$db->prepare('SELECT original_id FROM estoque_estornos WHERE original_id=? OR compensacao_id=?');$s->execute([$original,$original]);
+            if($s->fetchColumn())throw new DomainException('Movimento já estornado ou compensatório.');
+            $chave=[$empresa,$m['produto_id'],$m['local_id']];
+            $s=$db->prepare('SELECT quantidade FROM estoque_saldos WHERE empresa_id=? AND produto_id=? AND local_id=? FOR UPDATE');$s->execute($chave);$saldo=$s->fetchColumn();
+            if($saldo===false)throw new DomainException('Saldo inexistente.');
+            $entrada=in_array($m['tipo'],['SAIDA','AJUSTE_SAIDA'],true);
+            $novo=PoliticaSaldo::calcular((string)$saldo,(string)$m['quantidade'],$entrada,Configuracoes::permiteNegativo($db,$empresa));
+            $db->prepare('UPDATE estoque_saldos SET quantidade=? WHERE empresa_id=? AND produto_id=? AND local_id=?')->execute([$novo,...$chave]);
+            $db->prepare('INSERT INTO estoque_movimentos(empresa_id,produto_id,local_id,tipo,quantidade,usuario_id,motivo) VALUES(?,?,?,?,?,?,?)')->execute([...$chave,$entrada?'AJUSTE_ENTRADA':'AJUSTE_SAIDA',$m['quantidade'],$u,$motivo]);
+            $id=(int)$db->lastInsertId();
+            $db->prepare('INSERT INTO estoque_estornos(original_id,compensacao_id) VALUES(?,?)')->execute([$original,$id]);
+            Permissoes::auditar($db,$u,'estoque.estornar','original='.$original.' compensacao='.$id.' empresa='.$empresa.' saldo='.$saldo.'->'.$novo);
+            $db->commit();return $id;
         }catch(\Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
     }
 }

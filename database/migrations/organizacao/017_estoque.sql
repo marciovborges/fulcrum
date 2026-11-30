@@ -102,3 +102,19 @@ CREATE TABLE estoque_movimentos (
  FOREIGN KEY(empresa_id,local_id) REFERENCES estoque_locais(empresa_id,id),
  CHECK(quantidade>0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE estoque_transferencias (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ saida_id BIGINT UNSIGNED NOT NULL UNIQUE,
+ entrada_id BIGINT UNSIGNED NOT NULL UNIQUE,
+ FOREIGN KEY(saida_id) REFERENCES estoque_movimentos(id),
+ FOREIGN KEY(entrada_id) REFERENCES estoque_movimentos(id),
+ CHECK(saida_id<>entrada_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE estoque_estornos (
+ original_id BIGINT UNSIGNED PRIMARY KEY,
+ compensacao_id BIGINT UNSIGNED NOT NULL UNIQUE,
+ FOREIGN KEY(original_id) REFERENCES estoque_movimentos(id),
+ FOREIGN KEY(compensacao_id) REFERENCES estoque_movimentos(id),
+ CHECK(original_id<>compensacao_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
