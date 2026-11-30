@@ -13,7 +13,7 @@ final class Produtos {
     }
     public static function listar(PDO $central,int $u,int $org,int $empresa,int $apos=0): array {
         $db=self::contexto($central,$u,$org,$empresa,'estoque.consultar');
-        $s=$db->prepare('SELECT p.*,v.empresa_id,v.preco_varejo,v.estoque_minimo,v.estoque_maximo FROM estoque_produtos p JOIN estoque_produtos_empresas v ON v.produto_id=p.id WHERE v.empresa_id=? AND p.id>? ORDER BY p.id LIMIT 200');
+        $s=$db->prepare('SELECT p.*,v.empresa_id,v.preco_varejo,v.estoque_minimo,v.estoque_maximo,v.custo_aquisicao,v.despesas_acessorias,v.outras_despesas,v.comissao FROM estoque_produtos p JOIN estoque_produtos_empresas v ON v.produto_id=p.id WHERE v.empresa_id=? AND p.id>? ORDER BY p.id LIMIT 200');
         $s->execute([$empresa,$apos]);return $s->fetchAll(PDO::FETCH_ASSOC);
     }
     public static function detalhes(array $dados): array {
