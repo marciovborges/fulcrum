@@ -109,3 +109,19 @@ document.querySelectorAll('.ajuda-contextual').forEach(function(bloco){
  atualizar();
  new MutationObserver(atualizar).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['required','disabled','for','id']});
  })();
+
+document.querySelectorAll('[data-janela]').forEach(b=>{
+ const d=document.getElementById(b.dataset.janela);if(!d)return;
+ b.addEventListener('click',()=>d.showModal());
+ d.querySelectorAll('.janela-fechar').forEach(x=>x.addEventListener('click',()=>d.close()));
+ d.addEventListener('close',()=>b.focus());
+});
+const desenhosAcao={ver:'<circle cx="12" cy="12" r="3"/><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7Z"/>',editar:'<path d="M4 20l4-1L20 7l-4-4L4 15z"/>',anexo:'<path d="M8 13l6-6a3 3 0 014 4l-8 8a5 5 0 01-7-7l9-9"/>'};
+document.querySelectorAll('[data-icone]').forEach(a=>{
+ const desenho=desenhosAcao[a.dataset.icone];if(!desenho)return;
+ a.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+desenho+'</svg>';
+});
+document.querySelectorAll('form').forEach(f=>{
+ const arquivo=f.elements.namedItem('arquivo'),desc=f.elements.namedItem('anexo_descricao');
+ if(arquivo&&desc&&arquivo.type==='file'){const sync=()=>{desc.required=arquivo.files.length>0;};arquivo.addEventListener('change',sync);sync();}
+});

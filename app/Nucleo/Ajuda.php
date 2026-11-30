@@ -53,6 +53,11 @@ final class Ajuda {
   $rota??=(string)parse_url($_SERVER['REQUEST_URI']??'/',PHP_URL_PATH);
   [$nome,$texto]=self::TEXTOS[$rota]??[$titulo,'Ajuda específica ainda não cadastrada. Consulte as instruções da tela ou contate o suporte.'];
   $e=static fn(string $v):string=>htmlspecialchars($v,ENT_QUOTES,'UTF-8');
+  if($rota==='/comercial/contratos'){
+   $secao=$_GET['secao']??'consulta';
+   $indices=['consulta'=>[0,1,4,5,6,7,8,9],'novo'=>[3,6],'comerciais'=>[0,2],'financeiros'=>[0,2],'feriados'=>[3]];
+   if(is_string($secao)&&isset($indices[$secao]))$texto=array_intersect_key($texto,array_flip($indices[$secao]));
+  }
   $corpo='';
   if(is_array($texto)){
    foreach($texto as [$secao,$paragrafo]){

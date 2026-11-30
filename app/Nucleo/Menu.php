@@ -27,7 +27,11 @@ final class Menu {
    $g['Financeiro']=['Contas a pagar'=>'/financeiro?natureza=DESPESA','Contas a receber'=>'/financeiro?natureza=RECEITA','Disponibilidades'=>'/financeiro/disponibilidades','Fluxo de caixa'=>'/financeiro/fluxo','Extrato financeiro'=>'/financeiro/extrato','Conciliação bancária'=>'/financeiro/conciliacao','Fechamento contábil'=>'/financeiro/fechamento'];
    $g['Relatórios']=['Resultado por competência'=>'/relatorios'];
   }
-  if($comercial)$g['Comercial']=['Contratos'=>'/comercial/contratos'];
+  if($comercial){
+   $g['Cadastros']['Feriados']='/comercial/contratos?secao=feriados';
+   $g['Contratos']=['Consultar contratos'=>'/comercial/contratos?secao=consulta','Novo contrato'=>'/comercial/contratos?secao=novo','Indicadores comerciais'=>'/comercial/contratos?secao=comerciais'];
+   if($fin)$g['Contratos']['Indicadores financeiros']='/comercial/contratos?secao=financeiros';
+  }
   if($plataforma){
    foreach(self::SAAS as $k=>$v)$g['Plataforma SaaS'][$v]='/plataforma?secao='.$k;
    $g['Plataforma SaaS']+=['Provisionamento'=>'/plataforma/provisionamento','Auditoria'=>'/plataforma/auditoria'];
@@ -37,7 +41,7 @@ final class Menu {
  public static function ativo(string $url,string $path,array $query): bool {
   if(parse_url($url,PHP_URL_PATH)!==$path)return false;
   parse_str((string)parse_url($url,PHP_URL_QUERY),$q);
-  foreach($q as $k=>$v)if(($query[$k]??($k==='natureza'?'DESPESA':null))!==$v)return false;
+  foreach($q as $k=>$v)if(($query[$k]??($k==='natureza'?'DESPESA':($k==='secao'&&$path==='/comercial/contratos'?'consulta':null)))!==$v)return false;
   return true;
  }
  private static function icone(string $nome): string {
@@ -46,7 +50,7 @@ final class Menu {
    'Administração'=>'<circle cx="12" cy="8" r="3"/><path d="M5 21v-3a7 7 0 0114 0v3"/>',
    'Cadastros'=>'<path d="M3 7h7l2 2h9v11H3z"/>',
    'Financeiro'=>'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M21 10h-6v4h6"/>',
-   'Comercial'=>'<rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V3h8v4"/>',
+   'Contratos'=>'<rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V3h8v4"/>',
    'Relatórios'=>'<path d="M4 20V10m5 10V4m5 16v-7m5 7V7"/>',
    default=>'<rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h1m-1 11h1"/>'
   };

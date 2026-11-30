@@ -44,12 +44,12 @@ final class Financeiro {
             $h.='<div class="painel estado-vazio"><strong>'.($pagina===1?'Nenhuma conta '.$rotulo.' encontrada':'Nenhum registro nesta página').'</strong><p>'.($pagina===1?($editaveis?'Utilize a opção Novo título para cadastrar uma conta.':'Não há registros para as empresas selecionadas.'):'Retorne à página anterior.').'</p></div>';
             return $h.($pagina>1?'<p><a href="/financeiro?natureza='.$natureza.'&amp;anexos='.$anexos.'&amp;pagina='.($pagina-1).'">Anterior</a></p>':'');
         }
-        $h.='<p>Página '.$pagina.' — até 50 parcelas, ordenadas por vencimento.</p><div class="painel">';
+        $h.='<p>Página '.$pagina.' — até 50 parcelas, ordenadas por vencimento.</p><div class="tabela-rolagem"><table><thead><tr><th>Empresa</th><th>Pessoa</th><th>Descrição</th><th>Parcela</th><th>Vencimento</th><th>Valor (R$)</th><th>Saldo (R$)</th><th>Situação</th><th>Ações</th></tr></thead><tbody>';
+        $janelas='';
         foreach($parcelas as $p){
             $id=(int)$p['empresa_id'];$pid=(int)$p['id'];
-            $h.='<section class="painel"><h3>'.self::e($p['descricao']).' — parcela '.(int)$p['numero'].'</h3><p>'.self::e($nomes[$id]??'').' | '.self::e($p['pessoa']).' | Vencimento: '.self::e($p['vencimento']).' | Valor: R$ '.self::e($p['valor']).' | Saldo: R$ '.self::e($p['saldo']).'</p>';
-            if($p['cancelado'])$h.='<p>Título cancelado</p>';
-            $h.='<p><a href="/financeiro/documentos?empresa='.$id.'&amp;titulo='.(int)$p['titulo_id'].'" class="indicador-anexos">'.((int)$p['anexos']>0?'📎 '.(int)$p['anexos'].' anexo(s)':'⚠ Sem anexos').'</a></p>';
+            $h.='<tr><td>'.self::e($nomes[$id]??'').'</td><td>'.self::e($p['pessoa']).'</td><td>'.self::e($p['descricao']).'</td><td>'.(int)$p['numero'].'</td><td>'.self::e(date('d/m/Y',strtotime($p['vencimento']))).'</td><td class="valor-tabela">'.self::e($p['valor']).'</td><td class="valor-tabela">'.self::e($p['saldo']).'</td><td>'.($p['cancelado']?'Cancelado':((float)$p['saldo']>0?'Em aberto':'Quitado')).'</td><td><div class="acoes-registro"><a class="acao-icone" data-icone="anexo" title="Documentos: '.(int)$p['anexos'].'" aria-label="Documentos: '.(int)$p['anexos'].'" href="/financeiro/documentos?empresa='.$id.'&amp;titulo='.(int)$p['titulo_id'].'">Documentos</a>';
+            $linha=$h;$h='';
             if(in_array($id,$ids,true)&&!$p['cancelado']){
                 if((float)$p['saldo']>0)$h.='<details><summary>Editar parcela</summary>'.self::inicio('editar_parcela',$id,$natureza).'<input type="hidden" name="parcela_id" value="'.$pid.'"><label>Vencimento<input type="date" name="vencimento" value="'.self::e($p['vencimento']).'" required></label><label>Valor<input type="number" name="valor" min="0.01" step="0.01" value="'.self::e($p['valor']).'" required></label><button>Salvar parcela</button></form></details>';
                 $h.='<p><a href="/financeiro/editar?empresa='.$id.'&amp;titulo='.(int)$p['titulo_id'].'">Editar título / reparcelar</a> | <a href="/financeiro/duplicar?empresa='.$id.'&amp;titulo='.(int)$p['titulo_id'].'">Duplicar título</a></p>';
@@ -58,9 +58,15 @@ final class Financeiro {
                 if((float)$p['saldo']>0){foreach(['juros','multa','desconto'] as $c)$h.='<label>'.ucfirst($c).'<input type="number" name="'.$c.'" min="0" step="0.01" value="0" required></label>';$h.=self::anexo(true).'<button>Registrar</button></form></details>';}
                 foreach(($baixas[$id][$pid]??[]) as $b)$h.='<details><summary>Estornar baixa de R$ '.self::e($b['principal']).' em '.self::e($b['data_baixa']).'</summary>'.self::inicio('estorno',$id,$natureza).'<input type="hidden" name="parcela_id" value="'.$pid.'"><input type="hidden" name="estorno_id" value="'.(int)$b['id'].'"><label>Data do estorno<input type="date" name="data_baixa" required></label><button>Confirmar estorno</button></form></details>';
             }
-            $h.='</section>';
+            $acoes=$h;$h=$linha;
+            if($acoes!==''){
+                $janela='parcela-'.$id.'-'.$pid;
+                $h.='<button type="button" class="acao-icone" data-icone="editar" data-janela="'.$janela.'" title="Operações da parcela" aria-label="Operações da parcela">Operações</button>';
+                $janelas.='<dialog id="'.$janela.'" class="janela-sobreposta"><header class="janela-sobreposta-cabecalho"><h3>'.self::e($p['descricao']).' — parcela '.(int)$p['numero'].'</h3><button type="button" class="janela-fechar" aria-label="Fechar">×</button></header><section class="janela-sobreposta-corpo">'.$acoes.'</section></dialog>';
+            }
+            $h.='</div></td></tr>';
         }
         $url='/financeiro?natureza='.$natureza.'&amp;anexos='.$anexos.'&amp;pagina=';
-        return $h.'</div><p>'.($pagina>1?'<a href="'.$url.($pagina-1).'">Anterior</a> | ':'').($mais&&$pagina<100000?'<a href="'.$url.($pagina+1).'">Próxima</a>':'').'</p>';
+        return $h.'</tbody></table></div>'.$janelas.'<p>'.($pagina>1?'<a href="'.$url.($pagina-1).'">Anterior</a> | ':'').($mais&&$pagina<100000?'<a href="'.$url.($pagina+1).'">Próxima</a>':'').'</p>';
     }
 }
