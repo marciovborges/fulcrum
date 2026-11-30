@@ -13,3 +13,5 @@ Configuracao por empresa em estoque_configuracoes.permite_negativo; ausencia de 
 
 ## Movimentação inicial
 Serviço Movimentos registra entradas, saídas e ajustes com motivo obrigatório, permissão estoque.movimentar, validação de produto vinculado e local ativo, saldo e histórico na mesma transação. A trava da empresa serializa movimentos e mudanças da política de saldo negativo; escolha conservadora inicial, sujeita a teste de concorrência e desempenho. Transferências e estornos não são aceitos por este serviço até implementação própria. Sem rotas operacionais ou valorização de estoque nesta entrega.
+
+Transferências internas: Movimentos::transferir valida dois locais distintos da mesma empresa, bloqueia em ordem crescente e registra ambos os movimentos atomicamente. O par de IDs fica na auditoria; vínculo relacional e estorno de transferências ainda pendentes. Transferências entre empresas não estão habilitadas.
