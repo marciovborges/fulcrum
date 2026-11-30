@@ -37,7 +37,7 @@ document.querySelectorAll('.gerar-previa').forEach(botao=>{
  const cents=v=>{if(!/^\d{1,13}(?:[.,]\d{1,2})?$/.test(v))throw Error('Valor inválido.');const [a,b='']=v.replace(',','.').split('.');return BigInt(a)*100n+BigInt(b.padEnd(2,'0'));};
  const dec=v=>String(v/100n)+'.'+String(v%100n).padStart(2,'0');
  const date=v=>{const d=new Date(v+'T00:00:00Z');if(!/^\d{4}-\d{2}-\d{2}$/.test(v)||!Number.isFinite(+d)||d.toISOString().slice(0,10)!==v||v<'1000-01-01')throw Error('Data inválida.');return d;};
- const ajustar=()=>{base.required=modo.value!=='datas';f.elements.quantidade.required=!['datas','prazos'].includes(modo.value);};
+ const ajustar=()=>{base.required=modo.value!=='datas';f.elements.quantidade.required=!['datas','prazos'].includes(modo.value);f.elements.intervalo.required=modo.value==='intervalo';f.elements.prazos.required=modo.value==='prazos';campo.required=modo.value==='datas';};
  modo.addEventListener('change',ajustar);ajustar();
  botao.addEventListener('click',()=>{
  try{
@@ -112,16 +112,16 @@ document.querySelectorAll('.ajuda-contextual').forEach(function(bloco){
 
 document.querySelectorAll('[data-janela]').forEach(b=>{
  const d=document.getElementById(b.dataset.janela);if(!d)return;
- b.addEventListener('click',()=>d.showModal());
+ b.addEventListener('click',()=>{if(!d.open)d.showModal();});
  d.querySelectorAll('.janela-fechar').forEach(x=>x.addEventListener('click',()=>d.close()));
  d.addEventListener('close',()=>b.focus());
 });
-const desenhosAcao={ver:'<circle cx="12" cy="12" r="3"/><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7Z"/>',editar:'<path d="M4 20l4-1L20 7l-4-4L4 15z"/>',anexo:'<path d="M8 13l6-6a3 3 0 014 4l-8 8a5 5 0 01-7-7l9-9"/>'};
+const desenhosAcao={duplicar:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/>',calendario:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4m8-4v4"/>',cancelar:'<circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/>',baixa:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m8 12 3 3 5-6"/>',estorno:'<path d="M9 5 3 11l6 6M3 11h11a6 6 0 0 1 6 6"/>',ver:'<circle cx="12" cy="12" r="3"/><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7Z"/>',editar:'<path d="M4 20l4-1L20 7l-4-4L4 15z"/>',anexo:'<path d="M8 13l6-6a3 3 0 014 4l-8 8a5 5 0 01-7-7l9-9"/>'};
 document.querySelectorAll('[data-icone]').forEach(a=>{
  const desenho=desenhosAcao[a.dataset.icone];if(!desenho)return;
  a.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+desenho+'</svg>';
 });
 document.querySelectorAll('form').forEach(f=>{
  const arquivo=f.elements.namedItem('arquivo'),desc=f.elements.namedItem('anexo_descricao');
- if(arquivo&&desc&&arquivo.type==='file'){const sync=()=>{desc.required=arquivo.files.length>0;};arquivo.addEventListener('change',sync);sync();}
+ if(arquivo&&desc&&arquivo.type==='file'){const sync=()=>{desc.required=arquivo.required||arquivo.files.length>0;};arquivo.addEventListener('change',sync);sync();}
 });

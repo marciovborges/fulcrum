@@ -60,9 +60,25 @@ final class Financeiro {
             }
             $acoes=$h;$h=$linha;
             if($acoes!==''){
-                $janela='parcela-'.$id.'-'.$pid;
-                $h.='<button type="button" class="acao-icone" data-icone="editar" data-janela="'.$janela.'" title="Operações da parcela" aria-label="Operações da parcela">Operações</button>';
-                $janelas.='<dialog id="'.$janela.'" class="janela-sobreposta"><header class="janela-sobreposta-cabecalho"><h3>'.self::e($p['descricao']).' — parcela '.(int)$p['numero'].'</h3><button type="button" class="janela-fechar" aria-label="Fechar">×</button></header><section class="janela-sobreposta-corpo">'.$acoes.'</section></dialog>';
+                $base='parcela-'.$id.'-'.$pid;
+                $titulo=(int)$p['titulo_id'];
+                $h.='<a class="acao-icone" data-icone="editar" title="Editar título ou reparcelar" aria-label="Editar título ou reparcelar" href="/financeiro/editar?empresa='.$id.'&amp;titulo='.$titulo.'">Editar título</a>';
+                $h.='<a class="acao-icone" data-icone="duplicar" title="Duplicar título" aria-label="Duplicar título" href="/financeiro/duplicar?empresa='.$id.'&amp;titulo='.$titulo.'">Duplicar</a>';
+                // Cada formulário mantém sua ação, autorização e token originais.
+                preg_match_all('~<details><summary>(.*?)</summary>(.*?)</details>~s',$acoes,$blocos,PREG_SET_ORDER);
+                foreach($blocos as $i=>$bloco){
+                    $rotulo=html_entity_decode(strip_tags($bloco[1]),ENT_QUOTES,'UTF-8');
+                    $icone=match(true){
+                        str_starts_with($rotulo,'Editar parcela')=>'calendario',
+                        str_starts_with($rotulo,'Cancelar')=>'cancelar',
+                        str_starts_with($rotulo,'Registrar baixa')=>'baixa',
+                        str_starts_with($rotulo,'Estornar')=>'estorno',
+                        default=>'ver'
+                    };
+                    $janela=$base.'-'.$i;
+                    $h.='<button type="button" class="acao-icone" data-icone="'.$icone.'" data-janela="'.$janela.'" aria-haspopup="dialog" aria-controls="'.$janela.'" title="'.self::e($rotulo).'" aria-label="'.self::e($rotulo).'">'.self::e($rotulo).'</button>';
+                    $janelas.='<dialog id="'.$janela.'" class="janela-sobreposta" aria-labelledby="'.$janela.'-titulo"><header class="janela-sobreposta-cabecalho"><h3 id="'.$janela.'-titulo">'.self::e($rotulo).' — '.self::e($p['descricao']).' — parcela '.(int)$p['numero'].'</h3><button type="button" class="janela-fechar" aria-label="Fechar">×</button></header><section class="janela-sobreposta-corpo">'.$bloco[2].'</section></dialog>';
+                }
             }
             $h.='</div></td></tr>';
         }

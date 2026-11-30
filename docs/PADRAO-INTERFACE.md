@@ -16,3 +16,7 @@ A camada CSS/JS compartilhada estabelece zebramento e marcação de campos HTML 
 ## Estrutura de navegação
 
 Em desktop, menu lateral e conteúdo ocupam a altura disponível da janela, com rolagens independentes. O menu só apresenta rolagem quando excede a altura disponível. Em telas estreitas, o menu expandido ocupa até 40% da altura, preservando a área de trabalho; recolhido, libera toda a altura. O controle externo permanece fixo. A impressão não deve recortar conteúdo por altura ou overflow.
+
+## Ações financeiras individuais
+
+Cada parcela apresenta ícones independentes para documentos, edição/reparcelamento, duplicação, edição da parcela, baixa, cancelamento e estorno quando autorizados. Operações com formulário abrem diálogo próprio; nenhum ícone executa uma escrita diretamente. Os rótulos acessíveis e títulos identificam a ação. Campos de parcelamento e anexos têm obrigatoriedade condicionada ao modo escolhido.
