@@ -297,6 +297,26 @@ $chave2=str_repeat('b',64);
 $nega(fn()=>$mov::registrar($central,1,1,1,1,1,'SAIDA','999','Falha',$chave2));
 $mov::registrar($central,1,1,1,1,1,'SAIDA','1','Nova tentativa',$chave2);
 conferir($saldo(1)==='4.0000','Rollback libera chave');
+// Volume sintético: mede consultas sem impor limite de tempo dependente do runner.
+$db->beginTransaction();
+try{
+ $ins=$db->prepare("INSERT INTO estoque_produtos(unidade_id,nome,tipo,codigo_referencia) VALUES(1,?,'REVENDA',?)");
+ $vinc=$db->prepare('INSERT INTO estoque_produtos_empresas(empresa_id,produto_id) VALUES(1,?)');
+ $saldoVolume=$db->prepare('INSERT INTO estoque_saldos(empresa_id,produto_id,local_id,quantidade) VALUES(1,?,1,10)');
+ for($n=0;$n<5000;$n++){
+  $ins->execute(['Produto volume '.$n,'VOL-'.$n]);$pid=(int)$db->lastInsertId();$vinc->execute([$pid]);$saldoVolume->execute([$pid]);
+ }
+ // Os serviços podem abrir outra conexão; dados de volume devem estar confirmados.
+ $db->commit();
+ $inicio=hrtime(true);
+ $pagina=$consulta::posicao($central,1,1,1);
+ conferir(count($pagina)===200,'Limite de pagina em volume');
+ $ms=(hrtime(true)-$inicio)/1e6;
+ $inicio=hrtime(true);
+ $resultado=$prod::listar($central,1,1,1,0,'VOL-4999');
+ conferir(count($resultado)===1,'Pesquisa em volume');
+ printf("Estoque volume: 5000 produtos; posicao %.2f ms; pesquisa %.2f ms\n",$ms,(hrtime(true)-$inicio)/1e6);
+}catch(Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
 echo "Integração estoque OK\n";
 $_SESSION['empresas_ids']=[2];
 [, $fin]=$ctx::contexto($central,1,1,'financeiro.consultar');
