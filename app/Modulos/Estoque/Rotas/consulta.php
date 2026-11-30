@@ -73,7 +73,7 @@ $r->adicionar('GET','/estoque/consulta',static function():void{
  try{[, $movEmp]=CadastrosBasicos::contexto($c,$u,$o,'estoque.movimentar');}catch(DomainException $x){}
  if(in_array($id,array_map('intval',array_column($movEmp,'id')),true)){
  $csrf=$e(\Fulcrum\Nucleo\ProtecaoCsrf::token());
- $inicio='<form method="post" action="/estoque/movimentos"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="empresa" value="'.$id.'">';
+ $inicio='<form method="post" action="/estoque/movimentos"><input type="hidden" name="operacao" value="'.bin2hex(random_bytes(24)).'"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="empresa" value="'.$id.'">';
  $produto='<label>Produto<input type="number" name="produto" min="1" required list="estoque-produtos"></label>';
  $h.='<datalist id="estoque-produtos">';
  foreach(Produtos::listar($c,$u,$o,$id) as $a)if($a['ativo']&&$a['movimenta_estoque'])$h.='<option value="'.(int)$a['id'].'" label="'.$e($a['nome']).'"></option>';
@@ -84,15 +84,15 @@ $r->adicionar('GET','/estoque/consulta',static function():void{
  $h.='</datalist>';
  $q='<label>Quantidade<input type="number" name="quantidade" min="0.0001" step="0.0001" required></label>';
  $fim='<label>Motivo<input name="motivo" required maxlength="250"></label><button>Confirmar operação</button></form>';
- $h.='<section class="painel"><h3>Entrada, saída ou ajuste</h3>'.$inicio.'<input type="hidden" name="acao" value="registrar">'.$produto.$local.'<label>Tipo<select name="tipo"><option value="ENTRADA">Entrada</option><option value="SAIDA">Saída</option><option value="AJUSTE_ENTRADA">Ajuste de entrada</option><option value="AJUSTE_SAIDA">Ajuste de saída</option></select></label>'.$q.$fim.'</section>';
+ $h.='<section class="painel"><h3>Entrada, saída ou ajuste</h3>'.str_replace('name="operacao" value="','name="operacao" value="'.bin2hex(random_bytes(8)),$inicio).'<input type="hidden" name="acao" value="registrar">'.$produto.$local.'<label>Tipo<select name="tipo"><option value="ENTRADA">Entrada</option><option value="SAIDA">Saída</option><option value="AJUSTE_ENTRADA">Ajuste de entrada</option><option value="AJUSTE_SAIDA">Ajuste de saída</option></select></label>'.$q.$fim.'</section>';
  $dest='<label>Empresa de destino<select name="empresa_destino">';
  foreach($movEmp as $a)$dest.='<option value="'.(int)$a['id'].'"'.((int)$a['id']===$id?' selected':'').'>'.$e($a['nome']).'</option>';
  $dest.='</select></label>';
- $h.='<section class="painel"><h3>Transferência</h3>'.$inicio.'<input type="hidden" name="acao" value="transferir">'.$produto.$local.$dest.'<label>Código do local de destino<input type="number" name="destino" min="1" required></label>'.$q.$fim.'</section>';
- $h.='<section class="painel"><h3>Estorno individual</h3>'.$inicio.'<input type="hidden" name="acao" value="estornar"><label>Código do movimento original<input type="number" name="original" min="1" required></label>'.$fim.'</section>';
- $h.='<section class="painel"><h3>Estorno de transferência</h3>'.$inicio.'<input type="hidden" name="acao" value="estornar_transferencia"><label>Código da transferência<input type="number" name="original" min="1" required></label>'.$dest.$fim.'</section>';
- $h.='<section class="painel"><h3>Inventário individual</h3>'.$inicio.'<input type="hidden" name="acao" value="inventariar">'.$produto.$local.'<label>Saldo esperado<input type="number" name="esperado" step="0.0001" required></label><label>Quantidade contada<input type="number" name="contado" min="0" step="0.0001" required></label>'.$fim.'</section>';
- $h.='<section class="painel"><h3>Inventário em lote</h3>'.$inicio.'<input type="hidden" name="acao" value="inventariar_lote"><p>Até 200 itens. Uma linha por produto e local: produto;local;saldo esperado;quantidade contada. Use ponto decimal.</p><label>Itens<textarea name="itens" required maxlength="30000" rows="8" placeholder="12;3;10.0000;9.0000"></textarea></label>'.$fim.'</section>';
+ $h.='<section class="painel"><h3>Transferência</h3>'.str_replace('name="operacao" value="','name="operacao" value="'.bin2hex(random_bytes(8)),$inicio).'<input type="hidden" name="acao" value="transferir">'.$produto.$local.$dest.'<label>Código do local de destino<input type="number" name="destino" min="1" required></label>'.$q.$fim.'</section>';
+ $h.='<section class="painel"><h3>Estorno individual</h3>'.str_replace('name="operacao" value="','name="operacao" value="'.bin2hex(random_bytes(8)),$inicio).'<input type="hidden" name="acao" value="estornar"><label>Código do movimento original<input type="number" name="original" min="1" required></label>'.$fim.'</section>';
+ $h.='<section class="painel"><h3>Estorno de transferência</h3>'.str_replace('name="operacao" value="','name="operacao" value="'.bin2hex(random_bytes(8)),$inicio).'<input type="hidden" name="acao" value="estornar_transferencia"><label>Código da transferência<input type="number" name="original" min="1" required></label>'.$dest.$fim.'</section>';
+ $h.='<section class="painel"><h3>Inventário individual</h3>'.str_replace('name="operacao" value="','name="operacao" value="'.bin2hex(random_bytes(8)),$inicio).'<input type="hidden" name="acao" value="inventariar">'.$produto.$local.'<label>Saldo esperado<input type="number" name="esperado" step="0.0001" required></label><label>Quantidade contada<input type="number" name="contado" min="0" step="0.0001" required></label>'.$fim.'</section>';
+ $h.='<section class="painel"><h3>Inventário em lote</h3>'.str_replace('name="operacao" value="','name="operacao" value="'.bin2hex(random_bytes(8)),$inicio).'<input type="hidden" name="acao" value="inventariar_lote"><p>Até 200 itens. Uma linha por produto e local: produto;local;saldo esperado;quantidade contada. Use ponto decimal.</p><label>Itens<textarea name="itens" required maxlength="30000" rows="8" placeholder="12;3;10.0000;9.0000"></textarea></label>'.$fim.'</section>';
  }
  }
  if($sec==='tabelas_precos'){
@@ -407,6 +407,13 @@ $r->adicionar('POST','/estoque/movimentos',static function():void{
  }
  return $itens;
  };
+ $operacao=$texto('operacao');
+ if(!preg_match('/^[a-f0-9]{64}$/D',$operacao))throw new DomainException('Identificador de operação inválido.');
+ $chave=hash('sha256',$u.':'.$o.':'.$empresa.':'.$operacao);
+ $usadas=$_SESSION['estoque_operacoes']??[];
+ if(isset($usadas[$chave]))throw new DomainException('Operação já enviada. Consulte o histórico antes de repetir.');
+ $usadas[$chave]=time();
+ $_SESSION['estoque_operacoes']=array_slice($usadas,-500,null,true);
  $resultado=match($acao){
  'inventariar_lote'=>\Fulcrum\Modulos\Estoque\Servicos\Movimentos::inventariarLote($c,$u,$o,$empresa,$lote(),$motivo),
  'registrar'=>\Fulcrum\Modulos\Estoque\Servicos\Movimentos::registrar($c,$u,$o,$empresa,$inteiro('produto'),$inteiro('local'),$texto('tipo'),$texto('quantidade'),$motivo),
