@@ -16,15 +16,15 @@ putenv('PROVENTUS_HABILITADO=false');
 if(!isset(Menu::grupos(true,false,false,false)['Plataforma SaaS']['Planos comerciais']))throw new RuntimeException('Menu legado indisponivel');
 putenv('PROVENTUS_HABILITADO=true');
 $g=Menu::grupos(true,false,false,false);
-if($g['Plataforma SaaS']!==['Acessar Proventus'=>\Fulcrum\Nucleo\PlataformaExterna::URL]||isset(Menu::grupos(false,false,false,false)['Plataforma SaaS']))throw new RuntimeException('Menu externo incorreto');
+if(isset($g['Plataforma SaaS'])||isset(Menu::grupos(false,false,false,false)['Plataforma SaaS']))throw new RuntimeException('Menu externo incorreto');
 putenv('PROVENTUS_HABILITADO');
 
 foreach(['','TRUE','1','sim','false'] as $valor){putenv('PROVENTUS_HABILITADO='.$valor);if(\Fulcrum\Nucleo\PlataformaExterna::habilitada())throw new RuntimeException('Ativacao implicita indevida');}
 putenv('PROVENTUS_HABILITADO=true');
 if(!\Fulcrum\Nucleo\PlataformaExterna::habilitada())throw new RuntimeException('Ativacao explicita falhou');
 $h=Menu::html(Menu::grupos(true,false,false,false),'/',[]);
-if(!str_contains($h,'href="https://proventus.mxminformatica.com.br/"')||str_contains($h,'href="/plataforma?'))throw new RuntimeException('Links SaaS legados expostos');
+if(str_contains($h,'Plataforma SaaS')||str_contains($h,'Acessar Proventus')||str_contains($h,'proventus.mxminformatica.com.br')||str_contains($h,'href="/plataforma'))throw new RuntimeException('Links SaaS legados expostos');
 putenv('PROVENTUS_HABILITADO=false');
-if(\Fulcrum\Nucleo\PlataformaExterna::habilitada())throw new RuntimeException('Reversao falhou');
+if(\Fulcrum\Nucleo\PlataformaExterna::habilitada()||!isset(Menu::grupos(true,false,false,false)['Plataforma SaaS']['Planos comerciais'])||isset(Menu::grupos(false,false,false,false)['Plataforma SaaS']))throw new RuntimeException('Reversao falhou');
 putenv('PROVENTUS_HABILITADO');
 echo "OK: ativacao explicita e reversao SaaS\n";

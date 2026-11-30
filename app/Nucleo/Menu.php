@@ -33,8 +33,7 @@ final class Menu {
    if($comercialEditar)$g['Contratos']['Novo contrato']='/comercial/contratos?secao=novo';
    if($comercialFinanceiro)$g['Contratos']['Indicadores financeiros']='/comercial/contratos?secao=financeiros';
   }
-  if($plataforma&&PlataformaExterna::habilitada())$g['Plataforma SaaS']['Acessar Proventus']=PlataformaExterna::URL;
-  elseif($plataforma){
+  if($plataforma&&!PlataformaExterna::habilitada()){
    foreach(self::SAAS as $k=>$v)$g['Plataforma SaaS'][$v]='/plataforma?secao='.$k;
    $g['Plataforma SaaS']+=['Provisionamento'=>'/plataforma/provisionamento','Auditoria'=>'/plataforma/auditoria'];
   }
