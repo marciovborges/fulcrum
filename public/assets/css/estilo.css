@@ -120,3 +120,14 @@ dialog.janela-sobreposta::backdrop{background:rgba(15,28,42,.62);}
 .ajuda-texto p:last-child{margin-bottom:0;}
 
 .valor-tabela{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.acoes-registro .acao-icone{margin:0;width:auto;flex-shrink:0}.acoes-registro a{text-decoration:none}
+
+/* Listagem financeira compacta */
+.novo-lancamento{margin:0 8px 12px 0;background:#2d506e;color:#fff;border-radius:6px;padding:9px 14px}
+.filtros-financeiros{margin-bottom:12px}
+.situacao-financeira{display:inline-block;padding:3px 8px;border-radius:4px;font-size:.85rem;font-weight:600;white-space:nowrap}
+.situacao-financeira.aberto{background:#e4edf7;color:#234b70}
+.situacao-financeira.quitado{background:#e1f1e5;color:#23643a}
+.situacao-financeira.vencido{background:#f9e2e2;color:#9c2525}
+.situacao-financeira.parcial{background:#fff0ce;color:#795100}
+.situacao-financeira.cancelado{background:#e8e8e8;color:#555}
+.rodape-financeiro{padding:10px 0;text-align:right}
