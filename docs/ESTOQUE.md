@@ -41,3 +41,5 @@ Grupos de serviços por empresa, vínculo opcional, nome único, inativação se
 Interface inicial de consulta de produtos, serviços e posição de estoque, com paginação, filtros, ajuda contextual e autorização por empresa. Protegida por ESTOQUE_HABILITADO=true (padrão false); ativar somente em homologação com migração 017 completa. Sem operações de escrita nesta etapa.
 
 Cadastro inicial de serviços pela interface: empresa selecionada, nome, descrição, preço, custo, comissão e disponibilidade PDV. Código automático, serviço inicialmente ativo, sem grupo nesta etapa. POST protegido por CSRF, permissões e flag de homologação. Edição e grupos na interface permanecem pendentes.
+
+A interface de serviços permite edição pelo código, alteração de situação e associação a grupos da mesma empresa. Grupos inativos vinculados são exibidos explicitamente e devem ser substituídos ou removidos antes de salvar. A gestão dos próprios grupos pela interface permanece pendente.

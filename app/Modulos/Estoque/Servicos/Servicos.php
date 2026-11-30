@@ -16,6 +16,13 @@ final class Servicos {
         $s=$db->prepare('SELECT * FROM estoque_servicos WHERE empresa_id=? AND id>?'.($pdv?' AND ativo=1 AND comercializavel_pdv=1':'').' ORDER BY id LIMIT 200');
         $s->execute([$empresa,$apos]);return $s->fetchAll(PDO::FETCH_ASSOC);
     }
+    public static function obter(PDO $central,int $u,int $org,int $empresa,int $id): array {
+        $db=self::contexto($central,$u,$org,$empresa,'estoque.consultar');
+        $q=$db->prepare('SELECT * FROM estoque_servicos WHERE empresa_id=? AND id=?');
+        $q->execute([$empresa,$id]);$linha=$q->fetch(PDO::FETCH_ASSOC);
+        if(!$linha)throw new DomainException('Serviço inexistente.');
+        return $linha;
+    }
     public static function salvar(PDO $central,int $u,int $org,int $empresa,int $id,string $nome,string $descricao,string $preco,string $custo,string $comissao,bool $ativo=true,bool $pdv=true,?int $grupo=null): int {
         $nome=trim($nome);$descricao=trim($descricao);
         if($id<0||$nome===''||mb_strlen($nome)>180||mb_strlen($descricao)>16000||!preg_match('/^[0-9]{1,13}(?:\.[0-9]{1,2})?$/D',$preco)||!preg_match('/^[0-9]{1,12}(?:\.[0-9]{1,6})?$/D',$custo)||!preg_match('/^[0-9]{1,3}(?:\.[0-9]{1,4})?$/D',$comissao)||PoliticaSaldo::unidades($comissao)>1000000)throw new DomainException('Dados do serviço inválidos.');
