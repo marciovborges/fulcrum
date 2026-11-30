@@ -39,3 +39,5 @@ Cadastro inicial de serviços por empresa, código automático, descrição, pre
 Grupos de serviços por empresa, vínculo opcional, nome único, inativação sem excluir vínculos existentes. Grupo inativo não impede comercialização de serviços já vinculados, mas impede novas gravações com esse grupo. Migração 017 ainda em desenvolvimento.
 
 Interface inicial de consulta de produtos, serviços e posição de estoque, com paginação, filtros, ajuda contextual e autorização por empresa. Protegida por ESTOQUE_HABILITADO=true (padrão false); ativar somente em homologação com migração 017 completa. Sem operações de escrita nesta etapa.
+
+Cadastro inicial de serviços pela interface: empresa selecionada, nome, descrição, preço, custo, comissão e disponibilidade PDV. Código automático, serviço inicialmente ativo, sem grupo nesta etapa. POST protegido por CSRF, permissões e flag de homologação. Edição e grupos na interface permanecem pendentes.
