@@ -22,7 +22,7 @@ final class Ajuda {
   ]],
  '/financeiro/editar'=>['Editar título','Revise os dados do título ou reparcele o saldo elegível. Baixas existentes restringem alterações. Confira datas e valores antes de confirmar.'],
  '/financeiro/duplicar'=>['Duplicar título','Use os dados do título original como ponto de partida. Confira competência, vencimento e valor. Documentos e baixas não são copiados.'],
- '/financeiro/documentos'=>['Documentos financeiros','Selecione título, parcela, baixa ou estorno. Informe tipo e descrição e anexe PDF, JPEG ou PNG de até 10 MiB. Baixe, arquive ou restaure conforme sua autorização.'],
+ '/financeiro/documentos'=>['Documentos financeiros','Selecione título, parcela, baixa ou estorno. Informe tipo e descrição e anexe PDF, JPEG ou PNG de até 10 MiB. Baixe documentos pelo ícone correspondente. Para arquivar ou restaurar, confirme a operação na janela sobreposta, conforme sua autorização.'],
  '/financeiro/extrato'=>['Extrato financeiro','Selecione empresa, conta e período para consultar movimentações financeiras.'],
  '/financeiro/disponibilidades'=>['Disponibilidades','Consulte saldos, registre saldos iniciais e transferências entre contas da mesma empresa.'],
  '/financeiro/fluxo'=>['Fluxo de caixa','Consulte entradas e saídas realizadas e projeções de saldos pendentes por vencimento.'],

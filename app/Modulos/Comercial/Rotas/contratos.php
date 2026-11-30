@@ -184,7 +184,11 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  $h.='<details><summary>Documentos e anexos</summary>';
  foreach(\Fulcrum\Modulos\Comercial\Servicos\Documentos::listar($c,$u,$o,$e,$id) as $doc){
  $did=(int)$doc['id'];$h.='<p>'.$esc($doc['nome_original']).' — '.$esc($doc['tipo']).' — '.$esc($doc['descricao']).' — '.($doc['arquivado_em']?'Arquivado':'Ativo').' <a class="acao-icone" data-icone="baixar" title="Baixar documento" aria-label="Baixar documento" href="/comercial/documentos/baixar?empresa='.$e.'&amp;contrato='.$id.'&amp;documento='.$did.'">Baixar</a></p>';
- if($editar)$h.=$form($doc['arquivado_em']?'restaurar':'arquivar',$id).'<input type="hidden" name="documento" value="'.$did.'"><button class="acao-icone" data-icone="'.($doc['arquivado_em']?'restaurar':'arquivar').'" title="'.($doc['arquivado_em']?'Restaurar':'Arquivar').' documento" aria-label="'.($doc['arquivado_em']?'Restaurar':'Arquivar').' documento">'.($doc['arquivado_em']?'Restaurar':'Arquivar').'</button></form>';
+ if($editar){
+ $acaoDoc=$doc['arquivado_em']?'restaurar':'arquivar';$rotuloDoc=$doc['arquivado_em']?'Restaurar':'Arquivar';$janelaDoc='doc-contrato-'.$id.'-'.$did;
+ $h.='<button type="button" class="acao-icone" data-icone="'.$acaoDoc.'" data-janela="'.$janelaDoc.'" title="'.$rotuloDoc.' documento" aria-label="'.$rotuloDoc.' documento" aria-haspopup="dialog">'.$rotuloDoc.'</button>';
+ $h.='<dialog id="'.$janelaDoc.'" class="janela-sobreposta" aria-labelledby="'.$janelaDoc.'-titulo"><header class="janela-sobreposta-cabecalho"><h3 id="'.$janelaDoc.'-titulo">'.$rotuloDoc.' documento</h3><button type="button" class="janela-fechar" aria-label="Fechar">×</button></header><section class="janela-sobreposta-corpo"><p>Confirme a operação para '.$esc($doc['nome_original']).'.</p>'.$form($acaoDoc,$id).'<input type="hidden" name="documento" value="'.$did.'"><button>Confirmar '.$rotuloDoc.'</button></form></section></dialog>';
+ }
  }
  if($editar)$h.=$form('anexar',$id).str_replace(['name="arquivo"','name="anexo_descricao"','Documento opcional'],['name="arquivo" required','name="anexo_descricao" required','Documento'],$anexo).'<button>Anexar documento</button></form>';
  $h.='</details></section>';
