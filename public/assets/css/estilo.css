@@ -87,3 +87,27 @@ dialog.janela-sobreposta::backdrop{background:rgba(15,28,42,.62);}
 .acao-icone:hover,.acao-icone:focus-visible {background:#d3e1ed;outline:2px solid #2d506e;}
 .acao-icone svg {width:18px;height:18px;pointer-events:none;}
 .acoes-registro {display:flex;align-items:center;gap:4px;flex-wrap:nowrap;}
+
+/* Estrutura da aplicação: regiões de rolagem independentes. */
+@media screen {
+ body.aplicacao {
+  height:100vh;height:100dvh;min-height:0;overflow:hidden;
+  grid-template-rows:minmax(0,1fr);
+ }
+ body.aplicacao .lateral,body.aplicacao main.conteudo {
+  min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;
+ }
+ body.aplicacao .lateral {overflow-x:hidden;align-self:stretch;}
+ body.aplicacao main.conteudo {align-self:stretch;}
+}
+@media screen and (max-width:720px) {
+ body.aplicacao:not(.menu-recolhido) {
+  grid-template-rows:minmax(0,40dvh) minmax(0,1fr);
+ }
+ body.aplicacao:not(.menu-recolhido) .lateral {max-height:40vh;max-height:40dvh;}
+ body.aplicacao.menu-recolhido {grid-template-rows:minmax(0,1fr);}
+}
+@media print {
+ body.aplicacao {height:auto!important;min-height:0!important;overflow:visible!important;}
+ body.aplicacao main.conteudo {height:auto!important;overflow:visible!important;}
+}

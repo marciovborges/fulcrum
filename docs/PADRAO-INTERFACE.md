@@ -12,3 +12,7 @@ Norma permanente para telas existentes e futuras.
 ## Implantação
 
 A camada CSS/JS compartilhada estabelece zebramento e marcação de campos HTML required. A conversão das listagens em painéis para tabelas, substituição de ações por ícones, revisão de campos sem rótulo ou sem required, tratamento de erros do servidor e reorganização do menu exigem revisão individual. Não considerar esta etapa homologação integral.
+
+## Estrutura de navegação
+
+Em desktop, menu lateral e conteúdo ocupam a altura disponível da janela, com rolagens independentes. O menu só apresenta rolagem quando excede a altura disponível. Em telas estreitas, o menu expandido ocupa até 40% da altura, preservando a área de trabalho; recolhido, libera toda a altura. O controle externo permanece fixo. A impressão não deve recortar conteúdo por altura ou overflow.
