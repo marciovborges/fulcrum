@@ -171,6 +171,45 @@ $db->exec("UPDATE financeiro_documentos SET sha256=SHA2(conteudo,256) WHERE titu
 $f=$fechamento::consultar($central,1,1,1,'2026-03');
 conferir($f['linhas']===[]&&(string)$f['total']==='0.00','Fechamento vazio');
 try{$fechamento::consultar($central,1,1,2,'2026-01');throw new RuntimeException('Fechamento sem permissao');}catch(DomainException $e){}
+// Estoque: dados sintéticos e permissões distintas.
+$db->exec("INSERT INTO perfis_permissoes VALUES(1,'estoque.movimentar'),(1,'estoque.editar'),(1,'estoque.configurar')");
+$db->exec("INSERT INTO estoque_unidades(id,sigla,nome) VALUES(1,'UN','Unidade')");
+$db->exec("INSERT INTO estoque_produtos(id,unidade_id,nome,tipo) VALUES(1,1,'Produto teste','REVENDA')");
+$db->exec("INSERT INTO estoque_produtos_empresas(empresa_id,produto_id) VALUES(1,1),(2,1)");
+$db->exec("INSERT INTO estoque_locais(id,empresa_id,nome) VALUES(1,1,'Origem'),(2,1,'Destino'),(3,2,'Outra empresa')");
+$mov=\Fulcrum\Modulos\Estoque\Servicos\Movimentos::class;
+$saldo=function(int $local)use($db):string{
+ $s=$db->prepare('SELECT quantidade FROM estoque_saldos WHERE empresa_id=1 AND produto_id=1 AND local_id=?');$s->execute([$local]);return (string)$s->fetchColumn();
+};
+$nega=function(callable $acao):void{try{$acao();throw new RuntimeException('Operação de estoque indevida aceita');}catch(DomainException $e){}};
+$entrada=$mov::registrar($central,1,1,1,1,1,'ENTRADA','10.1250','Teste');
+conferir($saldo(1)==='10.1250','Entrada exata');
+$nega(fn()=>$mov::registrar($central,1,1,1,1,1,'SAIDA','11','Teste'));
+$nega(fn()=>$mov::registrar($central,1,1,2,1,3,'ENTRADA','1','Teste'));
+$nega(fn()=>$mov::transferir($central,1,1,1,1,1,3,'1','Teste'));
+conferir($saldo(1)==='10.1250','Rollback e isolamento');
+$t=$mov::transferir($central,1,1,1,1,1,2,'3.1250','Teste');
+conferir($saldo(1)==='7.0000'&&$saldo(2)==='3.1250','Transferência exata');
+$nega(fn()=>$mov::estornar($central,1,1,1,$t['saida'],'Teste'));
+$saida=$mov::registrar($central,1,1,1,1,2,'SAIDA','1','Teste');
+$nega(fn()=>$mov::estornarTransferencia($central,1,1,1,$t['transferencia'],'Teste'));
+conferir($saldo(1)==='7.0000'&&$saldo(2)==='2.1250','Rollback estorno integral');
+$mov::estornar($central,1,1,1,$saida,'Teste');
+$nega(fn()=>$mov::estornar($central,1,1,1,$saida,'Teste'));
+$rev=$mov::estornarTransferencia($central,1,1,1,$t['transferencia'],'Teste');
+conferir($saldo(1)==='10.1250'&&$saldo(2)==='0.0000','Estorno integral');
+$nega(fn()=>$mov::estornarTransferencia($central,1,1,1,$t['transferencia'],'Teste'));
+$nega(fn()=>$mov::estornarTransferencia($central,1,1,1,$rev['transferencia'],'Teste'));
+$mov::estornar($central,1,1,1,$entrada,'Teste');
+conferir($saldo(1)==='0.0000','Estorno entrada');
+\Fulcrum\Modulos\Estoque\Servicos\Configuracoes::salvar($central,1,1,1,true);
+$mov::registrar($central,1,1,1,1,1,'SAIDA','2','Teste');
+conferir($saldo(1)==='-2.0000','Saldo negativo permitido');
+\Fulcrum\Modulos\Estoque\Servicos\Configuracoes::salvar($central,1,1,1,false);
+$nega(fn()=>$mov::registrar($central,1,1,1,1,1,'SAIDA','1','Teste'));
+$mov::registrar($central,1,1,1,1,1,'ENTRADA','1','Teste');
+conferir($saldo(1)==='-1.0000','Recuperação de saldo negativo');
+echo "Integração estoque OK\n";
 $_SESSION['empresas_ids']=[2];
 [, $fin]=$ctx::contexto($central,1,1,'financeiro.consultar');
 conferir($fin===[],'Selecao restringe permissao');
