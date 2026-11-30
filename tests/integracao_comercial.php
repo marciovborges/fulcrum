@@ -111,6 +111,22 @@ conferir(array_map('intval',array_column($com,'id'))===[1,2],'Escopo comercial')
 conferir(array_map('intval',array_column($fin,'id'))===[1],'Escopo financeiro');
 try{Cobrancas::gerar($central,1,1,2,2,$mes);throw new RuntimeException('Emissao sem permissao');}catch(DomainException $e){}
 try{\Fulcrum\Nucleo\ContextoEmpresa::banco($central,1,2);throw new RuntimeException('Organizacao indevida');}catch(DomainException $e){}
+// Fechamento contábil: competência, natureza, cancelamento e isolamento.
+$db->exec("INSERT INTO categorias_financeiras(id,empresa_id,nome,natureza) VALUES(3,1,'Despesas A','DESPESA'),(4,2,'Despesas B','DESPESA')");
+$db->exec("INSERT INTO titulos_financeiros(empresa_id,pessoa_id,categoria_id,natureza,descricao,data_emissao,data_competencia,valor,cancelado) VALUES
+(1,1,3,'DESPESA','Despesa janeiro','2025-12-20','2026-01-01',123.45,0),
+(1,1,3,'DESPESA','Despesa fim janeiro','2026-01-31','2026-01-31',0.55,0),
+(1,1,3,'DESPESA','Despesa fevereiro','2026-01-31','2026-02-01',50.00,0),
+(1,1,3,'DESPESA','Cancelada','2026-01-01','2026-01-01',80.00,1),
+(2,2,4,'DESPESA','Outra empresa','2026-01-01','2026-01-01',900.00,0)");
+$fechamento=\Fulcrum\Modulos\Financeiro\Servicos\FechamentoContabil::class;
+$f=$fechamento::consultar($central,1,1,1,'2026-01');
+conferir(count($f['linhas'])===2,'Fechamento: natureza, competência e cancelamento');
+conferir((string)$f['total']==='124.00','Fechamento: soma exata');
+conferir($f['sem']===2&&$f['fiscal']===2&&$f['baixas']===0,'Fechamento: pendências documentais');
+$f=$fechamento::consultar($central,1,1,1,'2026-03');
+conferir($f['linhas']===[]&&(string)$f['total']==='0.00','Fechamento vazio');
+try{$fechamento::consultar($central,1,1,2,'2026-01');throw new RuntimeException('Fechamento sem permissao');}catch(DomainException $e){}
 $_SESSION['empresas_ids']=[2];
 [, $fin]=$ctx::contexto($central,1,1,'financeiro.consultar');
 conferir($fin===[],'Selecao restringe permissao');
