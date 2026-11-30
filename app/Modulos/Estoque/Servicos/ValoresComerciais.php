@@ -25,6 +25,20 @@ final class ValoresComerciais {
         foreach(['custo_aquisicao','despesas_acessorias','outras_despesas'] as $c)$total+=(int)str_replace('.','',$v[$c]);
         return intdiv($total,1000000).'.'.str_pad((string)($total%1000000),6,'0',STR_PAD_LEFT);
     }
+    // Indicadores informativos: não representam lucro líquido nem custo contábil.
+    public static function indicadores(array $dados): array {
+        $v=self::validar($dados);
+        $custo=self::custoFinal($v);
+        $c=(float)$custo;$preco=(float)$v['preco_varejo'];
+        $percentual=static fn(float $n):string=>number_format($n,4,'.','');
+        return [
+            'custo_final'=>$custo,
+            'markup_fator'=>$c>0?$percentual($preco/$c):null,
+            'markup_percentual'=>$c>0?$percentual(($preco-$c)/$c*100):null,
+            'margem_bruta_percentual'=>$preco>0?$percentual(($preco-$c)/$preco*100):null,
+            'margem_apos_comissao_percentual'=>$preco>0?$percentual(($preco-$c)/$preco*100-(float)$v['comissao']):null,
+        ];
+    }
     public static function salvar(PDO $central,int $u,int $org,int $empresa,int $produto,array $dados): void {
         $v=self::validar($dados);
         [$db,$empresas]=CadastrosBasicos::contexto($central,$u,$org,'estoque.editar');

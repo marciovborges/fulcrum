@@ -22,3 +22,11 @@ echo "Valores comerciais OK\n";
 use Fulcrum\Modulos\Estoque\Servicos\Produtos as Produto;
 if(Produto::detalhes(['ncm'=>'01234567','peso_bruto'=>'1.25','ativo'=>'0'])!==['ativo'=>0,'peso_bruto'=>'1.2500','ncm'=>'01234567'])throw new RuntimeException('Detalhes incorretos.');
 foreach([['ncm'=>'123'],['cest'=>'12345678'],['peso_bruto'=>'-1'],['ativo'=>'sim'],['altura'=>'1.00001']] as $d){try{Produto::detalhes($d);throw new RuntimeException('Detalhe inválido aceito.');}catch(DomainException $e){}}
+
+$baseIndicadores=['estoque_minimo'=>'0','estoque_maximo'=>null,'custo_aquisicao'=>'80','despesas_acessorias'=>'10','outras_despesas'=>'10','preco_varejo'=>'150','comissao'=>'5'];
+$i=\Fulcrum\Modulos\Estoque\Servicos\ValoresComerciais::indicadores($baseIndicadores);
+if($i!==['custo_final'=>'100.000000','markup_fator'=>'1.5000','markup_percentual'=>'50.0000','margem_bruta_percentual'=>'33.3333','margem_apos_comissao_percentual'=>'28.3333'])throw new RuntimeException('Indicadores comerciais incorretos');
+$i=\Fulcrum\Modulos\Estoque\Servicos\ValoresComerciais::indicadores(array_replace($baseIndicadores,['preco_varejo'=>'0']));
+if($i['margem_bruta_percentual']!==null||$i['markup_percentual']!=='-100.0000')throw new RuntimeException('Preço zero incorreto');
+$i=\Fulcrum\Modulos\Estoque\Servicos\ValoresComerciais::indicadores(array_replace($baseIndicadores,['custo_aquisicao'=>'0','despesas_acessorias'=>'0','outras_despesas'=>'0']));
+if($i['markup_fator']!==null||$i['margem_bruta_percentual']!=='100.0000')throw new RuntimeException('Custo zero incorreto');
