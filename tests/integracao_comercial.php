@@ -637,6 +637,16 @@ conferir($transicao['usuario']===1&&$transicao['empresa']===1&&$transicao['antes
 $anteriores=$aud::consultar($central,98,1,'permissoes.individual',98,'','',(int)$eventos[0]['id']);
 conferir(count($anteriores)===count($eventos)-1,'Cursor de auditoria');
 conferir($aud::consultar($central,98,1,'permissoes.individual',999999)===[],'Filtro de autor');
+$gestao=\Fulcrum\Modulos\Administracao\Servicos\UsuariosMaster::class;
+putenv('PERMISSOES_INDIVIDUAIS_HABILITADAS=true');
+try{
+ $individual::salvar($central,98,1,1,1,['vendas.descontar'=>'PERMITIR']);
+ $gestao::desvincularEmpresa($central,98,1,1,1);
+ conferir(!$perm::empresa($central,1,1,1,'vendas.descontar'),'Revogacao do acesso');
+ $gestao::vincularEmpresa($central,98,1,1,1,[$perfilTeste]);
+ conferir(!$perm::empresa($central,1,1,1,'vendas.descontar'),'Excecao antiga nao restaurada');
+ $gestao::vincularEmpresa($central,98,1,1,1,[1]);
+}finally{putenv('PERMISSOES_INDIVIDUAIS_HABILITADAS=false');}
 echo "Integracao perfis e permissoes OK\n";
 $_SESSION['empresas_ids']=[2];
 [, $fin]=$ctx::contexto($central,1,1,'financeiro.consultar');
