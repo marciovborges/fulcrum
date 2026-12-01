@@ -20,3 +20,6 @@ PDV_CAIXA_OBRIGATORIO=true exige sessão para pagamentos do PDV registrados pelo
 - Reabrir, devolver venda anterior e verificar preservação do histórico.
 - Abrir duas sessões, escolher uma para PIX e testar rejeição de sessão encerrada ou incompatível.
 - Verificar isolamento entre empresas e bloqueio de estorno avulso.
+
+## Comprovante comercial
+Na venda finalizada, utilize Imprimir comprovante. A impressão usa os itens e pagamentos originais registrados, não os preços atuais do catálogo. O documento é não fiscal e não comprova a liquidação de parcelas. Testar impressão, bloqueio de pop-ups, caracteres acentuados, troco e ausência do botão em vendas canceladas ou em rascunho. A emissão fiscal permanece fora deste incremento.
