@@ -23,3 +23,6 @@ PDV_CAIXA_OBRIGATORIO=true exige sessão para pagamentos do PDV registrados pelo
 
 ## Comprovante comercial
 Na venda finalizada, utilize Imprimir comprovante. A impressão usa os itens e pagamentos originais registrados, não os preços atuais do catálogo. O documento é não fiscal e não comprova a liquidação de parcelas. Testar impressão, bloqueio de pop-ups, caracteres acentuados, troco e ausência do botão em vendas canceladas ou em rascunho. A emissão fiscal permanece fora deste incremento.
+
+## Parâmetros e impressão térmica
+Configure local de estoque e categoria de receita padrão por empresa. Confirme que os valores são pré-selecionados no PDV, permanecem editáveis e não aparecem em outra empresa. Para imprimir, escolha A4, térmica 80 mm ou térmica 58 mm. Configure também o tamanho do papel no driver da impressora; a aplicação não altera o driver. Verifique margens, legibilidade, itens longos, descontos e troco em equipamento real.
