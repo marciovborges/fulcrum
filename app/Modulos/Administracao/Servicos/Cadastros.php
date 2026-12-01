@@ -6,7 +6,12 @@ use DomainException;
 use Throwable;
 use Fulcrum\Nucleo\Permissoes;
 final class Cadastros {
+    public static function operacaoDisponivel(string $acao):bool {
+        return \Fulcrum\Nucleo\Ambiente::obter('PROVENTUS_HABILITADO','false')!=='true'
+            || !in_array($acao,['organizacao','editar_organizacao','empresa','editar_empresa','estado_empresa','usuario','editar_usuario','vinculo_organizacao','vinculo_empresa','vinculo_perfil','perfil','editar_perfil','permissao'],true);
+    }
     public static function executar(PDO $central,int $usuario,int $org,string $acao,array $dados): void {
+        if(!self::operacaoDisponivel($acao))throw new DomainException('Operação transferida ao Proventus ou ao cadastro de usuários.');
         $plataforma=in_array($acao,['organizacao','usuario','vinculo_organizacao','editar_usuario','editar_organizacao'],true);
         if($plataforma ? !Permissoes::plataforma($central,$usuario) : !Permissoes::organizacao($central,$usuario,$org)) throw new DomainException('Acesso negado.');
         $db=$plataforma?$central:\Fulcrum\Nucleo\ContextoEmpresa::banco($central,$usuario,$org);
