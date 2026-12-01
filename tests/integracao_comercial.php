@@ -62,8 +62,13 @@ $q=$db->prepare('SELECT id FROM parcelas_financeiras WHERE empresa_id=1 AND titu
 $q=$db->prepare("INSERT INTO baixas_financeiras(empresa_id,parcela_id,conta_id,data_baixa,principal,estorno_de) VALUES(1,?,1,'2026-01-20',40.00,?)");
 $q->execute([$parcela,null]);$baixa=(int)$db->lastInsertId();
 conferir(Indicadores::financeiros($db,1,$hoje)['resumo']['Principal vencido']==='R$ 60,00','Baixa parcial');
+conferir(Indicadores::financeiros($db,1,'2026-01-19')['resumo']['Principal vencido']==='R$ 100,00','Baixa futura excluida da referencia');
 $q->execute([$parcela,$baixa]);
 conferir(Indicadores::financeiros($db,1,$hoje)['resumo']['Principal vencido']==='R$ 100,00','Estorno');
+$db->exec('UPDATE baixas_financeiras SET data_baixa=\'2026-01-21\' WHERE estorno_de='.(int)$baixa);
+conferir(Indicadores::financeiros($db,1,$hoje)['resumo']['Principal vencido']==='R$ 60,00','Estorno futuro excluido da referencia');
+conferir(Indicadores::financeiros($db,[1,2],'2026-01-21')['resumo']['Principal vencido']==='R$ 100,00','Estorno na referencia consolidada');
+$db->exec('UPDATE baixas_financeiras SET data_baixa=\'2026-01-20\' WHERE estorno_de='.(int)$baixa);
 $db->exec("UPDATE contratos SET situacao='SUSPENSO' WHERE id=2");
 conferir(Cobrancas::processar($db,1,2,2,$mes,$hoje,true)===null,'Suspenso nao emite');
 $db->exec("UPDATE contratos SET situacao='ATIVO' WHERE id=2");
