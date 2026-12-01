@@ -11,7 +11,10 @@ final class ValoresContratuais {
             $total+=Calculo::centavos(Calculo::item((string)($item['quantidade']??''),(string)($item['preco']??''),(string)($item['desconto']??'0')));
             if($total>999999999999999)throw new DomainException('Total fora do limite.');
         }
-        $total+=Calculo::centavos($acrescimo);
+        return self::ajustar(Calculo::decimal($total),$acrescimo,$desconto);
+    }
+    public static function ajustar(string $subtotal,string $acrescimo='0',string $desconto='0'):string {
+        $total=Calculo::centavos($subtotal)+Calculo::centavos($acrescimo);
         if($total>999999999999999)throw new DomainException('Total fora do limite.');
         return Calculo::decimal($total-Calculo::centavos($desconto));
     }
