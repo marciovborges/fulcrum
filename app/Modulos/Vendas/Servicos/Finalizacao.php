@@ -34,7 +34,7 @@ final class Finalizacao {
     if($pagamentos===null){if($historico)throw new DomainException('Finalização divergente.');}
     else{
      if(count($historico)!==count($pagamentos))throw new DomainException('Finalização divergente.');
-     foreach(array_values($pagamentos) as $i=>$p){$h=$historico[$i];if(($h['caixa_id']===null?null:(int)$h['caixa_id'])!==$sessaoCaixa)throw new DomainException('Sessão divergente.');$entregue=$p['valor_entregue']??null;if($entregue==='')$entregue=null;if($entregue!==null){if(!is_string($entregue))throw new DomainException('Valor entregue inválido.');$entregue=Calculo::decimal(Calculo::centavos($entregue));}if($h['valor_entregue']!==$entregue||!is_int($p['forma_id']??null)||!is_string($p['valor']??null)||(int)$h['forma_id']!==$p['forma_id']||$h['valor']!==Calculo::decimal(Calculo::centavos($p['valor']))||$h['vencimento']!==$p['vencimento'])throw new DomainException('Finalização divergente.');}
+     foreach(array_values($pagamentos) as $i=>$p){$h=$historico[$i];if($sessaoCaixa!==null&&($h['caixa_id']===null?null:(int)$h['caixa_id'])!==$sessaoCaixa)throw new DomainException('Sessão divergente.');$entregue=$p['valor_entregue']??null;if($entregue==='')$entregue=null;if($entregue!==null){if(!is_string($entregue))throw new DomainException('Valor entregue inválido.');$entregue=Calculo::decimal(Calculo::centavos($entregue));}if($h['valor_entregue']!==$entregue||!is_int($p['forma_id']??null)||!is_string($p['valor']??null)||(int)$h['forma_id']!==$p['forma_id']||$h['valor']!==Calculo::decimal(Calculo::centavos($p['valor']))||$h['vencimento']!==$p['vencimento'])throw new DomainException('Finalização divergente.');}
     }
     $db->commit();return (int)$registro['titulo_id'];
    }
