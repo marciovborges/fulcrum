@@ -38,3 +38,11 @@ Usar exclusivamente ambiente isolado, dados fictícios, e-mail de teste, sem emi
 ## Critérios de saída
 
 Todos os itens aplicáveis aprovados; exceções documentadas e aceitas explicitamente; nenhuma falha crítica aberta; CI verde nos SHAs finais de ambos os repositórios; plano de reversão e backup confirmados. Não executar merge, deploy, migração produtiva ou retenção destrutiva sem autorização.
+
+## Preparação de implantação e reversão
+
+A CI 803 (Fulcrum 8cd33de) aprovou também os totais monetários exatos do relatório por competência. Os indicadores contratuais já calculam MRR e ARR em DECIMAL no banco; não é necessário convertê-los para float.
+
+Antes de qualquer implantação autorizada: registrar os SHAs instalados e candidatos de ambos os aplicativos, inventário de bancos e migrações, configuração sem segredos, janela de manutenção, responsável e critérios de interrupção. Confirmar backup íntegro e recuperação isolada, suspender escritas nos dois aplicativos e drenar requisições antes de alterações estruturais. Aplicar apenas migrações previstas e verificadas, validar identidade e diagnóstico, testar primeiro acesso, isolamento e operações essenciais antes de reabrir escritas.
+
+Se falhar antes de mudanças estruturais, retornar ao código anterior somente após confirmar compatibilidade. Se houver mudanças estruturais, não presumir que reverter código seja suficiente: manter manutenção, preservar o estado afetado, avaliar compatibilidade e restaurar em bancos isolados quando necessário. Não sobrescrever bancos ativos nem reabrir escritas sem decisão explícita do responsável. Registrar perda potencial de dados e tempo de recuperação. Nenhuma dessas ações foi executada em produção nesta revisão.
