@@ -125,7 +125,19 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  foreach(['CONTRATO'=>'Contrato','ADITIVO'=>'Aditivo','PROPOSTA'=>'Proposta','RENOVACAO'=>'Renovação','DISTRATO'=>'Distrato','OUTRO'=>'Outro'] as $k=>$l)$anexo.='<option value="'.$k.'">'.$l.'</option>';
  $anexo.='</select></label><label>Descrição<input name="anexo_descricao" maxlength="180"></label><label>Arquivo PDF/JPEG/PNG até 10 MiB<input type="file" name="arquivo" accept=".pdf,.jpg,.jpeg,.png"></label></fieldset>';
  if($secao==='novo'){
- if($editar)$h.='<details open class="painel"><summary>Novo contrato</summary>'.$form('salvar').$campos(['dia_geracao'=>1,'dia_vencimento'=>10]).'<label>Mensalidade<input name="valor" type="number" min="0.01" step="0.01" required></label>'.$anexo.'<button>Salvar contrato</button></form></details>';
+ $itensHtml='';
+ if($editar&&\Fulcrum\Nucleo\Ambiente::obter('ESTOQUE_HABILITADO','false')==='true'){
+ $catalogo=\Fulcrum\Modulos\Estoque\Servicos\Servicos::pesquisarParaContrato($c,$u,$o,$e);
+ $itensHtml='<fieldset><legend>Serviços contratados (opcional)</legend><p>Selecione os serviços e informe os valores negociados. Quando houver itens, a mensalidade será calculada pelo servidor.</p>';
+ for($n=0;$n<10;$n++){
+ $prefixo='linhas_servicos['.$n.']';
+ $itensHtml.='<div><label>Serviço '.($n+1).'<select name="'.$prefixo.'[servico_id]"><option value="">Não utilizar</option>';
+ foreach($catalogo as $servico)$itensHtml.='<option value="'.(int)$servico['id'].'">'.$esc($servico['nome']).' — R$ '.$esc($servico['preco']).'</option>';
+ $itensHtml.='</select></label><label>Quantidade<input type="number" min="0.0001" step="0.0001" name="'.$prefixo.'[quantidade]" value="1"></label><label>Preço negociado (vazio: catálogo)<input type="number" min="0" step="0.01" name="'.$prefixo.'[preco]"></label><label>Desconto<input type="number" min="0" step="0.01" name="'.$prefixo.'[desconto]" value="0"></label></div>';
+ }
+ $itensHtml.='</fieldset>';
+ }
+ if($editar)$h.='<details open class="painel"><summary>Novo contrato</summary>'.$form('salvar').$campos(['dia_geracao'=>1,'dia_vencimento'=>10]).'<label>Mensalidade fixa (quando não houver serviços)<input name="valor" type="number" min="0.01" step="0.01"></label>'.$itensHtml.$anexo.'<button>Salvar contrato</button></form></details>';
  else $h.='<p>Sem autorização para cadastrar contratos nesta empresa.</p>';
  pagina($titulos[$secao],$h);return;}
  $pagina=filter_var($_GET['pagina']??1,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>100000]]);
@@ -211,7 +223,22 @@ $r->adicionar('POST','/comercial/contratos',static function():void{
  $c=BancoDados::central();$u=(int)$_SESSION['usuario_id'];$o=(int)($_SESSION['organizacao_id']??0);
  Contratos::contexto($c,$u,$o,$e,'comercial.consultar');
  $acao=$_POST['acao']??'';
- if($acao==='salvar')Contratos::salvar($c,$u,$o,$e,$_POST,$id?:null,\Fulcrum\Modulos\Comercial\Servicos\Documentos::opcional($_FILES['arquivo']??[],$_POST));
+ if($acao==='salvar'){
+ $dados=$_POST;unset($dados['itens']);
+ if(isset($_POST['linhas_servicos'])){
+ if($id||\Fulcrum\Nucleo\Ambiente::obter('ESTOQUE_HABILITADO','false')!=='true'||!is_array($_POST['linhas_servicos'])||count($_POST['linhas_servicos'])>10)throw new DomainException('Itens indisponíveis.');
+ $itens=[];
+ foreach($_POST['linhas_servicos'] as $linha){
+ if(!is_array($linha)||!is_string($linha['servico_id']??null))throw new DomainException('Item inválido.');
+ if($linha['servico_id']==='')continue;
+ foreach(['quantidade','preco','desconto'] as $campo)if(!is_string($linha[$campo]??null))throw new DomainException('Item inválido.');
+ if($linha['preco']==='')unset($linha['preco']);
+ $itens[]=$linha;
+ }
+ if($itens)$dados['itens']=$itens;
+ }
+ Contratos::salvar($c,$u,$o,$e,$dados,$id?:null,\Fulcrum\Modulos\Comercial\Servicos\Documentos::opcional($_FILES['arquivo']??[],$_POST));
+ }
  elseif($acao==='anexar'&&$id)\Fulcrum\Modulos\Comercial\Servicos\Documentos::anexar($c,$u,$o,$e,$id,$_FILES['arquivo']??[],(string)($_POST['anexo_tipo']??''),(string)($_POST['anexo_descricao']??''));
  elseif(in_array($acao,['arquivar','restaurar'],true)&&$id){
  $did=filter_var($_POST['documento']??null,FILTER_VALIDATE_INT);if(!$did||$did<1)throw new DomainException('Documento inválido.');
