@@ -21,8 +21,11 @@ STAGE=$(mktemp -d "$DEST/.backup.XXXXXXXX")
 php "$(dirname "$0")/backup_inventario.php" "$APP" "$TMP" > "$TMP/lista"
 [ -s "$TMP/lista" ]
 DUMP=$(command -v mysqldump || command -v mariadb-dump)
+"$DUMP" --help > "$TMP/dump-help"
+set --
+if grep -q -- '--column-statistics' "$TMP/dump-help"; then set -- --column-statistics=0; fi
 while read -r rotulo banco; do
- "$DUMP" --defaults-extra-file="$TMP/$rotulo.cnf" --single-transaction --quick --no-tablespaces "$banco" > "$STAGE/$rotulo.sql"
+ "$DUMP" --defaults-extra-file="$TMP/$rotulo.cnf" "$@" --single-transaction --quick --no-tablespaces "$banco" > "$STAGE/$rotulo.sql"
  [ -s "$STAGE/$rotulo.sql" ]
  gzip "$STAGE/$rotulo.sql"
 done < "$TMP/lista"
@@ -30,6 +33,7 @@ cp "$TMP/lista" "$STAGE/inventario.txt"
 tar --exclude=fulcrum_app/.requisicoes.lock --exclude=fulcrum_app/.manutencao -czf "$STAGE/arquivos.tar.gz" -C "$BASE" fulcrum_app public_html/fulcrum
 date -u +%FT%TZ > "$STAGE/data-utc.txt"
 (cd "$STAGE" && sha256sum ./*.gz inventario.txt data-utc.txt > SHA256SUMS && sha256sum -c SHA256SUMS)
+bash "$(dirname "$0")/backup_validar.sh" "$STAGE"
 FINAL="$DEST/backup_$(date -u +%Y%m%dT%H%M%SZ)_$$"
 mv "$STAGE" "$FINAL"
 STAGE=''
