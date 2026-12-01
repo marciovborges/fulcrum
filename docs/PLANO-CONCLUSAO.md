@@ -23,3 +23,6 @@ Regressão monetária de vendas integrada à suíte. Próximo incremento: revisa
 
 ## Revisão de escopo — 30/11/2026
 A retirada da importação foi solicitada pelo responsável pelo projeto. O indicador estimado passou de 79% para 81% por rearranjo do escopo, não por entrega funcional. O marco comercial permanece aberto até validação da criação de contratos com serviços, ajustes globais e consulta do catálogo. Priorizar Vendas e PDV online após estabilização comercial. Percentuais são estimativas, não substituem critérios de aceite.
+
+## Consolidação do PDV — 01/12/2026
+Referência validada: 4c24724, 465 commits, CI 46566792791 aprovada. Implementados carrinho, identificação opcional, leitura de código, pagamentos mistos, troco, sessões de caixa, devoluções, parâmetros por empresa e comprovantes não fiscais. A CI não substitui teste de navegador ou equipamento. Antes do aceite, verificar leitor, impressão A4/58/80, atalhos, permissões, isolamento, pagamentos e cancelamentos, inclusive após fechamento de caixa. Manter a PR aberta e a barreira de migrações de produção. Próxima frente: consolidar administração e Proventus, revisar segurança, backup e restauração, e preparar candidato de homologação. Cartões de consumidor anônimo e emissão fiscal não devem ser anunciados como disponíveis.
