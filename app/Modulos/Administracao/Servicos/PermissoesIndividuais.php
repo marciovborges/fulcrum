@@ -33,10 +33,13 @@ final class PermissoesIndividuais {
   $db=self::contexto($c,$u,$o,$alvo,$e);$db->beginTransaction();
   try{
    $s=$db->prepare('SELECT ativo FROM usuarios_empresas WHERE usuario_id=? AND empresa_id=? FOR UPDATE');$s->execute([$alvo,$e]);if((int)$s->fetchColumn()!==1)throw new DomainException('Vínculo indisponível.');
+   $q=$db->prepare('SELECT permissao,permitir FROM usuarios_empresas_permissoes WHERE usuario_id=? AND empresa_id=?');$q->execute([$alvo,$e]);$anteriores=$q->fetchAll(PDO::FETCH_KEY_PAIR);
    foreach($estados as $p=>$estado){
+    $antes=array_key_exists($p,$anteriores)?((int)$anteriores[$p]===1?'PERMITIR':'NEGAR'):'HERDAR';
+    if($antes===$estado)continue;
     if($estado==='HERDAR')$db->prepare('DELETE FROM usuarios_empresas_permissoes WHERE usuario_id=? AND empresa_id=? AND permissao=?')->execute([$alvo,$e,$p]);
     else $db->prepare('INSERT INTO usuarios_empresas_permissoes(usuario_id,empresa_id,permissao,permitir) VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE permitir=VALUES(permitir)')->execute([$alvo,$e,$p,(int)($estado==='PERMITIR')]);
-    Permissoes::auditar($db,$u,'permissoes.individual',json_encode([$alvo,$e,$p,$estado],JSON_THROW_ON_ERROR));
+    Permissoes::auditar($db,$u,'permissoes.individual',json_encode(['usuario'=>$alvo,'empresa'=>$e,'permissao'=>$p,'antes'=>$antes,'depois'=>$estado],JSON_THROW_ON_ERROR));
    }
    $db->commit();
   }catch(\Throwable $x){if($db->inTransaction())$db->rollBack();throw $x;}
