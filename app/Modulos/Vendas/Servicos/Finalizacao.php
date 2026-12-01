@@ -30,11 +30,11 @@ final class Finalizacao {
    if($venda&&$venda['situacao']==='FINALIZADA'){
     $s=$db->prepare('SELECT * FROM vendas_finalizacoes WHERE empresa_id=? AND venda_id=? FOR UPDATE');$s->execute([$e,$v]);$registro=$s->fetch(PDO::FETCH_ASSOC);
     if(!$registro||(int)$registro['local_id']!==$local||(int)$registro['categoria_id']!==$categoria||$registro['emissao']!==$emissao||$registro['vencimento']!==$vencimento)throw new DomainException('Finalização divergente.');
-    $s=$db->prepare('SELECT p.forma_id,p.valor,f.vencimento FROM vendas_pagamentos p JOIN parcelas_financeiras f ON f.empresa_id=p.empresa_id AND f.id=p.parcela_id WHERE p.empresa_id=? AND p.venda_id=? ORDER BY p.id');$s->execute([$e,$v]);$historico=$s->fetchAll(PDO::FETCH_ASSOC);
+    $s=$db->prepare('SELECT p.forma_id,p.valor,p.valor_entregue,f.vencimento FROM vendas_pagamentos p JOIN parcelas_financeiras f ON f.empresa_id=p.empresa_id AND f.id=p.parcela_id WHERE p.empresa_id=? AND p.venda_id=? ORDER BY p.id');$s->execute([$e,$v]);$historico=$s->fetchAll(PDO::FETCH_ASSOC);
     if($pagamentos===null){if($historico)throw new DomainException('Finalização divergente.');}
     else{
      if(count($historico)!==count($pagamentos))throw new DomainException('Finalização divergente.');
-     foreach(array_values($pagamentos) as $i=>$p){$h=$historico[$i];if(!is_int($p['forma_id']??null)||!is_string($p['valor']??null)||(int)$h['forma_id']!==$p['forma_id']||$h['valor']!==Calculo::decimal(Calculo::centavos($p['valor']))||$h['vencimento']!==$p['vencimento'])throw new DomainException('Finalização divergente.');}
+     foreach(array_values($pagamentos) as $i=>$p){$h=$historico[$i];$entregue=$p['valor_entregue']??null;if($entregue==='')$entregue=null;if($entregue!==null){if(!is_string($entregue))throw new DomainException('Valor entregue inválido.');$entregue=Calculo::decimal(Calculo::centavos($entregue));}if($h['valor_entregue']!==$entregue||!is_int($p['forma_id']??null)||!is_string($p['valor']??null)||(int)$h['forma_id']!==$p['forma_id']||$h['valor']!==Calculo::decimal(Calculo::centavos($p['valor']))||$h['vencimento']!==$p['vencimento'])throw new DomainException('Finalização divergente.');}
     }
     $db->commit();return (int)$registro['titulo_id'];
    }
