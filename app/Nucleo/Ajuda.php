@@ -5,6 +5,7 @@ final class Ajuda {
  public const TEXTOS=[
  '/cadastros/usuarios'=>['Usuários',[
   ['Plano e vagas','Confira o limite contratado e as vagas disponíveis. O cadastro e a reativação dependem da disponibilidade. Nunca compartilhe senhas.'],
+  ['Modelos de perfis','Use Gerenciar modelos de perfis para criar ou editar permissões reutilizáveis. Alterações afetam os usuários que herdam o perfil; exceções individuais permanecem.'],
   ['Empresas e perfis','Selecione Empresas e perfis no usuário operacional. Atribua os perfis por empresa e salve. Revogar acesso desativa o vínculo sem excluir o usuário.'],
   ['Permissões individuais','Quando habilitadas, escolha Herdar, Permitir ou Negar para cada operação. Liberar todas, Bloquear todas e Restaurar perfil afetam o catálogo da empresa selecionada. Confira a empresa e o usuário antes de confirmar.'],
   ['Segurança','A inativação restringe o acesso à organização. O Master não pode ser inativado por esta tela. Revise os perfis e permissões antes de reativar vínculos.']
@@ -21,7 +22,7 @@ final class Ajuda {
    ['Segurança','Se o link tiver expirado, solicite outra recuperação. Nunca compartilhe o link ou a senha.']
   ]],
  '/redefinir'=>['Redefinição','Escolha uma nova senha conforme as regras exibidas.'],
- '/minha-conta'=>['Minha conta','Altere a senha e gerencie a autenticação em duas etapas quando habilitada. Guarde códigos de recuperação em local seguro.'],
+ '/minha-conta'=>['Minha conta','Atualize nome e e-mail mediante confirmação de identidade. Entre novamente após salvar. Altere a senha e gerencie a autenticação em duas etapas quando habilitada. Guarde códigos de recuperação em local seguro.'],
  '/administracao'=>['Administração','Use as seções para administrar usuários, organizações, empresas, perfis, permissões e vínculos conforme sua autorização. Use o ícone de edição na linha do registro para alterar nome ou e-mail, conforme o cadastro. Nas empresas, use o ícone de situação e confirme a alteração na janela sobreposta. Para atribuir permissões e criar vínculos, consulte os identificadores nas tabelas antes de preencher os formulários. Selecione explicitamente a situação da empresa e a condição de administrador; confira os vínculos antes de salvar.'],
  '/cadastros'=>['Cadastros','Selecione o tipo de cadastro no menu. Inclua pessoas, contas, categorias e centros de custo conforme suas permissões. Use os ícones de edição e alteração de situação para abrir janelas próprias; confirme antes de inativar ou reativar.'],
  '/financeiro'=>['Contas a pagar e receber',[
