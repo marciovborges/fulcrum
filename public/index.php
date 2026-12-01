@@ -156,8 +156,11 @@ $r->adicionar('POST','/organizacao/selecionar',static function():void{
     if(!Autenticacao::autenticado()){http_response_code(401);return;}
     if(!ProtecaoCsrf::validar(is_string($_POST['csrf']??null)?$_POST['csrf']:null)){http_response_code(403);return;}
     try{
-        GerenciadorOrganizacoes::selecionar(BancoDados::central(),(int)$_SESSION['usuario_id'],(int)($_POST['organizacao_id']??0));
-        session_regenerate_id(true);ir('/');
+        $id=$_POST['organizacao_id']??null;
+        if(!is_string($id)||!preg_match('/^[1-9][0-9]*$/D',$id)||(string)(int)$id!==$id)throw new DomainException('Organização inválida.');
+        if(!session_regenerate_id(true))throw new RuntimeException('Não foi possível renovar a sessão.');
+        GerenciadorOrganizacoes::selecionar(BancoDados::central(),(int)$_SESSION['usuario_id'],(int)$id);
+        ir('/');
     }catch(Throwable $e){http_response_code(403);pagina('Acesso negado','<p>Organização não autorizada.</p>');}
 });
 $r->adicionar('POST','/empresas/selecionar',static function():void{
