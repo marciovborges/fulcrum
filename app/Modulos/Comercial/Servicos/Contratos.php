@@ -47,7 +47,7 @@ final class Contratos {
                 if(!is_string($acrescimo)||!is_string($desconto))throw new DomainException('Ajustes inválidos.');
                 if($composicao===null&&(Titulos::centavos($acrescimo)!==0||Titulos::centavos($desconto)!==0))throw new DomainException('Ajustes exigem serviços contratados.');
                 $valor=Titulos::centavos($composicao!==null?ValoresContratuais::ajustar($composicao['total'],$acrescimo,$desconto):(string)($d['valor']??''));if($valor<=0)throw new DomainException('Mensalidade inválida.');
-                $db->prepare('INSERT INTO contratos(empresa_id,pessoa_id,categoria_id,centro_custo_id,numero,descricao,inicio,termino,primeira_competencia,dia_geracao,dia_vencimento,mes_cobranca,proporcional) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)')->execute([$empresa,...$dados]);
+                $db->prepare('INSERT INTO contratos(empresa_id,pessoa_id,categoria_id,centro_custo_id,numero,descricao,inicio,termino,primeira_competencia,dia_geracao,dia_vencimento,mes_cobranca,proporcional) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)')->execute([$empresa,...$dados]);
                 $id=(int)$db->lastInsertId();
                 if($composicao!==null){
                     ItensContratuais::inserir($db,$empresa,$id,$composicao['itens']);
