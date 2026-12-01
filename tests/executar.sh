@@ -20,3 +20,5 @@ if php scripts/verificar_backup.php "$TMP_BACKUP/link.sql" registrar; then exit 
 echo 'Testes de integridade de backup aprovados.'
 
 bash tests/orquestrador_homologacao.sh
+
+bash tests/candidatos_homologacao.sh
