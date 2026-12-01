@@ -15,6 +15,8 @@ final class Movimentos {
         if(!in_array($empresa,array_map('intval',array_column($empresas,'id')),true))throw new DomainException('Empresa não autorizada.');
         $db->beginTransaction();
         try{
+            $s=$db->prepare('SELECT id FROM empresas WHERE id=? AND ativa=1 FOR UPDATE');$s->execute([$empresa]);
+            if(!$s->fetchColumn())throw new DomainException('Empresa indisponível.');
             self::reservarOperacao($db,$empresa,$u,$chave);
             $id=self::registrarNaTransacao($db,$u,$empresa,$produto,$local,$tipo,$quantidade,$motivo);
             $db->commit();return $id;
@@ -54,12 +56,12 @@ final class Movimentos {
         if(!in_array($empresa,$autorizadas,true)||!in_array($empresaDestino,$autorizadas,true))throw new DomainException('Empresa não autorizada.');
         $db->beginTransaction();
         try{
-            self::reservarOperacao($db,$empresa,$u,$chave);
             $ordem=array_unique([$empresa,$empresaDestino]);sort($ordem,SORT_NUMERIC);
             foreach($ordem as $emp){
                 $s=$db->prepare('SELECT id FROM empresas WHERE id=? AND ativa=1 FOR UPDATE');$s->execute([$emp]);
                 if(!$s->fetchColumn())throw new DomainException('Empresa indisponível.');
             }
+            self::reservarOperacao($db,$empresa,$u,$chave);
             foreach($ordem as $emp){
                 $s=$db->prepare('SELECT p.id FROM estoque_produtos p JOIN estoque_produtos_empresas v ON v.produto_id=p.id WHERE v.empresa_id=? AND p.id=? AND p.ativo=1 AND p.movimenta_estoque=1 FOR UPDATE');
                 $s->execute([$emp,$produto]);if(!$s->fetchColumn())throw new DomainException('Produto indisponível.');
@@ -95,6 +97,8 @@ final class Movimentos {
         if(!in_array($empresa,array_map('intval',array_column($empresas,'id')),true))throw new DomainException('Empresa não autorizada.');
         $db->beginTransaction();
         try{
+            $s=$db->prepare('SELECT id FROM empresas WHERE id=? AND ativa=1 FOR UPDATE');$s->execute([$empresa]);
+            if(!$s->fetchColumn())throw new DomainException('Empresa indisponível.');
             self::reservarOperacao($db,$empresa,$u,$chave);
             $q=$db->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='vendas_movimentos'");
             if((int)$q->fetchColumn()>0){
@@ -137,12 +141,12 @@ final class Movimentos {
         if(!in_array($empresa,$autorizadas,true)||!in_array($empresaDestino,$autorizadas,true))throw new DomainException('Empresa não autorizada.');
         $db->beginTransaction();
         try{
-            self::reservarOperacao($db,$empresa,$u,$chave);
             $ordem=array_unique([$empresa,$empresaDestino]);sort($ordem,SORT_NUMERIC);
             foreach($ordem as $emp){
                 $s=$db->prepare('SELECT id FROM empresas WHERE id=? AND ativa=1 FOR UPDATE');$s->execute([$emp]);
                 if(!$s->fetchColumn())throw new DomainException('Empresa indisponível.');
             }
+            self::reservarOperacao($db,$empresa,$u,$chave);
             $s=$db->prepare('SELECT t.saida_id,t.entrada_id FROM estoque_transferencias t JOIN estoque_movimentos a ON a.id=t.saida_id JOIN estoque_movimentos b ON b.id=t.entrada_id WHERE t.id=? AND a.empresa_id=? AND b.empresa_id=? FOR UPDATE');
             $s->execute([$transferencia,$empresa,$empresaDestino]);$t=$s->fetch(PDO::FETCH_ASSOC);
             if(!$t)throw new DomainException('Transferência inexistente.');
@@ -190,9 +194,9 @@ final class Movimentos {
         if(!in_array($empresa,array_map('intval',array_column($empresas,'id')),true))throw new DomainException('Empresa não autorizada.');
         $db->beginTransaction();
         try{
-            self::reservarOperacao($db,$empresa,$u,$chave);
             $s=$db->prepare('SELECT id FROM empresas WHERE id=? AND ativa=1 FOR UPDATE');$s->execute([$empresa]);
             if(!$s->fetchColumn())throw new DomainException('Empresa indisponível.');
+            self::reservarOperacao($db,$empresa,$u,$chave);
             $resultados=[];
             foreach($itens as $i){
                 $produto=$i['produto'];$local=$i['local'];
