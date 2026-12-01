@@ -30,6 +30,8 @@ final class Cancelamento {
      $estornos[]=[(int)$p,(int)$b['id']];
     }
    }
+   $s=$db->prepare('SELECT c.fechado_em FROM vendas_pagamentos p JOIN vendas_caixas c ON c.empresa_id=p.empresa_id AND c.id=p.caixa_id WHERE p.empresa_id=? AND p.venda_id=? FOR UPDATE');$s->execute([$e,$v]);
+   foreach($s->fetchAll(PDO::FETCH_ASSOC) as $cx)if($cx['fechado_em']!==null)throw new DomainException('Venda vinculada a caixa encerrado exige devolução em sessão posterior.');
    foreach($estornos as [$parcela,$baixa])Baixas::registrarNaTransacao($db,$u,$e,$parcela,['data_baixa'=>$dataEstorno],$baixa);
    $s=$db->prepare('SELECT movimento_id FROM vendas_movimentos WHERE empresa_id=? AND venda_id=? ORDER BY movimento_id FOR UPDATE');$s->execute([$e,$v]);$movs=$s->fetchAll(PDO::FETCH_COLUMN);
    foreach($movs as $m)Movimentos::estornarNaTransacao($db,$u,$e,(int)$m,'Cancelamento venda '.$v);
