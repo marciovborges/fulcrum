@@ -39,3 +39,6 @@ Executar blocos maiores, sem ampliar escopo:
 - F: fixar SHA candidato, confirmar CI, registrar aceite e integrar PR. Publicação é etapa separada.
 
 Estimativa gerencial preliminar: 90%; não representa medição automática ou aceite. Metas indicativas A–F: 93%, 95%, 97%, 98%, 99%, 100%. Não contabilizar documentação isolada como conclusão funcional. Importação e offline permanecem fora do escopo. Não executar DDL ou deploy em produção nesta etapa.
+
+## Encerramento da revisão principal do bloco B
+Referência 518268078c228bd0a90f99290a1e697b0bb69fc7, CI 744 (46576524108) aprovada. Regressões de sessão inferida, devolução fracionada, rollback financeiro e datas de referência dos indicadores aprovadas. Meta gerencial indicativa: 95%, sem aceite operacional. Bloco C: revisar autorização direta, sessões, revogação, concorrência e auditoria. Permanecem pendentes homologação de navegador/equipamentos, restauração isolada e aceite do candidato. Não executar deploy ou merge nesta etapa.
