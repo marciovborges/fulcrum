@@ -34,6 +34,10 @@ final class ContextoEmpresa {
     }
     public static function atuais(PDO $banco,int $usuario): array {
         $autorizadas=array_map('intval',array_column(self::listar($banco,$usuario),'id'));
-        return array_values(array_intersect($_SESSION['empresas_ids']??[], $autorizadas));
+        $selecionadas=$_SESSION['empresas_ids']??[];
+        if (!is_array($selecionadas)) $selecionadas=[];
+        $atuais=array_values(array_intersect(array_filter($selecionadas,static fn($id)=>is_int($id)&&$id>0), $autorizadas));
+        $_SESSION['empresas_ids']=$atuais;
+        return $atuais;
     }
 }
