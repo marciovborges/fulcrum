@@ -179,3 +179,13 @@ document.querySelectorAll('[data-pagamentos-venda]').forEach(bloco=>{
  };
  form.addEventListener('input',atualizar);form.addEventListener('change',atualizar);atualizar();
 });
+
+document.querySelectorAll('[data-pdv-codigo]').forEach(codigo=>{
+ const pagamento=document.querySelector('[data-pagamentos-venda]');
+ codigo.focus();
+ document.addEventListener('keydown',e=>{
+  if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||document.querySelector('dialog[open]'))return;
+  if(e.key==='F2'){e.preventDefault();codigo.focus();codigo.select();}
+  if(e.key==='F4'&&pagamento){e.preventDefault();pagamento.querySelector('select[name$="[forma_id]"]')?.focus();}
+ });
+});
