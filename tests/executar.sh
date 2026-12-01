@@ -24,3 +24,5 @@ bash tests/orquestrador_homologacao.sh
 bash tests/candidatos_homologacao.sh
 
 bash tests/ativacao_homologacao.sh
+
+bash tests/publicacao_homologacao.sh
