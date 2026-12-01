@@ -125,3 +125,27 @@ document.querySelectorAll('form').forEach(f=>{
  const arquivo=f.elements.namedItem('arquivo'),desc=f.elements.namedItem('anexo_descricao');
  if(arquivo&&desc&&arquivo.type==='file'){const sync=()=>{desc.required=arquivo.required||arquivo.files.length>0;};arquivo.addEventListener('change',sync);sync();}
 });
+
+document.querySelectorAll('[data-catalogo-contrato]').forEach(bloco=>{
+ const campo=bloco.querySelector('.busca-catalogo-contrato'),botao=bloco.querySelector('.pesquisar-catalogo-contrato'),estado=bloco.querySelector('.estado-catalogo-contrato');
+ const pesquisar=async()=>{
+  botao.disabled=true;estado.textContent='Pesquisando...';
+  try{
+   const parametros=new URLSearchParams({empresa:bloco.dataset.catalogoContrato,termo:campo.value});
+   const resposta=await fetch('/comercial/contratos/catalogo?'+parametros,{headers:{Accept:'application/json'},cache:'no-store'});
+   if(!resposta.ok)throw Error('Não foi possível pesquisar. Confira a sessão e tente novamente.');
+   const itens=await resposta.json();
+   if(!Array.isArray(itens))throw Error('Resposta inválida.');
+   bloco.querySelectorAll('select[name$="[servico_id]"]').forEach(select=>{
+    const escolhido=select.value,anterior=select.selectedOptions[0];
+    const opcoes=[new Option('Não utilizar','')];
+    for(const item of itens)opcoes.push(new Option([item.codigo,item.nome,item.unidade].filter(Boolean).join(' / ')+' — R$ '+item.preco,String(item.id)));
+    if(escolhido&&!opcoes.some(o=>o.value===escolhido))opcoes.push(new Option(anterior.textContent,escolhido));
+    select.replaceChildren(...opcoes);select.value=escolhido;
+   });
+   estado.textContent=itens.length+' serviço(s) encontrado(s).'+(itens.length===100?' Refine a pesquisa para outros resultados.':'');
+  }catch(e){estado.textContent=e.message;}finally{botao.disabled=false;}
+ };
+ botao.addEventListener('click',pesquisar);
+ campo.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();if(!botao.disabled)pesquisar();}});
+});
