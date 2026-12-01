@@ -48,6 +48,12 @@ final class Edicao {
         try{
             $s=$db->prepare('SELECT * FROM titulos_financeiros WHERE empresa_id=? AND id=? FOR UPDATE');$s->execute([$e,$id]);$t=$s->fetch(PDO::FETCH_ASSOC);
             if(!$t||$t['cancelado'])throw new DomainException('Título indisponível.');
+            // A tabela comercial é criada somente na migração 025.
+            $q=$db->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='vendas_finalizacoes'");
+            if((int)$q->fetchColumn()>0){
+                $q=$db->prepare('SELECT 1 FROM vendas_finalizacoes WHERE empresa_id=? AND titulo_id=?');$q->execute([$e,$id]);
+                if($q->fetchColumn())throw new DomainException('Título originado de venda: utilize as operações comerciais.');
+            }
             $s=$db->prepare('SELECT * FROM parcelas_financeiras WHERE empresa_id=? AND titulo_id=? ORDER BY id FOR UPDATE');$s->execute([$e,$id]);$ps=$s->fetchAll(PDO::FETCH_ASSOC);
             $s=$db->prepare('SELECT COUNT(*),COALESCE(SUM(CASE WHEN estorno_de IS NULL THEN principal ELSE -principal END),0) FROM baixas_financeiras WHERE empresa_id=? AND parcela_id=?');
             $historico=false;$livres=[];$total=0;$max=0;
