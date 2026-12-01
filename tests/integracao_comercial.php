@@ -505,6 +505,16 @@ $s=$db->prepare('SELECT pessoa_id FROM titulos_financeiros WHERE empresa_id=1 AN
 $cancel::executar($central,1,1,1,$anon,'Devolucao','2099-01-02');
 conferir($saldo(1)==='4.0000','Cancelamento anonimo recompõe estoque');
 $db->exec("DELETE FROM perfis_permissoes WHERE perfil_id=1 AND permissao='cadastros.editar'");
+$cx=\Fulcrum\Modulos\Vendas\Servicos\Caixas::class;
+$nega(fn()=>$cx::abrir($central,1,1,1,2,'100.00'));
+$caixa=$cx::abrir($central,1,1,1,1,'100.00');
+$nega(fn()=>$cx::abrir($central,1,1,1,1,'100.00'));
+$movCaixa=$cx::movimentar($central,1,1,1,$caixa,'SUPRIMENTO','50.00','Fundo adicional',str_repeat('a',64));
+conferir($cx::movimentar($central,1,1,1,$caixa,'SUPRIMENTO','50.00','Fundo adicional',str_repeat('a',64))===$movCaixa,'Suprimento idempotente');
+$nega(fn()=>$cx::movimentar($central,1,1,1,$caixa,'SUPRIMENTO','51.00','Fundo adicional',str_repeat('a',64)));
+$nega(fn()=>$cx::movimentar($central,1,1,1,$caixa,'SANGRIA','0','Retirada',str_repeat('b',64)));
+$cx::movimentar($central,1,1,1,$caixa,'SANGRIA','20.00','Retirada',str_repeat('b',64));
+$s=$db->prepare('SELECT COUNT(*) FROM vendas_caixas_movimentos WHERE empresa_id=1 AND caixa_id=?');$s->execute([$caixa]);conferir((int)$s->fetchColumn()===2,'Movimentos operacionais sem duplicacao');
 echo "Integração vendas OK\n";
 // Perfis e exceções individuais em empresa autorizada.
 $central->exec("INSERT INTO usuarios(id,nome,email,senha_hash) VALUES(98,'Master perfis','master98@example.invalid','teste')");
