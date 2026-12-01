@@ -3,6 +3,12 @@ declare(strict_types=1);
 namespace Fulcrum\Nucleo;
 final class Ajuda {
  public const TEXTOS=[
+ '/cadastros/usuarios'=>['Usuários',[
+  ['Plano e vagas','Confira o limite contratado e as vagas disponíveis. O cadastro e a reativação dependem da disponibilidade. Nunca compartilhe senhas.'],
+  ['Empresas e perfis','Selecione Empresas e perfis no usuário operacional. Atribua os perfis por empresa e salve. Revogar acesso desativa o vínculo sem excluir o usuário.'],
+  ['Permissões individuais','Quando habilitadas, escolha Herdar, Permitir ou Negar para cada operação. Liberar todas, Bloquear todas e Restaurar perfil afetam o catálogo da empresa selecionada. Confira a empresa e o usuário antes de confirmar.'],
+  ['Segurança','A inativação restringe o acesso à organização. O Master não pode ser inativado por esta tela. Revise os perfis e permissões antes de reativar vínculos.']
+ ]],
  '/estoque/grupos-servicos'=>['Grupos de serviços','Selecione a empresa, informe o nome e a situação do grupo. Grupos inativos não podem ser selecionados em novos cadastros.'],
  '/estoque/servicos'=>['Cadastro de serviço','Informe nome, preço, custo, comissão e disponibilidade no PDV. Confira a empresa antes de cadastrar.'],
  '/estoque/consulta'=>['Itens e estoque','Selecione a empresa autorizada. Consulte produtos, serviços ou posição de estoque pelo menu. Na posição, filtre saldos negativos, zerados, abaixo do mínimo ou acima do máximo. Os saldos somam todos os locais da empresa. Use Próxima página para continuar. Na lista de serviços, usuários autorizados podem cadastrar e editar serviços, alterar sua situação e selecionar grupos. Use Gerenciar grupos de serviços para cadastrar ou editar os grupos da empresa.'],
