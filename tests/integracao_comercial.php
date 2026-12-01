@@ -729,6 +729,14 @@ $_SESSION['empresas_ids']=[1,2];
 $db->exec('UPDATE usuarios_empresas SET ativo=0 WHERE usuario_id=1 AND empresa_id=1');
 [, $fin]=$ctx::contexto($central,1,1,'financeiro.consultar');
 conferir($fin===[],'Revogacao imediata de vinculo');
+$ce=\Fulcrum\Nucleo\ContextoEmpresa::class;
+conferir($ce::atuais($db,1)===[2]&&$_SESSION['empresas_ids']===[2],'Revogacao limpa selecao persistida');
+$db->exec('UPDATE usuarios_empresas SET ativo=1 WHERE usuario_id=1 AND empresa_id=1');
+conferir($ce::atuais($db,1)===[2],'Restabelecimento nao restaura selecao antiga');
+$_SESSION['empresas_ids']='invalido';
+conferir($ce::atuais($db,1)===[],'Selecao invalida descartada');
+$_SESSION['empresas_ids']=[2];
+$db->exec('UPDATE usuarios_empresas SET ativo=0 WHERE usuario_id=1 AND empresa_id=1');
 $central->exec('UPDATE usuarios SET ativo=0 WHERE id=1');
 try{$ctx::contexto($central,1,1,'comercial.consultar');throw new RuntimeException('Usuario inativo aceito');}catch(DomainException $e){}
 echo "Integracao comercial: OK\n";
