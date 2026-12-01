@@ -1,6 +1,7 @@
 <?php
 use Fulcrum\Modulos\Administracao\Servicos\UsuariosMaster;
 use Fulcrum\Nucleo\LimitesUsuarios;
+use Fulcrum\Modulos\Administracao\Servicos\PermissoesIndividuais;
 $r->adicionar('GET','/cadastros/usuarios',static function():void{
  if(!\Fulcrum\Nucleo\Autenticacao::autenticado())ir('/login');
  try{
@@ -34,8 +35,25 @@ $r->adicionar('GET','/cadastros/usuarios',static function():void{
     $id=(int)$emp['id'];$h.='<form method="post" action="/cadastros/usuarios"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="acao" value="vincular"><input type="hidden" name="id" value="'.$alvo.'"><input type="hidden" name="empresa" value="'.$id.'"><h3>'.$e($emp['nome']).'</h3><p>'.(in_array($id,$vinculos,true)?'Vinculado':'Sem vínculo ativo').'</p>';
     foreach($perfis as $p)$h.='<label><input type="checkbox" name="perfis[]" value="'.(int)$p['id'].'"'.(in_array((int)$p['id'],$atuais[$id]??[],true)?' checked':'').'>'.$e($p['nome']).'</label>';
     $h.='<button>Salvar vínculo e perfis</button></form>';
+    if(in_array($id,$vinculos,true)&&\Fulcrum\Nucleo\Ambiente::obter('PERMISSOES_INDIVIDUAIS_HABILITADAS','false')==='true')$h.='<a href="/cadastros/usuarios?configurar='.$alvo.'&amp;permissoes='.$id.'">Permissões individuais</a>';
    }
    $h.='</section>';
+  }
+  if(isset($_GET['permissoes'])){
+   $alvo=filter_var($_GET['configurar']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);$empresa=filter_var($_GET['permissoes'],FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+   if(!$alvo||!$empresa)throw new DomainException('Dados inválidos.');
+   $matriz=PermissoesIndividuais::consultar($c,$u,$o,$alvo,$empresa);
+   $h.='<section class="painel"><h2>Permissões individuais</h2><p>Herdar utiliza o perfil; permitir ou negar substitui a regra do perfil.</p><form method="post" action="/cadastros/usuarios"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="acao" value="permissoes"><input type="hidden" name="id" value="'.$alvo.'"><input type="hidden" name="empresa" value="'.$empresa.'">';
+   foreach($matriz as $grupo=>$acoes){
+    $h.='<fieldset><legend>'.$e($grupo).'</legend>';
+    foreach($acoes as $p=>$v){
+     $h.='<label>'.$e($v['nome']).' — '.($v['efetiva']?'Permitido':'Bloqueado').'<select name="estados['.$e($p).']">';
+     foreach(['HERDAR'=>'Herdar perfil','PERMITIR'=>'Permitir','NEGAR'=>'Negar'] as $k=>$rotulo)$h.='<option value="'.$k.'"'.($v['estado']===$k?' selected':'').'>'.$rotulo.'</option>';
+     $h.='</select></label>';
+    }
+    $h.='</fieldset>';
+   }
+   $h.='<button name="modo" value="individual">Salvar permissões</button><button name="modo" value="PERMITIR">Liberar todas</button><button name="modo" value="NEGAR">Bloquear todas</button><button name="modo" value="HERDAR">Restaurar perfil</button></form></section>';
   }
   pagina('Usuários',$h);
  }catch(DomainException $x){http_response_code(403);pagina('Acesso indisponível','<p>'.htmlspecialchars($x->getMessage(),ENT_QUOTES,'UTF-8').'</p>');}catch(Throwable $x){http_response_code(503);pagina('Serviço indisponível','<p>Tente novamente.</p>');}
@@ -57,6 +75,12 @@ $r->adicionar('POST','/cadastros/usuarios',static function():void{
    $ids=[];foreach($perfis as $p){$n=filter_var($p,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);if(!$n)throw new DomainException('Perfil inválido.');$ids[]=$n;}
    UsuariosMaster::vincularEmpresa($c,$u,$o,$id,$empresa,$ids);
    $_SESSION['usuarios_mensagem']='Vínculo e perfis atualizados.';ir('/cadastros/usuarios?configurar='.$id);
+  }elseif(($_POST['acao']??null)==='permissoes'){
+   $id=filter_var($_POST['id']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);$empresa=filter_var($_POST['empresa']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);$modo=$_POST['modo']??'individual';$estados=$_POST['estados']??[];
+   if(!$id||!$empresa||!is_array($estados)||!in_array($modo,['individual','HERDAR','PERMITIR','NEGAR'],true))throw new DomainException('Dados inválidos.');
+   if($modo!=='individual'){$estados=[];foreach(PermissoesIndividuais::CATALOGO as $acoes)foreach($acoes as $p=>$rotulo)$estados[$p]=$modo;}
+   PermissoesIndividuais::salvar($c,$u,$o,$id,$empresa,$estados);
+   $_SESSION['usuarios_mensagem']='Permissões atualizadas.';ir('/cadastros/usuarios?configurar='.$id.'&permissoes='.$empresa);
   }else throw new DomainException('Operação inválida.');
   $_SESSION['usuarios_mensagem']='Operação concluída.';ir('/cadastros/usuarios');
  }catch(DomainException $x){http_response_code(403);pagina('Operação recusada','<p>'.htmlspecialchars($x->getMessage(),ENT_QUOTES,'UTF-8').'</p><a href="/cadastros/usuarios">Voltar</a>');}catch(Throwable $x){http_response_code(409);pagina('Operação não concluída','<a href="/cadastros/usuarios">Voltar</a>');}
