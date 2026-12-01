@@ -67,7 +67,7 @@ $r->adicionar('GET','/cadastros/usuarios',static function():void{
     $id=(int)$emp['id'];$h.='<form method="post" action="/cadastros/usuarios"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="acao" value="vincular"><input type="hidden" name="id" value="'.$alvo.'"><input type="hidden" name="empresa" value="'.$id.'"><h3>'.$e($emp['nome']).'</h3><p>'.(in_array($id,$vinculos,true)?'Vinculado':'Sem vínculo ativo').'</p>';
     foreach($perfis as $p)$h.='<label><input type="checkbox" name="perfis[]" value="'.(int)$p['id'].'"'.(in_array((int)$p['id'],$atuais[$id]??[],true)?' checked':'').'>'.$e($p['nome']).'</label>';
     $h.='<button>Salvar vínculo e perfis</button></form>';
-    if(in_array($id,$vinculos,true))$h.='<form method="post" action="/cadastros/usuarios"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="acao" value="desvincular"><input type="hidden" name="id" value="'.$alvo.'"><input type="hidden" name="empresa" value="'.$id.'"><button>Revogar acesso à empresa</button></form>';
+    if(in_array($id,$vinculos,true))$h.='<form method="post" action="/cadastros/usuarios"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="acao" value="desvincular"><input type="hidden" name="id" value="'.$alvo.'"><input type="hidden" name="empresa" value="'.$id.'"><p>Revogar remove os perfis e permissões individuais desta empresa. Um novo vínculo exige nova configuração.</p><button>Revogar acesso à empresa</button></form>';
     if(in_array($id,$vinculos,true)&&\Fulcrum\Nucleo\Ambiente::obter('PERMISSOES_INDIVIDUAIS_HABILITADAS','false')==='true')$h.='<a href="/cadastros/usuarios?configurar='.$alvo.'&amp;permissoes='.$id.'">Permissões individuais</a>';
    }
    $h.='</section>';
