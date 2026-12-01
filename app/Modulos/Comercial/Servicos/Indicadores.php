@@ -29,9 +29,9 @@ final class Indicadores {
         $s=$db->prepare("SELECT COALESCE(SUM(GREATEST(saldo,0)),0) aberto,
         COALESCE(SUM(CASE WHEN vencimento<? THEN GREATEST(saldo,0) ELSE 0 END),0) vencido,
         COALESCE(SUM(CASE WHEN vencimento<? AND saldo>0 THEN 1 ELSE 0 END),0) parcelas_vencidas
-        FROM (SELECT p.vencimento,p.valor-COALESCE((SELECT SUM(CASE WHEN b.estorno_de IS NULL THEN b.principal ELSE -b.principal END) FROM baixas_financeiras b WHERE b.empresa_id=p.empresa_id AND b.parcela_id=p.id),0) saldo
+        FROM (SELECT p.vencimento,p.valor-COALESCE((SELECT SUM(CASE WHEN b.estorno_de IS NULL THEN b.principal ELSE -b.principal END) FROM baixas_financeiras b WHERE b.empresa_id=p.empresa_id AND b.parcela_id=p.id AND b.data_baixa<=?),0) saldo
         FROM contratos_cobrancas cc JOIN titulos_financeiros t ON t.empresa_id=cc.empresa_id AND t.id=cc.titulo_id JOIN parcelas_financeiras p ON p.empresa_id=t.empresa_id AND p.titulo_id=t.id WHERE cc.empresa_id IN ($marcas) AND t.cancelado=0) x");
-        $s->execute([$hoje,$hoje,...$ids]);$v=$s->fetch(PDO::FETCH_ASSOC);
+        $s->execute([$hoje,$hoje,$hoje,...$ids]);$v=$s->fetch(PDO::FETCH_ASSOC);
         $s=$db->prepare("SELECT cc.competencia,COUNT(*) quantidade,SUM(t.valor) total FROM contratos_cobrancas cc JOIN titulos_financeiros t ON t.empresa_id=cc.empresa_id AND t.id=cc.titulo_id WHERE cc.empresa_id IN ($marcas) AND t.cancelado=0 AND cc.competencia BETWEEN ? AND ? GROUP BY cc.competencia ORDER BY cc.competencia");
         $inicio=CalendarioContratual::data($mes)->modify('-11 months');
         $s->execute([...$ids,$inicio->format('Y-m-d'),$mes]);$dados=array_column($s->fetchAll(PDO::FETCH_ASSOC),null,'competencia');
