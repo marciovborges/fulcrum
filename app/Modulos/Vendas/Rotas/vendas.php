@@ -36,9 +36,12 @@ $r->adicionar('GET','/vendas',static function():void{
  foreach(['RASCUNHO','FINALIZADA','CANCELADA'] as $situacao){$h.='<h3>'.$situacao.'</h3><ul>';foreach(Rascunhos::listar($c,$u,$o,$e,$situacao) as $x)$h.='<li><a href="/vendas?empresa='.$e.'&amp;venda='.(int)$x['id'].'">Venda '.(int)$x['id'].' — '.$esc($x['cliente']??'Sem cliente').'</a></li>';$h.='</ul>';}
  }else{
  $dados=Rascunhos::consultar($c,$u,$o,$e,$v);$descontar=\Fulcrum\Nucleo\Permissoes::empresa($c,$u,$o,$e,'vendas.descontar');$aberta=$dados['venda']['situacao']==='RASCUNHO';
+ $pdv=$aberta&&$dados['venda']['origem']==='PDV';
+ if($pdv)$h.='<div class="pdv-area"><section class="pdv-carrinho">';
  $h.='<p><a href="/vendas?empresa='.$e.'">Voltar</a></p><h3>Venda '.$v.' — '.$esc($dados['venda']['situacao']).'</h3><table><thead><tr><th>Item</th><th>Quantidade</th><th>Total</th><th>Ação</th></tr></thead><tbody>';
  foreach($dados['itens'] as $i)$h.='<tr><td>'.$esc($i['descricao']).'</td><td>'.$esc($i['quantidade']).'</td><td>'.$esc($i['total']).'</td><td>'.($aberta?$form('excluir').'<input type="hidden" name="item" value="'.(int)$i['id'].'"><button>Excluir</button></form>'.$form('alterar').'<input type="hidden" name="item" value="'.(int)$i['id'].'"><label>Quantidade<input name="quantidade" type="number" min="0.0001" step="0.0001" value="'.$esc($i['quantidade']).'" required></label>'.($descontar?'<label>Desconto<input name="desconto" type="number" min="0" step="0.01" value="'.$esc($i['desconto']).'" required></label>':'<input type="hidden" name="desconto" value="'.$esc($i['desconto']).'">').'<button>Atualizar</button></form>':'').'</td></tr>';
- $h.='</tbody></table><p>Total: R$ '.$esc($dados['total']).'</p>';
+ $h.='</tbody></table><p class="pdv-total">Total: R$ '.$esc($dados['total']).'</p>';
+ if($pdv)$h.='</section><section class="pdv-atendimento">';
  if($aberta){
  if($dados['venda']['origem']==='PDV'){
  $buscaCliente=$_GET['cliente_busca']??'';if(!is_string($buscaCliente)||mb_strlen($buscaCliente)>180)throw new DomainException('Pesquisa inválida.');
@@ -55,6 +58,7 @@ $r->adicionar('GET','/vendas',static function():void{
  $h.=$form('incluir').'<input type="hidden" name="tipo" value="'.$esc($tipo).'"><label>Item<select name="item" required><option value="">Selecione</option>';
  foreach(Catalogo::pesquisar($c,$u,$o,$e,$tipo,$termo) as $i)$h.='<option value="'.(int)$i['id'].'">'.$esc($i['nome']).' — R$ '.$esc($i['preco']).'</option>';
  $h.='</select></label><label>Quantidade<input name="quantidade" type="number" min="0.0001" step="0.0001" value="1" required></label><button>Incluir</button></form>';
+ if($pdv)$h.='</section><section class="pdv-pagamento">';
  if(\Fulcrum\Nucleo\Permissoes::empresa($c,$u,$o,$e,'financeiro.editar')&&\Fulcrum\Nucleo\Permissoes::empresa($c,$u,$o,$e,'estoque.movimentar')){
  if($dados['venda']['pessoa_id']!==null)$h.=$form('finalizar').''.$seletor('local','Local de estoque','SELECT id,nome FROM estoque_locais WHERE empresa_id=? AND ativo=1 ORDER BY nome,id',[$e]).$seletor('categoria','Categoria financeira',"SELECT id,nome FROM categorias_financeiras WHERE empresa_id=? AND ativa=1 AND natureza='RECEITA' ORDER BY nome,id",[$e]).'<label>Emissão<input name="emissao" type="date" required value="'.date('Y-m-d').'"></label><label>Vencimento<input name="vencimento" type="date" required></label><button>Finalizar a prazo</button></form>';
  $formas=FormasPagamento::listar($c,$u,$o,$e);
@@ -75,6 +79,7 @@ $r->adicionar('GET','/vendas',static function():void{
  }
  }
  $h.=$form('cancelar').'<button>Cancelar rascunho</button></form>';
+ if($pdv)$h.='</section></div>';
  }
  if($dados['venda']['situacao']==='FINALIZADA'){
  $nomeEmpresa='';foreach($emp as $x)if((int)$x['id']===$e)$nomeEmpresa=$x['nome'];
