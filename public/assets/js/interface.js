@@ -190,3 +190,20 @@ document.querySelectorAll('[data-pdv-codigo]').forEach(codigo=>{
   if(e.key==='F4'&&pagamento){e.preventDefault();pagamento.querySelector('select[name$="[forma_id]"]')?.focus();}
  });
 });
+
+document.querySelectorAll('[data-imprimir-venda]').forEach(botao=>{
+ botao.addEventListener('click',()=>{
+  const comprovante=document.getElementById('comprovante-venda');
+  if(!comprovante)return;
+  const janela=window.open('','_blank','width=640,height=720');
+  if(!janela){alert('Permita a abertura da janela de impressão.');return;}
+  janela.opener=null;
+  const doc=janela.document;
+  doc.title='Fulcrum — Comprovante comercial';
+  const estilo=doc.createElement('style');
+  estilo.textContent='body{font:12pt sans-serif;margin:12mm;color:#000}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:4px;border-bottom:1px solid #ccc}h2,h3{margin:8px 0}@media print{body{margin:0}}';
+  doc.head.append(estilo);
+  doc.body.append(doc.importNode(comprovante,true));
+  janela.focus();janela.print();
+ });
+});
