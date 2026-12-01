@@ -420,6 +420,17 @@ $nega(fn()=>$final::aPrazo($central,1,1,2,$vf,1,1,'2099-01-01','2099-01-10'));
 $s=$db->prepare('SELECT v.situacao,f.total,t.valor FROM vendas v JOIN vendas_finalizacoes f ON f.empresa_id=v.empresa_id AND f.venda_id=v.id JOIN titulos_financeiros t ON t.id=f.titulo_id AND t.empresa_id=f.empresa_id WHERE v.empresa_id=1 AND v.id=?');$s->execute([$vf]);$registro=$s->fetch(PDO::FETCH_ASSOC);
 conferir($registro&&$registro['situacao']==='FINALIZADA'&&$registro['total']==='145.50'&&$registro['valor']==='145.50','Venda e titulo vinculados');
 $nega(fn()=>$ras::cancelar($central,1,1,1,$vf));
+$cancel=\Fulcrum\Modulos\Vendas\Servicos\Cancelamento::class;
+$nega(fn()=>$cancel::executar($central,1,1,2,$vf,'Teste'));
+$nega(fn()=>$cancel::executar($central,1,1,1,$vf,''));
+conferir($saldo(1)==='3.0000','Cancelamentos invalidos preservam estoque');
+$cancel::executar($central,1,1,1,$vf,'Cancelamento de teste');
+conferir($saldo(1)==='4.0000','Cancelamento recompõe estoque');
+$s=$db->prepare('SELECT v.situacao,t.cancelado FROM vendas v JOIN vendas_finalizacoes f ON f.empresa_id=v.empresa_id AND f.venda_id=v.id JOIN titulos_financeiros t ON t.id=f.titulo_id AND t.empresa_id=f.empresa_id WHERE v.empresa_id=1 AND v.id=?');$s->execute([$vf]);$cancelada=$s->fetch(PDO::FETCH_ASSOC);
+conferir($cancelada&&$cancelada['situacao']==='CANCELADA'&&(int)$cancelada['cancelado']===1,'Cancelamento financeiro e comercial integrado');
+$nega(fn()=>$cancel::executar($central,1,1,1,$vf,'Repeticao'));
+conferir($saldo(1)==='4.0000','Cancelamento repetido sem nova entrada');
+
 echo "Integração vendas OK\n";
 // Perfis e exceções individuais em empresa autorizada.
 $central->exec("INSERT INTO usuarios(id,nome,email,senha_hash) VALUES(98,'Master perfis','master98@example.invalid','teste')");
