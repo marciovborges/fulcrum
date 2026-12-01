@@ -13,10 +13,11 @@ final class Provisionamento {
   try{
    $nome=Ambiente::obter($prefixo.'NOME');if(!$nome||$nome===Ambiente::obter('DB_CENTRAL_NOME'))throw new DomainException('Banco operacional inválido.');
    $db=BancoDados::conectar(Ambiente::obter($prefixo.'HOST'),(int)Ambiente::obter($prefixo.'PORTA','3306'),$nome,Ambiente::obter($prefixo.'USUARIO'),Ambiente::obter($prefixo.'SENHA'));
-   \Fulcrum\Nucleo\IdentidadeBanco::validar($db,$org);
+   try{\Fulcrum\Nucleo\IdentidadeBanco::validar($db,$org);}
+   catch(DomainException $e){return ['conexao'=>false,'faltantes'=>$tabelas,'diagnostico'=>'IDENTIDADE_INVALIDA'];}
    $q=$db->query('SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_TYPE=\'BASE TABLE\'');
    $faltantes=array_values(array_diff($tabelas,$q->fetchAll(PDO::FETCH_COLUMN)));
-   return ['conexao'=>true,'faltantes'=>$faltantes];
-  }catch(\Throwable $e){return ['conexao'=>false,'faltantes'=>$tabelas];}
+   return ['conexao'=>true,'faltantes'=>$faltantes,'diagnostico'=>$faltantes?'ESTRUTURA_INCOMPLETA':'ESTRUTURA_BASE_OK'];
+  }catch(\Throwable $e){return ['conexao'=>false,'faltantes'=>$tabelas,'diagnostico'=>'CONEXAO_INDISPONIVEL'];}
  }
 }
