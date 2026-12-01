@@ -178,6 +178,7 @@ $r->adicionar('GET','/administracao',static function():void{
         $formas=[];
         if(Permissoes::plataforma($db,$u))$formas+=['organizacao'=>['nome','identificador'],'usuario'=>['nome','email','senha'],'vinculo_organizacao'=>['usuario_id','organizacao_id','administrador'],'editar_usuario'=>['id','nome','email'],'editar_organizacao'=>['id','nome']];
         if(Permissoes::organizacao($db,$u,$org))$formas+=['empresa'=>['nome'],'perfil'=>['nome'],'permissao'=>['perfil_id','permissao'],'vinculo_empresa'=>['usuario_id','empresa_id'],'vinculo_perfil'=>['usuario_id','empresa_id','perfil_id'],'editar_empresa'=>['id','nome'],'editar_perfil'=>['id','nome'],'estado_empresa'=>['id','ativo']];
+        $formas=array_filter($formas,static fn($acao)=>Cadastros::operacaoDisponivel($acao),ARRAY_FILTER_USE_KEY);
         if(!$formas){http_response_code(403);pagina('Acesso negado','<p>Sem permissão administrativa.</p>');return;}
         $sec=$_GET['secao']??null;
         $grupos=\Fulcrum\Nucleo\Menu::ADMIN;
