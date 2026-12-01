@@ -36,6 +36,22 @@ if grep -q '^sec:' <<< "$SECRET"; then echo "Chave privada presente; abortando."
   nome="${arquivo#./}"
   [[ "$nome" == SHA256SUMS || -n "${vistos[$nome]+x}" ]] || exit 1
  done
+ declare -A bancos=()
+ while IFS= read -r linha; do
+  [[ "$linha" =~ ^(central|org_[1-9][0-9]*)\ ([A-Za-z0-9_]+)$ ]] || exit 1
+  rotulo="${BASH_REMATCH[1]}"
+  [[ -z "${bancos[$rotulo]+x}" && -n "${vistos[$rotulo.sql.gz]+x}" ]] || exit 1
+  bancos[$rotulo]=1
+ done < inventario.txt
+ [[ -n "${bancos[central]+x}" ]]
+ for nome in "${!vistos[@]}"; do
+  if [[ "$nome" == *.sql.gz ]]; then
+   rotulo="${nome%.sql.gz}"
+   [[ -n "${bancos[$rotulo]+x}" ]] || exit 1
+   gzip -t -- "$nome"
+  fi
+ done
+ gzip -t -- arquivos.tar.gz
  sha256sum -c --strict SHA256SUMS
 )
 STAGE=$(mktemp -d "$OUT/.cifra.XXXXXXXX")
