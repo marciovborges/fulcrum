@@ -17,3 +17,5 @@ A alteração de perfil registra um resumo e um evento por autorização adicion
 
 ## Revogação de vínculo empresarial
 Revogar o acesso a uma empresa desativa o vínculo e remove os perfis e exceções individuais daquela empresa, na mesma transação. Um novo vínculo exige seleção explícita de perfis e não restaura exceções antigas. A inativação temporária do usuário na organização permanece uma operação distinta. A auditoria registra as quantidades de perfis e exceções removidos.
+
+As alterações de exceções individuais adquirem primeiro o bloqueio da organização no banco central e depois o bloqueio do vínculo no banco operacional, seguindo a ordem da revogação de vínculos. Isso serializa essas operações administrativas; não constitui uma transação distribuída nem interrompe requisições operacionais já iniciadas.
