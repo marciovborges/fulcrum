@@ -23,7 +23,7 @@ try{
  IdentidadeBanco::validar($db,$id);
  $limite=16;
  // A estrutura de estoque ainda nao esta liberada para producao.
- if(getenv('FULCRUM_CI')==='1'&&getenv('GITHUB_ACTIONS')==='true'&&Ambiente::obter($p.'NOME')==='fulcrum_ci_organizacao'&&Ambiente::obter($p.'HOST')==='127.0.0.1')$limite=26;
+ if(getenv('FULCRUM_CI')==='1'&&getenv('GITHUB_ACTIONS')==='true'&&Ambiente::obter($p.'NOME')==='fulcrum_ci_organizacao'&&Ambiente::obter($p.'HOST')==='127.0.0.1')$limite=27;
  $r=Migracoes::consultar($db,'organizacao');$pendentes=[];$lacuna=false;
  foreach($r['linhas'] as $l){
   $f=$l['arquivo'];$estado=$l['estado'];$n=(int)substr($f,0,3);
