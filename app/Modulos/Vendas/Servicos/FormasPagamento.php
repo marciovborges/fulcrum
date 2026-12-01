@@ -13,7 +13,8 @@ final class FormasPagamento {
   return $db;
  }
  public static function listar(PDO $c,int $u,int $o,int $e,bool $somenteAtivas=true):array {
-  $db=self::contexto($c,$u,$o,$e,'vendas.editar');
+  $db=self::contexto($c,$u,$o,$e,$somenteAtivas?'vendas.editar':'cadastros.editar');
+  if(!$somenteAtivas&&!Permissoes::empresa($c,$u,$o,$e,'financeiro.editar'))throw new DomainException('Configuração financeira não autorizada.');
   $s=$db->prepare('SELECT f.*,c.nome AS conta_nome FROM vendas_formas_pagamento f LEFT JOIN contas_financeiras c ON c.id=f.conta_id AND c.empresa_id=f.empresa_id WHERE f.empresa_id=?'.($somenteAtivas?' AND f.ativo=1 AND (f.conta_id IS NULL OR c.ativa=1)':'').' ORDER BY f.nome,f.id LIMIT 200');
   $s->execute([$e]);return $s->fetchAll(PDO::FETCH_ASSOC);
  }
