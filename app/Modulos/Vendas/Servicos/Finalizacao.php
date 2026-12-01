@@ -19,6 +19,11 @@ final class Finalizacao {
    $s=$db->prepare('SELECT id FROM empresas WHERE id=? AND ativa=1 FOR UPDATE');$s->execute([$e]);
    if(!$s->fetchColumn())throw new DomainException('Empresa indisponível.');
    $s=$db->prepare('SELECT * FROM vendas WHERE empresa_id=? AND id=? FOR UPDATE');$s->execute([$e,$v]);$venda=$s->fetch(PDO::FETCH_ASSOC);
+   if($venda&&$venda['situacao']==='FINALIZADA'){
+    $s=$db->prepare('SELECT * FROM vendas_finalizacoes WHERE empresa_id=? AND venda_id=? FOR UPDATE');$s->execute([$e,$v]);$registro=$s->fetch(PDO::FETCH_ASSOC);
+    if(!$registro||(int)$registro['local_id']!==$local||(int)$registro['categoria_id']!==$categoria||$registro['emissao']!==$emissao||$registro['vencimento']!==$vencimento)throw new DomainException('Finalização divergente.');
+    $db->commit();return (int)$registro['titulo_id'];
+   }
    if(!$venda||$venda['situacao']!=='RASCUNHO'||!$venda['pessoa_id'])throw new DomainException('Venda indisponível ou sem cliente.');
    $s=$db->prepare('SELECT * FROM vendas_itens WHERE empresa_id=? AND venda_id=? ORDER BY produto_id,id FOR UPDATE');$s->execute([$e,$v]);$itens=$s->fetchAll(PDO::FETCH_ASSOC);
    if(!$itens)throw new DomainException('Venda sem itens.');
@@ -39,6 +44,7 @@ final class Finalizacao {
    }
    $valor=Calculo::decimal($total);
    $titulo=Titulos::inserirNaTransacao($db,$u,$e,['natureza'=>'RECEITA','descricao'=>'Venda '.$v,'documento'=>'VENDA-'.$v,'pessoa_id'=>(int)$venda['pessoa_id'],'categoria_id'=>$categoria,'valor'=>$valor,'data_emissao'=>$emissao,'data_competencia'=>$emissao],[['valor'=>$valor,'vencimento'=>$vencimento]]);
+   $db->prepare('INSERT INTO vendas_finalizacoes(empresa_id,venda_id,titulo_id,local_id,categoria_id,emissao,vencimento,total) VALUES(?,?,?,?,?,?,?,?)')->execute([$e,$v,$titulo,$local,$categoria,$emissao,$vencimento,$valor]);
    $s=$db->prepare("UPDATE vendas SET situacao='FINALIZADA' WHERE empresa_id=? AND id=? AND situacao='RASCUNHO'");$s->execute([$e,$v]);
    if($s->rowCount()!==1)throw new DomainException('Venda alterada.');
    Permissoes::auditar($db,$u,'vendas.finalizar',json_encode(['empresa'=>$e,'venda'=>$v,'titulo'=>$titulo,'total'=>$valor],JSON_THROW_ON_ERROR));
