@@ -34,7 +34,7 @@ final class PermissoesIndividuais {
   try{
    Limites::bloquear($c,$o);
    $db=self::contexto($c,$u,$o,$alvo,$e);$db->beginTransaction();
-   $s=$db->prepare('SELECT ativo FROM usuarios_empresas WHERE usuario_id=? AND empresa_id=? FOR UPDATE');$s->execute([$alvo,$e]);if((int)$s->fetchColumn()!==1)throw new DomainException('Vínculo indisponível.');
+   $s=$db->prepare('SELECT v.ativo FROM usuarios_empresas v JOIN empresas e ON e.id=v.empresa_id WHERE v.usuario_id=? AND v.empresa_id=? AND e.ativa=1 FOR UPDATE');$s->execute([$alvo,$e]);if((int)$s->fetchColumn()!==1)throw new DomainException('Vínculo indisponível.');
    $q=$db->prepare('SELECT permissao,permitir FROM usuarios_empresas_permissoes WHERE usuario_id=? AND empresa_id=?');$q->execute([$alvo,$e]);$anteriores=$q->fetchAll(PDO::FETCH_KEY_PAIR);
    foreach($estados as $p=>$estado){
     $antes=array_key_exists($p,$anteriores)?((int)$anteriores[$p]===1?'PERMITIR':'NEGAR'):'HERDAR';
