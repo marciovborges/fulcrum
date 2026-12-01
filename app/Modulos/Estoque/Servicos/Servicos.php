@@ -16,6 +16,15 @@ final class Servicos {
         $s=$db->prepare('SELECT * FROM estoque_servicos WHERE empresa_id=? AND id>?'.($pdv?' AND ativo=1 AND comercializavel_pdv=1':'').' ORDER BY id LIMIT 200');
         $s->execute([$empresa,$apos]);return $s->fetchAll(PDO::FETCH_ASSOC);
     }
+    // Catálogo contratual: não depende da habilitação do serviço no PDV.
+    public static function pesquisarParaContrato(PDO $central,int $u,int $org,int $empresa,string $termo='',int $apos=0): array {
+        $db=self::contexto($central,$u,$org,$empresa,'comercial.editar');
+        $termo=trim($termo);
+        if($apos<0||!mb_check_encoding($termo,'UTF-8')||mb_strlen($termo)>180)throw new DomainException('Pesquisa inválida.');
+        $s=$db->prepare("SELECT id,nome,descricao,preco,grupo_id FROM estoque_servicos WHERE empresa_id=? AND ativo=1 AND id>? AND (LOCATE(?,nome)>0 OR ?='') ORDER BY id LIMIT 100");
+        $s->execute([$empresa,$apos,$termo,$termo]);
+        return $s->fetchAll(PDO::FETCH_ASSOC);
+    }
     public static function obter(PDO $central,int $u,int $org,int $empresa,int $id): array {
         $db=self::contexto($central,$u,$org,$empresa,'estoque.consultar');
         $q=$db->prepare('SELECT * FROM estoque_servicos WHERE empresa_id=? AND id=?');
