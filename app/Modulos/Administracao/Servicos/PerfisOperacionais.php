@@ -28,7 +28,10 @@ final class PerfisOperacionais {
    $q=$db->prepare('DELETE FROM perfis_permissoes WHERE perfil_id=? AND permissao=?');foreach(array_keys($validas) as $p)$q->execute([$id,$p]);
    $q=$db->prepare('INSERT INTO perfis_permissoes(perfil_id,permissao) VALUES(?,?)');foreach(array_unique($permissoes) as $p)$q->execute([$id,$p]);
    $q=$db->prepare('SELECT permissao FROM perfis_permissoes WHERE perfil_id=? ORDER BY permissao');$q->execute([$id]);$depois=$q->fetchAll(PDO::FETCH_COLUMN);
-   Permissoes::auditar($db,$u,'perfil.operacional.salvar',json_encode(['perfil'=>$id,'nome'=>$nome,'adicionadas'=>array_values(array_diff($depois,$antes)),'removidas'=>array_values(array_diff($antes,$depois))],JSON_THROW_ON_ERROR));
+   $adicionadas=array_values(array_diff($depois,$antes));$removidas=array_values(array_diff($antes,$depois));
+   Permissoes::auditar($db,$u,'perfil.operacional.salvar',json_encode(['perfil'=>$id,'adicionadas'=>count($adicionadas),'removidas'=>count($removidas)],JSON_THROW_ON_ERROR));
+   foreach(['ADICIONADA'=>$adicionadas,'REMOVIDA'=>$removidas] as $tipo=>$lista)foreach($lista as $p)
+    Permissoes::auditar($db,$u,'perfil.operacional.salvar',json_encode(['perfil'=>$id,'alteracao'=>$tipo,'permissao'=>$p],JSON_THROW_ON_ERROR));
    $db->commit();return $id;
   }catch(\Throwable $x){if($db->inTransaction())$db->rollBack();throw $x;}
  }
