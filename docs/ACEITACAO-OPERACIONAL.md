@@ -1,0 +1,40 @@
+# Aceitação operacional — Fulcrum e Proventus
+
+Referências verificadas: Fulcrum fb9a0e6 (CI 798, execução 46582885017); Proventus 5c63dea (CI 92, execução 46580585802). Não constituem autorização de produção.
+
+## Evidências automatizadas
+
+| Área | Evidência na CI | Limite |
+|---|---|---|
+| SaaS | Convite simulado, ativação, suspensão, reativação, quotas | Fluxo conjunto real pendente |
+| Financeiro | Baixas, estornos, concorrência, fechamento e isolamento | Conferência visual pendente |
+| Contratos | Emissão idempotente, concorrência, indicadores consolidados | Conferência visual pendente |
+| Estoque | Transferência e estorno entre empresas | Operação no navegador pendente |
+| Vendas | Finalização, rollback, pagamentos e cancelamento | Operação no navegador pendente |
+| PDV | Caixa, suprimento, sangria, troco, devolução e fechamento | Leitor, impressora e atalhos pendentes |
+| Segurança | Permissões, revogação, isolamento, auditoria | Sessões reais pendentes |
+| Backup | Dump e restauração SQL; GPG descartável | Recuperação real pendente |
+
+## Sessão única de homologação
+
+Usar exclusivamente ambiente isolado, dados fictícios, e-mail de teste, sem emissão fiscal. Registrar SHA, data, responsável, resultado e evidência de cada item. Não registrar senhas, tokens ou chaves.
+
+| ID | Ação | Resultado esperado | Resultado |
+|---|---|---|---|
+| E01 | Executar diagnóstico por organização | Todos os requisitos OK | Pendente |
+| E02 | Criar organização inativa, plano, assinatura, master e empresa no Proventus | Ativação bloqueada até completar requisitos | Pendente |
+| E03 | Ativar organização e consumir convite no Fulcrum | Login permitido, token não reutilizável | Pendente |
+| E04 | Criar operador, atribuir perfil e exceção individual | Permissões efetivas corretas, limite respeitado | Pendente |
+| E05 | Alternar empresas e revogar vínculo em outra sessão | Sem acesso cruzado, revogação imediata | Pendente |
+| E06 | Lançar título, parcelar, baixar parcialmente, estornar | Saldos e relatórios coerentes | Pendente |
+| E07 | Faturar contrato duas vezes na mesma competência | Apenas uma cobrança | Pendente |
+| E08 | Transferir estoque e estornar | Saldos de origem e destino recompostos | Pendente |
+| E09 | Abrir caixa, vender com pagamentos mistos, cancelar e fechar | Estoque, financeiro e caixa coerentes | Pendente |
+| E10 | Testar leitor, atalhos e impressão A4/58/80 conforme equipamento disponível | Comprovante não fiscal legível | Pendente |
+| E11 | Conferir relatórios individuais e consolidados | Totais e filtros corretos | Pendente |
+| E12 | Suspender e reativar assinatura pelo Proventus | Acesso bloqueado e restabelecido | Pendente |
+| E13 | Recuperar pacote criptografado em ambiente isolado | Integridade, identidade, dados e tempo registrados | Pendente |
+
+## Critérios de saída
+
+Todos os itens aplicáveis aprovados; exceções documentadas e aceitas explicitamente; nenhuma falha crítica aberta; CI verde nos SHAs finais de ambos os repositórios; plano de reversão e backup confirmados. Não executar merge, deploy, migração produtiva ou retenção destrutiva sem autorização.
