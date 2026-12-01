@@ -52,7 +52,9 @@ final class Caixas {
   $s=$db->prepare('SELECT valor FROM vendas_caixas_devolucoes WHERE empresa_id=? AND caixa_id=?');$s->execute([$e,$caixa]);$devolucoes=0;
   foreach($s->fetchAll(PDO::FETCH_COLUMN) as $v)$devolucoes+=Calculo::centavos($v);
   $inicial=Calculo::centavos($cx['saldo_inicial']);$esperado=$inicial+$sup-$sang+$vendas-$devolucoes;
-  return ['inicial'=>$inicial,'suprimentos'=>$sup,'sangrias'=>$sang,'vendas'=>$vendas,'devolucoes'=>$devolucoes,'esperado'=>$esperado];
+  $s=$db->prepare("SELECT p.modalidade,SUM(p.valor) AS valor FROM vendas_pagamentos p JOIN vendas v ON v.empresa_id=p.empresa_id AND v.id=p.venda_id WHERE p.empresa_id=? AND p.caixa_id=? AND v.situacao='FINALIZADA' GROUP BY p.modalidade ORDER BY p.modalidade");$s->execute([$e,$caixa]);$modalidades=[];
+  foreach($s->fetchAll(PDO::FETCH_ASSOC) as $m)$modalidades[$m['modalidade']]=Calculo::centavos($m['valor']);
+  return ['modalidades'=>$modalidades,'inicial'=>$inicial,'suprimentos'=>$sup,'sangrias'=>$sang,'vendas'=>$vendas,'devolucoes'=>$devolucoes,'esperado'=>$esperado];
  }
  public static function conferir(PDO $c,int $u,int $o,int $e,int $caixa):array {
   return self::transacao($c,$u,$o,$e,fn(PDO $db)=>self::saldo($db,$e,$caixa,$u));
