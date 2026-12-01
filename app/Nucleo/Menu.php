@@ -35,7 +35,7 @@ final class Menu {
    if($comercialFinanceiro)$g['Contratos']['Indicadores financeiros']='/comercial/contratos?secao=financeiros';
   }
   if($formas)$g['Cadastros']['Formas de pagamento']='/cadastros/formas-pagamento';
-  if($vendas)$g['Vendas']=['Consultar e criar vendas'=>'/vendas'];
+  if($vendas)$g['Vendas']=['Consultar e criar vendas'=>'/vendas','Gestão de caixa'=>'/vendas/caixas'];
   if($estoque){$g['Itens']=['Produtos'=>'/estoque/consulta?secao=produtos','Serviços'=>'/estoque/consulta?secao=servicos'];$g['Estoque']=['Posição de estoque'=>'/estoque/consulta?secao=posicao'];}
   if($plataforma&&!PlataformaExterna::habilitada()){
    foreach(self::SAAS as $k=>$v)$g['Plataforma SaaS'][$v]='/plataforma?secao='.$k;
