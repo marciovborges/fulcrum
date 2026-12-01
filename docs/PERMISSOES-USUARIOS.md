@@ -10,3 +10,5 @@ A permissão `comercial.cobrar` integra o catálogo de perfis e exceções indiv
 
 ## Auditoria de alterações
 A gravação de perfis registra as permissões adicionadas e removidas, preservando autorizações externas ao catálogo. Exceções individuais registram usuário alvo, empresa, autorização e estados anterior e posterior. Regravar uma exceção sem alteração não gera novo evento. A auditoria não registra senhas.
+
+A consulta em Cadastros > Usuários > Auditoria administrativa é exclusiva do master da organização. Exibe eventos de perfis, exceções e vínculos da base da organização, com filtros por operação, ID do responsável e período, em páginas de até 100 registros. Não consulta a auditoria central da plataforma. O filtro de empresa e usuário alvo ainda não está disponível; esses identificadores podem constar nos detalhes.
