@@ -56,6 +56,20 @@ final class Servicos {
             $db->commit();return $id;
         }catch(\Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
     }
+    public static function salvarIdentificacao(PDO $central,int $u,int $org,int $empresa,int $id,?string $codigo,string $unidade):void {
+        $db=self::contexto($central,$u,$org,$empresa,'estoque.editar');
+        $codigo=trim($codigo??'');$unidade=trim($unidade);
+        if($id<1||!mb_check_encoding($codigo.$unidade,'UTF-8')||mb_strlen($codigo)>80||$unidade===''||mb_strlen($unidade)>40)throw new DomainException('Identificação inválida.');
+        $db->beginTransaction();
+        try{
+            $s=$db->prepare('SELECT codigo_interno,unidade_cobranca FROM estoque_servicos WHERE empresa_id=? AND id=? FOR UPDATE');$s->execute([$empresa,$id]);$anterior=$s->fetch(PDO::FETCH_ASSOC);
+            if(!$anterior)throw new DomainException('Serviço inexistente.');
+            if($codigo==='')$codigo='SRV-'.bin2hex(random_bytes(12));
+            $db->prepare('UPDATE estoque_servicos SET codigo_interno=?,unidade_cobranca=? WHERE empresa_id=? AND id=?')->execute([$codigo,$unidade,$empresa,$id]);
+            Permissoes::auditar($db,$u,'estoque.servico.identificacao',json_encode(['empresa'=>$empresa,'id'=>$id,'anterior'=>$anterior,'codigo'=>$codigo,'unidade'=>$unidade],JSON_THROW_ON_ERROR));
+            $db->commit();
+        }catch(\Throwable $e){if($db->inTransaction())$db->rollBack();if($e instanceof \PDOException&&(int)($e->errorInfo[1]??0)===1062)throw new DomainException('Código de serviço já utilizado.');throw $e;}
+    }
     public static function grupos(PDO $central,int $u,int $org,int $empresa,int $apos=0): array {
         $db=self::contexto($central,$u,$org,$empresa,'estoque.consultar');
         $s=$db->prepare('SELECT * FROM estoque_grupos_servicos WHERE empresa_id=? AND id>? ORDER BY id LIMIT 200');$s->execute([$empresa,$apos]);return $s->fetchAll(PDO::FETCH_ASSOC);
