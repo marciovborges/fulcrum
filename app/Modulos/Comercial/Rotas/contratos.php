@@ -138,7 +138,7 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  foreach($catalogo as $servico)$itensHtml.='<option value="'.(int)$servico['id'].'">'.$esc(($servico['codigo_interno']??'').' '.$servico['nome'].' / '.$servico['unidade_cobranca']).' — R$ '.$esc($servico['preco']).'</option>';
  $itensHtml.='</select></label><label>Quantidade<input type="number" min="0.0001" step="0.0001" name="'.$prefixo.'[quantidade]" value="1"></label><label>Preço negociado (vazio: catálogo)<input type="number" min="0" step="0.01" name="'.$prefixo.'[preco]"></label><label>Desconto<input type="number" min="0" step="0.01" name="'.$prefixo.'[desconto]" value="0"></label></div>';
  }
- $itensHtml.='<label>Acréscimo global (R$)<input name="acrescimo_global" type="number" min="0" step="0.01" value="0"></label><label>Desconto global (R$)<input name="desconto_global" type="number" min="0" step="0.01" value="0"></label></fieldset>';
+ $itensHtml.='<label>Acréscimo global (R$)<input name="acrescimo_global" type="number" min="0" step="0.01" value="0"></label><label>Acréscimo percentual (%) — alternativo<input name="acrescimo_percentual" type="number" min="0" max="100" step="0.01"></label><label>Desconto global (R$)<input name="desconto_global" type="number" min="0" step="0.01" value="0"></label><label>Desconto percentual (%) — alternativo<input name="desconto_percentual" type="number" min="0" max="100" step="0.01"></label><p>Para cada ajuste, informe valor em reais ou percentual sobre o subtotal, não ambos.</p></fieldset>';
  }
  if($editar)$h.='<details open class="painel"><summary>Novo contrato</summary>'.$form('salvar').$campos(['dia_geracao'=>1,'dia_vencimento'=>10]).'<label>Mensalidade fixa (quando não houver serviços)<input name="valor" type="number" min="0.01" step="0.01"></label>'.$itensHtml.$anexo.'<button>Salvar contrato</button></form></details>';
  else $h.='<p>Sem autorização para cadastrar contratos nesta empresa.</p>';
@@ -175,7 +175,7 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  if($itens){
  $h.='<details open><summary>Composição original dos serviços contratados</summary><div class="tabela-rolagem"><table><thead><tr><th>Serviço</th><th>Quantidade</th><th>Preço (R$)</th><th>Desconto (R$)</th><th>Total (R$)</th></tr></thead><tbody>';
  foreach($itens as $item)$h.='<tr><td>'.$esc($item['nome']).'<p>'.$esc($item['descricao']??'').'</p></td><td>'.$esc($item['quantidade']).'</td><td>'.$esc($item['preco']).'</td><td>'.$esc($item['desconto']).'</td><td>'.$esc($item['total']).'</td></tr>';
- $h.='</tbody></table></div><p>Acréscimo original: R$ '.$esc($v['acrescimo_original']).' | Desconto original: R$ '.$esc($v['desconto_original']).'</p><p>Os valores originais não substituem o histórico de mensalidades e reajustes.</p></details>';
+ $h.='</tbody></table></div><p>Acréscimo original: R$ '.$esc($v['acrescimo_original']).($v['acrescimo_percentual_original']!==null?' ('.$esc($v['acrescimo_percentual_original']).'%)':'').' | Desconto original: R$ '.$esc($v['desconto_original']).($v['desconto_percentual_original']!==null?' ('.$esc($v['desconto_percentual_original']).'%)':'').'</p><p>Os valores originais não substituem o histórico de mensalidades e reajustes.</p></details>';
  }
  }
  $s=$db->prepare('SELECT competencia,valor FROM contratos_valores WHERE empresa_id=? AND contrato_id=? ORDER BY competencia DESC LIMIT 24');$s->execute([$e,$id]);$h.='<details><summary>Histórico de mensalidades (até 24)</summary>';
@@ -237,6 +237,7 @@ $r->adicionar('POST','/comercial/contratos',static function():void{
  $acao=$_POST['acao']??'';
  if($acao==='salvar'){
  $dados=$_POST;unset($dados['itens']);
+ foreach(['acrescimo_percentual','desconto_percentual'] as $campo)if(($dados[$campo]??null)==='')unset($dados[$campo]);
  if(isset($_POST['linhas_servicos'])){
  if($id||\Fulcrum\Nucleo\Ambiente::obter('ESTOQUE_HABILITADO','false')!=='true'||!is_array($_POST['linhas_servicos'])||count($_POST['linhas_servicos'])>10)throw new DomainException('Itens indisponíveis.');
  $itens=[];
