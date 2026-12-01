@@ -96,6 +96,15 @@ final class Movimentos {
         $db->beginTransaction();
         try{
             self::reservarOperacao($db,$empresa,$u,$chave);
+            $id=self::estornarNaTransacao($db,$u,$empresa,$original,$motivo);
+            $db->commit();return $id;
+        }catch(\Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
+    }
+    // Uso interno: o chamador controla autorização e transação.
+    public static function estornarNaTransacao(PDO $db,int $u,int $empresa,int $original,string $motivo):int {
+        if(!$db->inTransaction())throw new \LogicException('Transação obrigatória.');
+        $motivo=trim($motivo);
+        if($motivo===''||mb_strlen($motivo)>250)throw new DomainException('Motivo inválido.');
             $s=$db->prepare('SELECT id FROM empresas WHERE id=? AND ativa=1 FOR UPDATE');$s->execute([$empresa]);
             if(!$s->fetchColumn())throw new DomainException('Empresa indisponível.');
             $s=$db->prepare('SELECT * FROM estoque_movimentos WHERE empresa_id=? AND id=? FOR UPDATE');$s->execute([$empresa,$original]);$m=$s->fetch(PDO::FETCH_ASSOC);
@@ -112,8 +121,7 @@ final class Movimentos {
             $id=(int)$db->lastInsertId();
             $db->prepare('INSERT INTO estoque_estornos(original_id,compensacao_id) VALUES(?,?)')->execute([$original,$id]);
             Permissoes::auditar($db,$u,'estoque.estornar','original='.$original.' compensacao='.$id.' empresa='.$empresa.' saldo='.$saldo.'->'.$novo);
-            $db->commit();return $id;
-        }catch(\Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
+        return $id;
     }
     public static function estornarTransferencia(PDO $central,int $u,int $org,int $empresa,int $transferencia,string $motivo,?int $empresaDestino=null,?string $chave=null): array {
         $empresaDestino??=$empresa;
