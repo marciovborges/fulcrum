@@ -11,7 +11,7 @@ final class Autenticacao {
         if (!$usuario || !(bool)$usuario['ativo'] || !password_verify($senha, $usuario['senha_hash'])) return false;
         $q=$db->prepare('SELECT 1 FROM usuarios_mfa WHERE usuario_id=?');$q->execute([$usuario['id']]);
         if($q->fetchColumn()){
-            $_SESSION=[];session_regenerate_id(true);
+            $_SESSION=[];if(!session_regenerate_id(true))throw new \RuntimeException('Não foi possível renovar a sessão.');
             $_SESSION['mfa_pendente']=['id'=>(int)$usuario['id'],'versao'=>(string)$usuario['versao_sessao'],'expira'=>time()+300,'tentativas'=>0];
             return false;
         }
@@ -19,7 +19,7 @@ final class Autenticacao {
     }
     private static function estabelecer(array $usuario):void {
         $_SESSION=[];
-        session_regenerate_id(true);
+        if(!session_regenerate_id(true))throw new \RuntimeException('Não foi possível renovar a sessão.');
         $_SESSION['usuario_id'] = (int)$usuario['id'];
         $_SESSION['usuario_nome'] = $usuario['nome'];
         $_SESSION['versao_sessao']=(string)$usuario['versao_sessao'];
