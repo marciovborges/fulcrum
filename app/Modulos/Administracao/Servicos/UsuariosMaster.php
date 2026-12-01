@@ -63,4 +63,19 @@ final class UsuariosMaster {
    $db->commit();$central->commit();
   }catch(\Throwable $x){if($db->inTransaction())$db->rollBack();if($central->inTransaction())$central->rollBack();throw $x;}
  }
+ public static function desvincularEmpresa(PDO $central,int $master,int $org,int $alvo,int $empresa):void {
+  if(!Permissoes::organizacao($central,$master,$org))throw new DomainException('Acesso negado.');
+  $db=\Fulcrum\Nucleo\ContextoEmpresa::banco($central,$master,$org);
+  $central->beginTransaction();
+  try{
+   Limites::bloquear($central,$org);
+   if(!Permissoes::organizacao($central,$master,$org))throw new DomainException('Acesso negado.');
+   $q=$central->prepare('SELECT 1 FROM usuarios_organizacoes WHERE organizacao_id=? AND usuario_id=? AND administrador=0');$q->execute([$org,$alvo]);if(!$q->fetchColumn())throw new DomainException('Usuário indisponível.');
+   $db->beginTransaction();
+   $q=$db->prepare('UPDATE usuarios_empresas SET ativo=0 WHERE usuario_id=? AND empresa_id=? AND ativo=1');$q->execute([$alvo,$empresa]);
+   if($q->rowCount()!==1)throw new DomainException('Vínculo ativo inexistente.');
+   Permissoes::auditar($db,$master,'usuario.operacional.desvincular',json_encode([$alvo,$empresa],JSON_THROW_ON_ERROR));
+   $db->commit();$central->commit();
+  }catch(\Throwable $x){if($db->inTransaction())$db->rollBack();if($central->inTransaction())$central->rollBack();throw $x;}
+ }
 }
