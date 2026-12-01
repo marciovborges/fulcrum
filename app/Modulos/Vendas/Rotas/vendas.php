@@ -90,7 +90,7 @@ $r->adicionar('GET','/vendas',static function():void{
  $h.='</tbody></table><p><strong>Total: R$ '.$esc($dados['total']).'</strong></p>';
  $q=$db->prepare('SELECT p.nome_forma,p.valor,p.valor_entregue,p.troco FROM vendas_pagamentos p WHERE p.empresa_id=? AND p.venda_id=? ORDER BY p.id');$q->execute([$e,$v]);
  foreach($q->fetchAll(PDO::FETCH_ASSOC) as $p)$h.='<p>'.$esc($p['nome_forma']).': R$ '.$esc($p['valor']).($p['valor_entregue']!==null?' | Entregue: R$ '.$esc($p['valor_entregue']).' | Troco: R$ '.$esc($p['troco']):'').'</p>';
- $h.='<p>Registro comercial. Não substitui documento fiscal nem comprova liquidação de parcelas.</p></section><button type="button" data-imprimir-venda>Imprimir comprovante</button>';
+ $h.='<p>Registro comercial. Não substitui documento fiscal nem comprova liquidação de parcelas.</p></section><label>Formato de impressão<select data-formato-comprovante><option value="A4">A4</option><option value="80">Térmica 80 mm</option><option value="58">Térmica 58 mm</option></select></label><button type="button" data-imprimir-venda>Imprimir comprovante</button>';
  }
  if(!$aberta){
  $s=$db->prepare('SELECT p.nome_forma,p.modalidade,p.valor,p.valor_entregue,p.troco,f.vencimento,p.baixa_id FROM vendas_pagamentos p JOIN parcelas_financeiras f ON f.empresa_id=p.empresa_id AND f.id=p.parcela_id WHERE p.empresa_id=? AND p.venda_id=? ORDER BY p.id');$s->execute([$e,$v]);$historico=$s->fetchAll(PDO::FETCH_ASSOC);
