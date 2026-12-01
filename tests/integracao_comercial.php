@@ -344,6 +344,28 @@ $nega(fn()=>$ras::criar($central,1,1,1,null,'ERP',str_repeat('c',64)));
 conferir(count($ras::listar($central,1,1,1,'CANCELADA'))===1,'Historico cancelado');
 conferir($ras::listar($central,1,1,1,'RASCUNHO')===[],'Sem rascunhos');
 echo "Integração vendas OK\n";
+// Perfis e exceções individuais em empresa autorizada.
+$central->exec("INSERT INTO usuarios(id,nome,email,senha_hash) VALUES(98,'Master perfis','master98@example.invalid','teste')");
+$central->exec("INSERT INTO usuarios_organizacoes(usuario_id,organizacao_id,administrador) VALUES(98,1,1)");
+$perfisOp=\Fulcrum\Modulos\Administracao\Servicos\PerfisOperacionais::class;
+$individual=\Fulcrum\Modulos\Administracao\Servicos\PermissoesIndividuais::class;
+$perm=\Fulcrum\Nucleo\Permissoes::class;
+$perfilTeste=$perfisOp::salvar($central,98,1,0,'Perfil teste CI',['financeiro.consultar']);
+conferir($perfisOp::consultar($central,98,1,$perfilTeste)['permissoes']===['financeiro.consultar'],'Modelo de perfil');
+$nega(fn()=>$perfisOp::salvar($central,1,1,0,'Indevido',[]));
+$nega(fn()=>$perfisOp::salvar($central,98,1,$perfilTeste,'Invalido',['plataforma.admin']));
+putenv('PERMISSOES_INDIVIDUAIS_HABILITADAS=true');
+try{
+ conferir($perm::empresa($central,1,1,1,'financeiro.consultar'),'Permissao herdada');
+ $individual::salvar($central,98,1,1,1,['financeiro.consultar'=>'NEGAR','financeiro.editar'=>'PERMITIR']);
+ conferir(!$perm::empresa($central,1,1,1,'financeiro.consultar'),'Negacao prevalece');
+ conferir($perm::empresa($central,1,1,1,'financeiro.editar'),'Permissao individual');
+ conferir(!$perm::empresa($central,1,1,2,'financeiro.editar'),'Excecao isolada por empresa');
+ $nega(fn()=>$individual::salvar($central,1,1,1,1,['financeiro.consultar'=>'PERMITIR']));
+ $individual::salvar($central,98,1,1,1,['financeiro.consultar'=>'HERDAR','financeiro.editar'=>'HERDAR']);
+ conferir($perm::empresa($central,1,1,1,'financeiro.consultar'),'Restauracao da heranca');
+}finally{putenv('PERMISSOES_INDIVIDUAIS_HABILITADAS=false');}
+echo "Integracao perfis e permissoes OK\n";
 $_SESSION['empresas_ids']=[2];
 [, $fin]=$ctx::contexto($central,1,1,'financeiro.consultar');
 conferir($fin===[],'Selecao restringe permissao');
