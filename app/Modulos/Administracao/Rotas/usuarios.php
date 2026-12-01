@@ -25,6 +25,21 @@ $r->adicionar('GET','/cadastros/usuarios',static function():void{
   $h.='</tbody></table></div>';if(count($lista)===100)$h.='<a href="/cadastros/usuarios?apos='.(int)end($lista)['id'].'">Próxima página</a>';
   $h.='</section>';
   $h.='<p><a href="/cadastros/usuarios?modelos=0">Gerenciar modelos de perfis</a></p>';
+  $h.='<p><a href="/cadastros/usuarios?auditoria=1">Auditoria administrativa</a></p>';
+  if(isset($_GET['auditoria'])){
+   $a=\Fulcrum\Modulos\Administracao\Servicos\AuditoriaAdministrativa::class;
+   $acao=$_GET['operacao']??'';$inicio=$_GET['inicio']??'';$fim=$_GET['fim']??'';
+   $autor=filter_var($_GET['autor']??0,FILTER_VALIDATE_INT);$antes=filter_var($_GET['antes']??0,FILTER_VALIDATE_INT);
+   if(!is_string($acao)||!is_string($inicio)||!is_string($fim)||$autor===false||$antes===false)throw new DomainException('Filtro inválido.');
+   $registros=$a::consultar($c,$u,$o,$acao,$autor,$inicio,$fim,$antes);
+   $h.='<section class="painel"><h2>Auditoria administrativa</h2><form method="get"><input type="hidden" name="auditoria" value="1"><label>Operação<select name="operacao"><option value="">Todas</option>';
+   foreach($a::ACOES as $op)$h.='<option value="'.$e($op).'"'.($op===$acao?' selected':'').'>'.$e($op).'</option>';
+   $h.='</select></label><label>ID do responsável<input type="number" min="0" name="autor" value="'.$autor.'"></label><label>Início<input type="date" name="inicio" value="'.$e($inicio).'"></label><label>Fim<input type="date" name="fim" value="'.$e($fim).'"></label><button>Filtrar</button></form><div class="tabela-rolagem"><table><thead><tr><th>Data</th><th>Responsável</th><th>Operação</th><th>Detalhes</th></tr></thead><tbody>';
+   foreach($registros as $reg)$h.='<tr><td>'.$e($reg['criado_em']).'</td><td>'.$e($reg['usuario_id']).'</td><td>'.$e($reg['acao']).'</td><td>'.$e($reg['detalhes']).'</td></tr>';
+   $h.='</tbody></table></div>';
+   if(count($registros)===100)$h.='<a href="/cadastros/usuarios?'.$e(http_build_query(['auditoria'=>1,'operacao'=>$acao,'autor'=>$autor,'inicio'=>$inicio,'fim'=>$fim,'antes'=>(int)end($registros)['id']])).'">Próxima página</a>';
+   $h.='</section>';
+  }
   if(isset($_GET['modelos'])){
    $id=filter_var($_GET['modelos'],FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);if($id===false)throw new DomainException('Perfil inválido.');
    $perfil=$id?PerfisOperacionais::consultar($c,$u,$o,$id):['nome'=>'','permissoes'=>[]];
