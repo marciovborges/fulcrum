@@ -354,3 +354,23 @@ conferir($fin===[],'Revogacao imediata de vinculo');
 $central->exec('UPDATE usuarios SET ativo=0 WHERE id=1');
 try{$ctx::contexto($central,1,1,'comercial.consultar');throw new RuntimeException('Usuario inativo aceito');}catch(DomainException $e){}
 echo "Integracao comercial: OK\n";
+
+ // Gestão de usuários: organização isolada, plano limitado e proteção do Master.
+ $central->exec("INSERT INTO planos(id,nome,limite_empresas,limite_usuarios,mensalidade) VALUES(99,'Plano teste usuarios',1,2,0)");
+ $central->exec("INSERT INTO assinaturas(organizacao_id,plano_id,inicio,estado) VALUES(2,99,CURRENT_DATE,'ATIVA')");
+ $central->exec("INSERT INTO usuarios(id,nome,email,senha_hash) VALUES(99,'Master teste','master99@example.invalid','teste')");
+ $central->exec("INSERT INTO usuarios_organizacoes(usuario_id,organizacao_id,administrador) VALUES(99,2,1)");
+ $master=\Fulcrum\Modulos\Administracao\Servicos\UsuariosMaster::class;
+ $lim=\Fulcrum\Nucleo\LimitesUsuarios::class;
+ conferir($lim::consultar($central,2)['disponiveis']===1,'Master ocupa vaga');
+ $operador=$master::criar($central,99,2,'Operacional','operacional99@example.invalid','SenhaTeste123!');
+ conferir($lim::consultar($central,2)['disponiveis']===0,'Limite preenchido');
+ $nega(fn()=>$master::criar($central,99,2,'Excedente','excedente99@example.invalid','SenhaTeste123!'));
+ $nega(fn()=>$master::alterarEstado($central,99,2,99,false));
+ $nega(fn()=>$master::editar($central,99,2,1,'Outro','outro@example.invalid'));
+ $master::editar($central,99,2,$operador,'Operacional editado','operacional99@example.invalid');
+ $master::alterarEstado($central,99,2,$operador,false);
+ conferir($lim::consultar($central,2)['disponiveis']===1,'Inativacao libera vaga');
+ $master::alterarEstado($central,99,2,$operador,true);
+ conferir($lim::consultar($central,2)['disponiveis']===0,'Reativacao ocupa vaga');
+ echo "Integracao usuarios Master OK\n";
