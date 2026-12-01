@@ -7,3 +7,6 @@ Implementação em etapas: catálogo de permissões, modelo de exceções e reso
 
 ## Cobranças contratuais
 A permissão `comercial.cobrar` integra o catálogo de perfis e exceções individuais. Gerar cobranças é uma autorização distinta de consultar ou editar contratos. A negativa individual prevalece sobre a herança; restaurar HERDAR recupera a autorização do perfil, quando existente. Revisar os perfis de vendedores e operadores financeiros antes da ativação em produção.
+
+## Auditoria de alterações
+A gravação de perfis registra as permissões adicionadas e removidas, preservando autorizações externas ao catálogo. Exceções individuais registram usuário alvo, empresa, autorização e estados anterior e posterior. Regravar uma exceção sem alteração não gera novo evento. A auditoria não registra senhas.
