@@ -18,10 +18,11 @@ $r->adicionar('GET','/vendas',static function():void{
  $h.='</select></label><button>Selecionar</button></form>';
  $form=static fn($acao)=>'<form method="post" action="/vendas"><input type="hidden" name="csrf" value="'.$esc(ProtecaoCsrf::token()).'"><input type="hidden" name="empresa" value="'.$e.'"><input type="hidden" name="venda" value="'.$v.'"><input type="hidden" name="acao" value="'.$acao.'">';
  if(isset($_SESSION['mensagem_vendas'])){$h.='<p>'.$esc($_SESSION['mensagem_vendas']).'</p>';unset($_SESSION['mensagem_vendas']);}
- $seletor=static function(string $campo,string $rotulo,string $sql,array $args)use($db,$esc):string{
+ $q=$db->prepare('SELECT local_id,categoria_id FROM vendas_pdv_parametros WHERE empresa_id=?');$q->execute([$e]);$padrao=$q->fetch(PDO::FETCH_ASSOC)?:[];
+ $seletor=static function(string $campo,string $rotulo,string $sql,array $args,?int $padrao=null)use($db,$esc):string{
  $s=$db->prepare($sql);$s->execute($args);
  $html='<label>'.$esc($rotulo).'<select name="'.$esc($campo).'" required><option value="">Selecione</option>';
- foreach($s->fetchAll(PDO::FETCH_ASSOC) as $x)$html.='<option value="'.(int)$x['id'].'">'.$esc($x['nome']).' (#'.(int)$x['id'].')</option>';
+ foreach($s->fetchAll(PDO::FETCH_ASSOC) as $x)$html.='<option value="'.(int)$x['id'].'"'.($padrao===(int)$x['id']?' selected':'').'>'.$esc($x['nome']).' (#'.(int)$x['id'].')</option>';
  return $html.'</select></label>';
  };
  if(!$v){
@@ -31,6 +32,7 @@ $r->adicionar('GET','/vendas',static function():void{
  $h.=$form('criar_anonima').'<input type="hidden" name="chave" value="'.bin2hex(random_bytes(32)).'"><button>Nova venda sem identificação</button></form>';
  $h.=$form('criar_pdv').'<input type="hidden" name="chave" value="'.bin2hex(random_bytes(32)).'"><button>Nova venda PDV sem identificação</button></form>';
  if(\Fulcrum\Nucleo\Permissoes::empresa($c,$u,$o,$e,'cadastros.editar')&&\Fulcrum\Nucleo\Permissoes::empresa($c,$u,$o,$e,'financeiro.editar')){
+ if(\Fulcrum\Nucleo\Permissoes::empresa($c,$u,$o,$e,'estoque.movimentar'))$h.=$form('configurar_pdv').'<fieldset><legend>Parâmetros padrão do PDV</legend>'.$seletor('local','Local de estoque','SELECT id,nome FROM estoque_locais WHERE empresa_id=? AND ativo=1 ORDER BY nome,id',[$e],isset($padrao['local_id'])?(int)$padrao['local_id']:null).$seletor('categoria','Categoria financeira',"SELECT id,nome FROM categorias_financeiras WHERE empresa_id=? AND ativa=1 AND natureza='RECEITA' ORDER BY nome,id",[$e],isset($padrao['categoria_id'])?(int)$padrao['categoria_id']:null).'<button>Salvar parâmetros</button></fieldset></form>';
  $h.=$form('configurar_consumidor').'<fieldset><legend>Referência financeira para consumidor não identificado</legend><p>Selecione um cadastro genérico próprio da empresa, nunca um cliente real.</p>'.$seletor('cliente','Cadastro genérico','SELECT id,nome FROM pessoas WHERE empresa_id=? AND ativa=1 AND cliente=1 ORDER BY nome,id LIMIT 200',[$e]).'<button>Salvar referência</button></fieldset></form>';
  }
  foreach(['RASCUNHO','FINALIZADA','CANCELADA'] as $situacao){$h.='<h3>'.$situacao.'</h3><ul>';foreach(Rascunhos::listar($c,$u,$o,$e,$situacao) as $x)$h.='<li><a href="/vendas?empresa='.$e.'&amp;venda='.(int)$x['id'].'">Venda '.(int)$x['id'].' — '.$esc($x['cliente']??'Sem cliente').'</a></li>';$h.='</ul>';}
@@ -60,7 +62,7 @@ $r->adicionar('GET','/vendas',static function():void{
  $h.='</select></label><label>Quantidade<input name="quantidade" type="number" min="0.0001" step="0.0001" value="1" required></label><button>Incluir</button></form>';
  if($pdv)$h.='</section><section class="pdv-pagamento">';
  if(\Fulcrum\Nucleo\Permissoes::empresa($c,$u,$o,$e,'financeiro.editar')&&\Fulcrum\Nucleo\Permissoes::empresa($c,$u,$o,$e,'estoque.movimentar')){
- if($dados['venda']['pessoa_id']!==null)$h.=$form('finalizar').''.$seletor('local','Local de estoque','SELECT id,nome FROM estoque_locais WHERE empresa_id=? AND ativo=1 ORDER BY nome,id',[$e]).$seletor('categoria','Categoria financeira',"SELECT id,nome FROM categorias_financeiras WHERE empresa_id=? AND ativa=1 AND natureza='RECEITA' ORDER BY nome,id",[$e]).'<label>Emissão<input name="emissao" type="date" required value="'.date('Y-m-d').'"></label><label>Vencimento<input name="vencimento" type="date" required></label><button>Finalizar a prazo</button></form>';
+ if($dados['venda']['pessoa_id']!==null)$h.=$form('finalizar').''.$seletor('local','Local de estoque','SELECT id,nome FROM estoque_locais WHERE empresa_id=? AND ativo=1 ORDER BY nome,id',[$e],$pdv&&isset($padrao['local_id'])?(int)$padrao['local_id']:null).$seletor('categoria','Categoria financeira',"SELECT id,nome FROM categorias_financeiras WHERE empresa_id=? AND ativa=1 AND natureza='RECEITA' ORDER BY nome,id",[$e],$pdv&&isset($padrao['categoria_id'])?(int)$padrao['categoria_id']:null).'<label>Emissão<input name="emissao" type="date" required value="'.date('Y-m-d').'"></label><label>Vencimento<input name="vencimento" type="date" required></label><button>Finalizar a prazo</button></form>';
  $formas=FormasPagamento::listar($c,$u,$o,$e);
  if($dados['venda']['pessoa_id']===null)$formas=array_filter($formas,static fn($p)=>in_array($p['modalidade'],['DINHEIRO','PIX','TRANSFERENCIA'],true));
  if($formas){
@@ -69,7 +71,7 @@ $r->adicionar('GET','/vendas',static function():void{
  $q=$db->prepare('SELECT c.id,f.nome FROM vendas_caixas c JOIN contas_financeiras f ON f.empresa_id=c.empresa_id AND f.id=c.conta_id WHERE c.empresa_id=? AND c.operador_id=? AND c.fechado_em IS NULL ORDER BY c.id');$q->execute([$e,$u]);
  $selecaoCaixa='<label>Sessão de caixa<select name="sessao_caixa"><option value="">Automática</option>';foreach($q->fetchAll(PDO::FETCH_ASSOC) as $cx)$selecaoCaixa.='<option value="'.(int)$cx['id'].'">'.$esc($cx['nome']).' #'.(int)$cx['id'].'</option>';$selecaoCaixa.='</select></label>';
  }
- $h.=$form('finalizar_pagamentos').'<fieldset data-pagamentos-venda="'.$esc($dados['total']).'"><legend>Finalizar com pagamentos</legend>'.$selecaoCaixa.$seletor('local','Local de estoque','SELECT id,nome FROM estoque_locais WHERE empresa_id=? AND ativo=1 ORDER BY nome,id',[$e]).$seletor('categoria','Categoria financeira',"SELECT id,nome FROM categorias_financeiras WHERE empresa_id=? AND ativa=1 AND natureza='RECEITA' ORDER BY nome,id",[$e]).'<label>Emissão<input name="emissao" type="date" required value="'.date('Y-m-d').'"></label><p>Preencha uma ou mais linhas. A soma deve corresponder ao total da venda. Para recebimento imediato, use a data de emissão.</p><table><thead><tr><th>Forma</th><th>Valor</th><th>Vencimento</th><th>Dinheiro entregue</th><th>Ação</th></tr></thead><tbody>';
+ $h.=$form('finalizar_pagamentos').'<fieldset data-pagamentos-venda="'.$esc($dados['total']).'"><legend>Finalizar com pagamentos</legend>'.$selecaoCaixa.$seletor('local','Local de estoque','SELECT id,nome FROM estoque_locais WHERE empresa_id=? AND ativo=1 ORDER BY nome,id',[$e],$pdv&&isset($padrao['local_id'])?(int)$padrao['local_id']:null).$seletor('categoria','Categoria financeira',"SELECT id,nome FROM categorias_financeiras WHERE empresa_id=? AND ativa=1 AND natureza='RECEITA' ORDER BY nome,id",[$e],$pdv&&isset($padrao['categoria_id'])?(int)$padrao['categoria_id']:null).'<label>Emissão<input name="emissao" type="date" required value="'.date('Y-m-d').'"></label><p>Preencha uma ou mais linhas. A soma deve corresponder ao total da venda. Para recebimento imediato, use a data de emissão.</p><table><thead><tr><th>Forma</th><th>Valor</th><th>Vencimento</th><th>Dinheiro entregue</th><th>Ação</th></tr></thead><tbody>';
  for($j=0;$j<10;$j++){
  $h.='<tr><td><select aria-label="Forma '.($j+1).'" name="pagamentos['.$j.'][forma_id]"><option value="">Selecione</option>';
  foreach($formas as $fp)$h.='<option data-modalidade="'.$esc($fp['modalidade']).'" value="'.(int)$fp['id'].'">'.$esc($fp['nome'].' — '.$fp['modalidade']).'</option>';
@@ -118,6 +120,7 @@ $r->adicionar('POST','/vendas',static function():void{
  if($acao==='criar')$v=Rascunhos::criar($c,$u,$o,$e,$int('cliente'),'ERP',$str('chave'));
  elseif($acao==='criar_anonima')$v=Rascunhos::criar($c,$u,$o,$e,null,'ERP',$str('chave'));
  elseif($acao==='criar_pdv')$v=Rascunhos::criar($c,$u,$o,$e,null,'PDV',$str('chave'));
+ elseif($acao==='configurar_pdv')Configuracoes::pdv($c,$u,$o,$e,$int('local'),$int('categoria'));
  elseif($acao==='configurar_consumidor')Configuracoes::consumidor($c,$u,$o,$e,$int('cliente'));
  else{$v=$int('venda');switch($acao){
  case 'identificar_cliente':Rascunhos::identificarCliente($c,$u,$o,$e,$v,$str('cliente')===''?null:$int('cliente'));break;
