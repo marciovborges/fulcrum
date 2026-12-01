@@ -51,6 +51,11 @@ final class Pagamentos {
     if(!$cx&&$pdv&&Ambiente::obter('PDV_CAIXA_OBRIGATORIO','false')==='true')throw new DomainException('Abra o caixa antes de receber dinheiro no PDV.');
     if($cx){if((int)$cx['operador_id']!==$u)throw new DomainException('Caixa pertence a outro operador.');$caixa=(int)$cx['id'];}
    }
+   if($pdv&&$p['modalidade']!=='DINHEIRO'){
+    $q=$db->prepare('SELECT id FROM vendas_caixas WHERE empresa_id=? AND operador_id=? AND fechado_em IS NULL ORDER BY id FOR UPDATE');$q->execute([$empresa,$u]);$abertos=$q->fetchAll(PDO::FETCH_COLUMN);
+    if(count($abertos)===1)$caixa=(int)$abertos[0];
+    elseif(Ambiente::obter('PDV_CAIXA_OBRIGATORIO','false')==='true')throw new DomainException('Selecione uma única sessão de caixa para operar o PDV.');
+   }
    $baixa=null;if($p['imediato'])$baixa=Baixas::registrarNaTransacao($db,$u,$empresa,(int)$par['id'],['conta_id'=>$p['conta_id'],'principal'=>$p['valor'],'data_baixa'=>$p['vencimento']]);
    $db->prepare('INSERT INTO vendas_pagamentos(empresa_id,venda_id,forma_id,nome_forma,modalidade,conta_id,parcela_id,baixa_id,valor,valor_entregue,troco,caixa_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)')->execute([$empresa,$venda,$p['forma_id'],$p['nome'],$p['modalidade'],$p['conta_id'],$par['id'],$baixa,$p['valor'],$p['valor_entregue'],$p['troco'],$caixa]);
   }
