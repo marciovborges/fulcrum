@@ -300,6 +300,19 @@ try{
 }finally{$db->rollBack();}
 conferir((int)$db->query('SELECT COUNT(*) FROM contratos_itens')->fetchColumn()===0,'Rollback de itens');
 echo "Integração itens contratuais OK\n";
+$contratos=\Fulcrum\Modulos\Comercial\Servicos\Contratos::class;
+$dadosContrato=['numero'=>'CI-SERVICOS','descricao'=>'Contrato sintético','pessoa_id'=>1,'categoria_id'=>1,'inicio'=>'2099-01-01','primeira_competencia'=>'2099-01-01','dia_geracao'=>1,'dia_vencimento'=>10,'mes_cobranca'=>'PROPRIO','itens'=>[['servico_id'=>$idServico,'quantidade'=>'2','preco'=>'100','desconto'=>'5']],'acrescimo_global'=>'10','desconto_global'=>'5'];
+$idContrato=$contratos::salvar($central,1,1,1,$dadosContrato);
+$s=$db->prepare('SELECT acrescimo_original,desconto_original FROM contratos WHERE empresa_id=1 AND id=?');$s->execute([$idContrato]);$ajustes=$s->fetch(PDO::FETCH_ASSOC);
+conferir($ajustes['acrescimo_original']==='10.00'&&$ajustes['desconto_original']==='5.00','Ajustes originais persistidos');
+$s=$db->prepare('SELECT valor FROM contratos_valores WHERE empresa_id=1 AND contrato_id=?');$s->execute([$idContrato]);conferir($s->fetchColumn()==='200.00','Mensalidade ajustada persistida');
+$s=$db->prepare('SELECT COUNT(*) FROM contratos_itens WHERE empresa_id=1 AND contrato_id=?');$s->execute([$idContrato]);conferir((int)$s->fetchColumn()===1,'Item gravado pelo fluxo completo');
+$invalido=$dadosContrato;$invalido['numero']='CI-INVALIDO';$invalido['desconto_global']='999';
+$nega(fn()=>$contratos::salvar($central,1,1,1,$invalido));
+conferir((int)$db->query("SELECT COUNT(*) FROM contratos WHERE numero='CI-INVALIDO'")->fetchColumn()===0,'Contrato inválido não persistido');
+foreach(['contratos_itens','contratos_valores','contratos'] as $t){$s=$db->prepare('DELETE FROM '.$t.' WHERE empresa_id=1 AND '.($t==='contratos'?'id':'contrato_id').'=?');$s->execute([$idContrato]);}
+echo "Fluxo contratual com ajustes OK\n";
+
 // Pesquisa de produtos: referência, barras, caracteres literais e isolamento.
 $db->exec("UPDATE estoque_produtos SET codigo_referencia='REF-100',codigo_barras='7891234567890' WHERE id=1");
 $prod=\Fulcrum\Modulos\Estoque\Servicos\Produtos::class;
