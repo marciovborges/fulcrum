@@ -74,7 +74,7 @@ final class Movimentos {
                 $saldos[$local]=(string)$s->fetchColumn();
             }
             $permite=Configuracoes::permiteNegativo($db,$empresa);
-            $novos=[$origem=>PoliticaSaldo::calcular($saldos[$origem],$quantidade,false,$permite),$destino=>PoliticaSaldo::calcular($saldos[$destino],$quantidade,true,$permite)];
+            $novos=[$origem=>PoliticaSaldo::calcular($saldos[$origem],$quantidade,false,$permite),$destino=>PoliticaSaldo::calcular($saldos[$destino],$quantidade,true,Configuracoes::permiteNegativo($db,$empresaDestino))];
             $ids=[];
             foreach([$origem=>'TRANSFERENCIA_SAIDA',$destino=>'TRANSFERENCIA_ENTRADA'] as $local=>$tipo){
                 $emp=$local===$origem?$empresa:$empresaDestino;
