@@ -2,7 +2,7 @@
 declare(strict_types=1);
 use Fulcrum\Nucleo\{Autenticacao,BancoDados,ProtecaoCsrf,Ambiente};
 use Fulcrum\Modulos\Financeiro\Servicos\CadastrosBasicos;
-use Fulcrum\Modulos\Vendas\Servicos\{Rascunhos,Catalogo,Finalizacao,Cancelamento};
+use Fulcrum\Modulos\Vendas\Servicos\{Rascunhos,Catalogo,Finalizacao,Cancelamento,FormasPagamento};
 $r->adicionar('GET','/vendas',static function():void{
  if(!Autenticacao::autenticado())ir('/login');
  if(Ambiente::obter('VENDAS_HABILITADAS','false')!=='true'){http_response_code(404);return;}
@@ -40,7 +40,20 @@ $r->adicionar('GET','/vendas',static function():void{
  $h.=$form('incluir').'<input type="hidden" name="tipo" value="'.$esc($tipo).'"><label>Item<select name="item" required><option value="">Selecione</option>';
  foreach(Catalogo::pesquisar($c,$u,$o,$e,$tipo,$termo) as $i)$h.='<option value="'.(int)$i['id'].'">'.$esc($i['nome']).' — R$ '.$esc($i['preco']).'</option>';
  $h.='</select></label><label>Quantidade<input name="quantidade" type="number" min="0.0001" step="0.0001" value="1" required></label><button>Incluir</button></form>';
- $h.=$form('finalizar').''.$seletor('local','Local de estoque','SELECT id,nome FROM estoque_locais WHERE empresa_id=? AND ativo=1 ORDER BY nome,id',[$e]).$seletor('categoria','Categoria financeira',"SELECT id,nome FROM categorias_financeiras WHERE empresa_id=? AND ativa=1 AND natureza='RECEITA' ORDER BY nome,id",[$e]).'<label>Emissão<input name="emissao" type="date" required value="'.date('Y-m-d').'"></label><label>Vencimento<input name="vencimento" type="date" required></label><button>Finalizar a prazo</button></form>'.$form('cancelar').'<button>Cancelar rascunho</button></form>';
+ if(\Fulcrum\Nucleo\Permissoes::empresa($c,$u,$o,$e,'financeiro.editar')&&\Fulcrum\Nucleo\Permissoes::empresa($c,$u,$o,$e,'estoque.movimentar')){
+ $h.=$form('finalizar').''.$seletor('local','Local de estoque','SELECT id,nome FROM estoque_locais WHERE empresa_id=? AND ativo=1 ORDER BY nome,id',[$e]).$seletor('categoria','Categoria financeira',"SELECT id,nome FROM categorias_financeiras WHERE empresa_id=? AND ativa=1 AND natureza='RECEITA' ORDER BY nome,id",[$e]).'<label>Emissão<input name="emissao" type="date" required value="'.date('Y-m-d').'"></label><label>Vencimento<input name="vencimento" type="date" required></label><button>Finalizar a prazo</button></form>';
+ $formas=FormasPagamento::listar($c,$u,$o,$e);
+ if($formas){
+ $h.=$form('finalizar_pagamentos').'<fieldset><legend>Finalizar com pagamentos</legend>'.$seletor('local','Local de estoque','SELECT id,nome FROM estoque_locais WHERE empresa_id=? AND ativo=1 ORDER BY nome,id',[$e]).$seletor('categoria','Categoria financeira',"SELECT id,nome FROM categorias_financeiras WHERE empresa_id=? AND ativa=1 AND natureza='RECEITA' ORDER BY nome,id",[$e]).'<label>Emissão<input name="emissao" type="date" required value="'.date('Y-m-d').'"></label><p>Preencha uma ou mais linhas. A soma deve corresponder ao total da venda. Para recebimento imediato, use a data de emissão.</p><table><thead><tr><th>Forma</th><th>Valor</th><th>Vencimento</th></tr></thead><tbody>';
+ for($j=0;$j<10;$j++){
+ $h.='<tr><td><select aria-label="Forma '.($j+1).'" name="pagamentos['.$j.'][forma_id]"><option value="">Selecione</option>';
+ foreach($formas as $fp)$h.='<option value="'.(int)$fp['id'].'">'.$esc($fp['nome'].' — '.$fp['modalidade']).'</option>';
+ $h.='</select></td><td><input aria-label="Valor '.($j+1).'" name="pagamentos['.$j.'][valor]" type="number" min="0.01" step="0.01"></td><td><input aria-label="Vencimento '.($j+1).'" name="pagamentos['.$j.'][vencimento]" type="date"></td></tr>';
+ }
+ $h.='</tbody></table><button>Finalizar com pagamentos</button></fieldset></form>';
+ }
+ }
+ $h.=$form('cancelar').'<button>Cancelar rascunho</button></form>';
  }
  if($dados['venda']['situacao']==='FINALIZADA'&&\Fulcrum\Nucleo\Permissoes::empresa($c,$u,$o,$e,'financeiro.editar')&&\Fulcrum\Nucleo\Permissoes::empresa($c,$u,$o,$e,'estoque.movimentar')){
  $h.=$form('cancelar_finalizada').'<fieldset><legend>Cancelar venda finalizada</legend><p>Disponível apenas para vendas sem histórico de pagamentos. O estoque será recomposto e o título financeiro cancelado.</p><label>Motivo<textarea name="motivo" maxlength="200" required></textarea></label><label><input type="checkbox" name="confirmar" value="1" required> Confirmo o cancelamento desta venda</label><button>Confirmar cancelamento</button></fieldset></form>';
@@ -65,6 +78,15 @@ $r->adicionar('POST','/vendas',static function():void{
  case 'excluir':Rascunhos::excluir($c,$u,$o,$e,$v,$int('item'));break;
  case 'cancelar':Rascunhos::cancelar($c,$u,$o,$e,$v);break;
  case 'cancelar_finalizada':if($str('confirmar')!=='1')throw new DomainException('Confirmação obrigatória.');Cancelamento::executar($c,$u,$o,$e,$v,$str('motivo'));break;
+ case 'finalizar_pagamentos':
+ $linhas=$_POST['pagamentos']??null;if(!is_array($linhas)||count($linhas)>10)throw new DomainException('Pagamentos inválidos.');
+ $pg=[];foreach($linhas as $p){
+ if(!is_array($p)||!is_string($p['forma_id']??null)||!is_string($p['valor']??null)||!is_string($p['vencimento']??null))throw new DomainException('Pagamento inválido.');
+ if($p['forma_id']===''&&$p['valor']===''&&$p['vencimento']==='')continue;
+ $id=filter_var($p['forma_id'],FILTER_VALIDATE_INT);if(!$id||$id<1)throw new DomainException('Forma inválida.');
+ $pg[]=['forma_id'=>$id,'valor'=>$p['valor'],'vencimento'=>$p['vencimento']];
+ }
+ Finalizacao::comPagamentos($c,$u,$o,$e,$v,$int('local'),$int('categoria'),$str('emissao'),$pg);break;
  case 'finalizar':Finalizacao::aPrazo($c,$u,$o,$e,$v,$int('local'),$int('categoria'),$str('emissao'),$str('vencimento'));break;
  default:throw new DomainException('Operação inválida.');
  }}
