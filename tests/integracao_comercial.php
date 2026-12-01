@@ -622,6 +622,21 @@ conferir($final::comPagamentos($central,1,1,1,$ve,1,1,$hoje,$pe,$segundaSessao)=
 $nega(fn()=>$final::comPagamentos($central,1,1,1,$ve,1,1,$hoje,$pe,$novoCaixa));
 $cancel::executar($central,1,1,1,$ve,'Cancelar PIX',$hoje);
 $cx::fechar($central,1,1,1,$segundaSessao,'0');
+ // Devolução fracionada: o saldo deve cobrir a soma, não apenas cada parcela.
+ $vf=$ras::criar($central,1,1,1,1,'PDV',hash('sha256','devolucao-fracionada-ci'));
+ $ras::incluir($central,1,1,1,$vf,'SERVICO',$idServico,'1');
+ $pf=[['forma_id'=>$forma,'valor'=>'60.00','vencimento'=>$hoje],['forma_id'=>$forma,'valor'=>'60.50','vencimento'=>$hoje]];
+ $tf=$final::comPagamentos($central,1,1,1,$vf,1,1,$hoje,$pf,$novoCaixa);
+ $cx::fechar($central,1,1,1,$novoCaixa,'130.00');
+ $cxFracionado=$cx::abrir($central,1,1,1,1,'100.00');
+ $nega(fn()=>$cancel::executar($central,1,1,1,$vf,'Saldo acumulado insuficiente',$hoje));
+ conferir($cx::conferir($central,1,1,1,$cxFracionado)['esperado']===10000,'Falha de devolucao fracionada preserva caixa');
+ conferir($ras::consultar($central,1,1,1,$vf)['venda']['situacao']==='FINALIZADA','Falha preserva venda');
+ $cx::movimentar($central,1,1,1,$cxFracionado,'SUPRIMENTO','20.50','Completar devolucao',hash('sha256','completar-fracionada'),$contra);
+ $cancel::executar($central,1,1,1,$vf,'Devolucao fracionada',$hoje);
+ conferir($cx::conferir($central,1,1,1,$cxFracionado)['esperado']===0,'Devolucao fracionada integral');
+ $cx::fechar($central,1,1,1,$cxFracionado,'0');
+
 $vi=$ras::criar($central,1,1,1,null,'PDV',hash('sha256','identificar-cliente-ci'));
 $ras::incluir($central,1,1,1,$vi,'SERVICO',$idServico,'1');
 $ras::identificarCliente($central,1,1,1,$vi,1);
