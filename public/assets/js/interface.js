@@ -214,8 +214,17 @@ document.querySelectorAll('[data-imprimir-venda]').forEach(botao=>{
   doc.title='Fulcrum — Comprovante comercial';
   const estilo=doc.createElement('style');
   estilo.textContent='body{font:12pt sans-serif;margin:12mm;color:#000}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:4px;border-bottom:1px solid #ccc}h2,h3{margin:8px 0}@media print{body{margin:0}}';
+  const formato=document.querySelector('[data-formato-comprovante]')?.value;
+  const termico=['58','80'].includes(formato);
+  const copia=doc.importNode(comprovante,true);
+  if(termico){
+   const largura=formato==='58'?48:70;
+   estilo.textContent+='body{width:'+largura+'mm;margin:2mm auto;font:9pt monospace;overflow-wrap:anywhere}h2,h3{font-size:11pt}table,tbody,tr,td{display:block}thead{display:none}tr{border-bottom:1px dashed #555;padding:3px 0;break-inside:avoid}td{border:0;padding:1px 0}@page{margin:2mm}@media print{body{margin:0 auto}}';
+   const rotulos=['Item','Qtd.','Unitário','Desconto','Total'];
+   copia.querySelectorAll('tbody tr').forEach(tr=>Array.from(tr.cells).forEach((td,i)=>{td.prepend(doc.createTextNode(rotulos[i]+': '));}));
+  }
   doc.head.append(estilo);
-  doc.body.append(doc.importNode(comprovante,true));
+  doc.body.append(copia);
   janela.focus();janela.print();
  });
 });
