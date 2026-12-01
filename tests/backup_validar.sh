@@ -10,7 +10,10 @@ printf 'SELECT 1;\n' | gzip > "$p/central.sql.gz"
 printf 'SELECT 2;\n' | gzip > "$p/org_1.sql.gz"
 printf 'central central_teste\norg_1 org_teste\n' > "$p/inventario.txt"
 printf '2026-12-01T00:00:00Z\n' > "$p/data-utc.txt"
-tar -czf "$p/arquivos.tar.gz" -C "$p" data-utc.txt
+mkdir -p "$tmp/arvore/fulcrum_app" "$tmp/arvore/public_html/fulcrum"
+printf teste > "$tmp/arvore/fulcrum_app/exemplo.txt"
+printf teste > "$tmp/arvore/public_html/fulcrum/index.php"
+tar -czf "$p/arquivos.tar.gz" -C "$tmp/arvore" fulcrum_app public_html/fulcrum
 manifesto(){ (cd "$1" && sha256sum ./*.gz inventario.txt data-utc.txt > SHA256SUMS); }
 manifesto "$p"
 validar(){ bash "$base/scripts/backup_validar.sh" "$1" > /dev/null 2>&1; }
@@ -30,3 +33,5 @@ caso tar; printf invalido | gzip > "$q/arquivos.tar.gz"; manifesto "$q"; rejeita
 caso inventario; printf 'org_2 outro' >> "$q/inventario.txt"; manifesto "$q"; rejeitar
 caso inventario_duplicado; printf 'org_1 outro\n' >> "$q/inventario.txt"; manifesto "$q"; rejeitar
 caso manifesto_sem_newline; printf '%064d  ../fora' 0 >> "$q/SHA256SUMS"; rejeitar
+caso tar_vazio; tar -czf "$q/arquivos.tar.gz" --files-from /dev/null; manifesto "$q"; rejeitar
+caso tar_incompleto; tar -czf "$q/arquivos.tar.gz" -C "$tmp/arvore" fulcrum_app; manifesto "$q"; rejeitar
