@@ -34,22 +34,9 @@ run --preparar
 [[ -f "$F/.manutencao" && -f "$P/.manutencao" ]]
 ! grep -qx aplicar "$LOG"
 if run --aplicar; then exit 1; fi
- : > "$LOG"
+: > "$LOG"
 bash "$F/scripts/preparar_migracao_homologacao.sh" --confirmo-processos-cli-suspensos --aplicar --manutencao-existente
-[[ "$(cat "$LOG")" == 
 [[ "$(cat "$LOG")" == $'verificar\nbackup\naplicar\ndiagnostico' ]]
-limpar
-export FALHAR=1
-if run --aplicar; then exit 1; fi
-[[ -f "$F/.manutencao" && -f "$P/.manutencao" ]]
-! grep -qx diagnostico "$LOG"
-limpar
-exec 5>"$T/.homologacao.lock"
-flock -n 5
-if run --aplicar; then exit 1; fi
-[[ ! -e "$F/.manutencao" && ! -e "$P/.manutencao" ]]
-echo 'Orquestrador: preparacao, aplicacao simulada, falha e concorrencia OK.'
-verificar\nbackup\naplicar\ndiagnostico' ]]
 limpar
 run --aplicar
 [[ "$(cat "$LOG")" == $'verificar\nbackup\naplicar\ndiagnostico' ]]
@@ -63,4 +50,4 @@ exec 5>"$T/.homologacao.lock"
 flock -n 5
 if run --aplicar; then exit 1; fi
 [[ ! -e "$F/.manutencao" && ! -e "$P/.manutencao" ]]
-echo 'Orquestrador: preparacao, aplicacao simulada, falha e concorrencia OK.'
+echo 'Orquestrador: preparacao, aplicacao simulada, manutencao existente, falha e concorrencia OK.'
