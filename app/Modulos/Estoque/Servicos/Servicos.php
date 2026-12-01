@@ -21,8 +21,8 @@ final class Servicos {
         $db=self::contexto($central,$u,$org,$empresa,'comercial.editar');
         $termo=trim($termo);
         if($apos<0||!mb_check_encoding($termo,'UTF-8')||mb_strlen($termo)>180)throw new DomainException('Pesquisa inválida.');
-        $s=$db->prepare("SELECT id,nome,descricao,preco,grupo_id FROM estoque_servicos WHERE empresa_id=? AND ativo=1 AND id>? AND (LOCATE(?,nome)>0 OR ?='') ORDER BY id LIMIT 100");
-        $s->execute([$empresa,$apos,$termo,$termo]);
+        $s=$db->prepare("SELECT id,nome,descricao,preco,grupo_id,codigo_interno,unidade_cobranca FROM estoque_servicos WHERE empresa_id=? AND ativo=1 AND id>? AND (LOCATE(?,nome)>0 OR LOCATE(?,codigo_interno)>0 OR ?='') ORDER BY id LIMIT 100");
+        $s->execute([$empresa,$apos,$termo,$termo,$termo]);
         return $s->fetchAll(PDO::FETCH_ASSOC);
     }
     public static function obter(PDO $central,int $u,int $org,int $empresa,int $id): array {
