@@ -515,6 +515,7 @@ $nega(fn()=>$cx::movimentar($central,1,1,1,$caixa,'SUPRIMENTO','51.00','Fundo ad
 $nega(fn()=>$cx::movimentar($central,1,1,1,$caixa,'SANGRIA','0','Retirada',str_repeat('b',64)));
 $cx::movimentar($central,1,1,1,$caixa,'SANGRIA','20.00','Retirada',str_repeat('b',64));
 $s=$db->prepare('SELECT COUNT(*) FROM vendas_caixas_movimentos WHERE empresa_id=1 AND caixa_id=?');$s->execute([$caixa]);conferir((int)$s->fetchColumn()===2,'Movimentos operacionais sem duplicacao');
+$nega(fn()=>$cx::movimentar($central,1,1,1,$caixa,'SANGRIA','130.01','Excesso',hash('sha256','excesso')));
 $vc=$ras::criar($central,1,1,1,1,'PDV',hash('sha256','caixa-ci'));
 $ras::incluir($central,1,1,1,$vc,'PRODUTO',1,'1');
 $pc=[['forma_id'=>$forma,'valor'=>'25.00','vencimento'=>'2099-01-01','valor_entregue'=>'30.00']];
