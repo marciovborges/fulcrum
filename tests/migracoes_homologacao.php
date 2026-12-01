@@ -24,3 +24,17 @@ $x=$r;$x['linhas'][17]['arquivo']='017_teste.sql';rejeitar(fn()=>M::pendentes($x
 $x=$r;foreach($x['linhas'] as &$l)$l['estado']='REGISTRADA';unset($l);
 if(M::pendentes($x)!==[])throw new RuntimeException('Historico completo incorreto.');
 echo "Protecoes de migracao de homologacao: OK\n";
+
+$bancos=['conta_fulcrum_core_t','conta_fulcrum_cli_t'];
+$uso="GRANT USAGE ON *.* TO 'teste'@'localhost'";
+$valido="GRANT ALL PRIVILEGES ON `conta\\_fulcrum\\_core\\_t`.* TO 'teste'@'localhost'";
+M::validarPermissoes([$uso,$valido],$bancos);
+foreach([
+ [$uso],
+ [$uso,"GRANT ALL PRIVILEGES ON *.* TO 'teste'@'localhost'"],
+ [$valido." WITH GRANT OPTION"],
+ [$valido,"GRANT SELECT ON `conta_fulcrum_core`.* TO 'teste'@'localhost'"],
+ [$valido,"GRANT SELECT ON `conta_fulcrum_core_t`.* TO 'teste'@'localhost'"],
+ [$valido,"GRANT papel TO 'teste'@'localhost'"]
+] as $g)rejeitar(fn()=>M::validarPermissoes($g,$bancos));
+echo "Isolamento de privilegios: OK\n";
