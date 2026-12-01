@@ -35,9 +35,9 @@ $r->adicionar('GET','/vendas',static function():void{
  }
  foreach(['RASCUNHO','FINALIZADA','CANCELADA'] as $situacao){$h.='<h3>'.$situacao.'</h3><ul>';foreach(Rascunhos::listar($c,$u,$o,$e,$situacao) as $x)$h.='<li><a href="/vendas?empresa='.$e.'&amp;venda='.(int)$x['id'].'">Venda '.(int)$x['id'].' — '.$esc($x['cliente']??'Sem cliente').'</a></li>';$h.='</ul>';}
  }else{
- $dados=Rascunhos::consultar($c,$u,$o,$e,$v);$aberta=$dados['venda']['situacao']==='RASCUNHO';
+ $dados=Rascunhos::consultar($c,$u,$o,$e,$v);$descontar=\Fulcrum\Nucleo\Permissoes::empresa($c,$u,$o,$e,'vendas.descontar');$aberta=$dados['venda']['situacao']==='RASCUNHO';
  $h.='<p><a href="/vendas?empresa='.$e.'">Voltar</a></p><h3>Venda '.$v.' — '.$esc($dados['venda']['situacao']).'</h3><table><thead><tr><th>Item</th><th>Quantidade</th><th>Total</th><th>Ação</th></tr></thead><tbody>';
- foreach($dados['itens'] as $i)$h.='<tr><td>'.$esc($i['descricao']).'</td><td>'.$esc($i['quantidade']).'</td><td>'.$esc($i['total']).'</td><td>'.($aberta?$form('excluir').'<input type="hidden" name="item" value="'.(int)$i['id'].'"><button>Excluir</button></form>':'').'</td></tr>';
+ foreach($dados['itens'] as $i)$h.='<tr><td>'.$esc($i['descricao']).'</td><td>'.$esc($i['quantidade']).'</td><td>'.$esc($i['total']).'</td><td>'.($aberta?$form('excluir').'<input type="hidden" name="item" value="'.(int)$i['id'].'"><button>Excluir</button></form>'.$form('alterar').'<input type="hidden" name="item" value="'.(int)$i['id'].'"><label>Quantidade<input name="quantidade" type="number" min="0.0001" step="0.0001" value="'.$esc($i['quantidade']).'" required></label>'.($descontar?'<label>Desconto<input name="desconto" type="number" min="0" step="0.01" value="'.$esc($i['desconto']).'" required></label>':'<input type="hidden" name="desconto" value="'.$esc($i['desconto']).'">').'<button>Atualizar</button></form>':'').'</td></tr>';
  $h.='</tbody></table><p>Total: R$ '.$esc($dados['total']).'</p>';
  if($aberta){
  if($dados['venda']['origem']==='PDV')$h.=$form('incluir_codigo').'<label>Código de barras<input name="codigo" maxlength="180" autocomplete="off" required data-pdv-codigo></label><button>Adicionar produto</button></form>';
@@ -99,6 +99,7 @@ $r->adicionar('POST','/vendas',static function():void{
  else{$v=$int('venda');switch($acao){
  case 'incluir_codigo':$dados=Rascunhos::consultar($c,$u,$o,$e,$v);if($dados['venda']['origem']!=='PDV')throw new DomainException('Operação exclusiva do PDV.');Rascunhos::incluir($c,$u,$o,$e,$v,'PRODUTO',Catalogo::porCodigo($c,$u,$o,$e,$str('codigo')),'1');break;
  case 'incluir':Rascunhos::incluir($c,$u,$o,$e,$v,$str('tipo'),$int('item'),$str('quantidade'));break;
+ case 'alterar':Rascunhos::alterar($c,$u,$o,$e,$v,$int('item'),$str('quantidade'),$str('desconto'));break;
  case 'excluir':Rascunhos::excluir($c,$u,$o,$e,$v,$int('item'));break;
  case 'cancelar':Rascunhos::cancelar($c,$u,$o,$e,$v);break;
  case 'cancelar_finalizada':if($str('confirmar')!=='1')throw new DomainException('Confirmação obrigatória.');Cancelamento::executar($c,$u,$o,$e,$v,$str('motivo'),($_POST['devolucao']??null)==='1'?$str('data_estorno'):null);break;
