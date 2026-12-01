@@ -593,6 +593,14 @@ $di=$ras::consultar($central,1,1,1,$vi);
 conferir($di['venda']['pessoa_id']===null&&$di['total']==='120.50','Remocao preserva carrinho');
 $ras::cancelar($central,1,1,1,$vi);
 $nega(fn()=>$ras::identificarCliente($central,1,1,1,$vi,1));
+$nega(fn()=>$cfg::pdv($central,1,1,1,1,1));
+$db->exec("INSERT INTO perfis_permissoes(perfil_id,permissao) VALUES(1,'cadastros.editar')");
+$cfg::pdv($central,1,1,1,1,1);
+$nega(fn()=>$cfg::pdv($central,1,1,1,3,1));
+$cfg::pdv($central,1,1,1,2,1);
+$param=$db->query('SELECT local_id,categoria_id FROM vendas_pdv_parametros WHERE empresa_id=1')->fetch(PDO::FETCH_ASSOC);
+conferir((int)$param['local_id']===2&&(int)$param['categoria_id']===1,'Parametros PDV atualizados');
+$db->exec("DELETE FROM perfis_permissoes WHERE perfil_id=1 AND permissao='cadastros.editar'");
 echo "Integração vendas OK\n";
 // Perfis e exceções individuais em empresa autorizada.
 $central->exec("INSERT INTO usuarios(id,nome,email,senha_hash) VALUES(98,'Master perfis','master98@example.invalid','teste')");
