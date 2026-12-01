@@ -676,6 +676,23 @@ echo "Integracao comercial: OK\n";
  $central->exec("INSERT INTO assinaturas(organizacao_id,plano_id,inicio,estado) VALUES(2,99,CURRENT_DATE,'ATIVA')");
  $central->exec("INSERT INTO usuarios(id,nome,email,senha_hash) VALUES(99,'Master teste','master99@example.invalid','teste')");
  $central->exec("INSERT INTO usuarios_organizacoes(usuario_id,organizacao_id,administrador) VALUES(99,2,1)");
+ $orgs=\Fulcrum\Nucleo\GerenciadorOrganizacoes::class;
+ $politica=\Fulcrum\Nucleo\Permissoes::class;
+ putenv('PROVENTUS_HABILITADO=true');
+ try{
+  conferir($politica::organizacao($central,99,2)&&count($orgs::listar($central,99))===1,'Assinatura vigente');
+  conferir(!$politica::organizacao($central,98,1)&&$orgs::listar($central,98)===[],'SaaS exige assinatura');
+  $central->exec("UPDATE assinaturas SET estado='SUSPENSA' WHERE organizacao_id=2");
+  conferir(!$politica::organizacao($central,99,2)&&$orgs::listar($central,99)===[],'Suspensao bloqueia acesso');
+  $central->exec("UPDATE assinaturas SET estado='ATIVA',inicio=CURRENT_DATE-INTERVAL 2 DAY,fim=CURRENT_DATE-INTERVAL 1 DAY WHERE organizacao_id=2");
+  conferir(!$politica::organizacao($central,99,2),'Assinatura expirada');
+  $central->exec("UPDATE assinaturas SET inicio=CURRENT_DATE,fim=NULL WHERE organizacao_id=2");
+  $central->exec("UPDATE planos SET ativo=0 WHERE id=99");
+  conferir(!$politica::organizacao($central,99,2),'Plano inativo');
+  $central->exec("UPDATE planos SET ativo=1 WHERE id=99");
+  conferir($politica::organizacao($central,99,2),'Acesso restabelecido');
+ }finally{putenv('PROVENTUS_HABILITADO=false');}
+ conferir($politica::organizacao($central,98,1),'Compatibilidade autonoma');
  $master=\Fulcrum\Modulos\Administracao\Servicos\UsuariosMaster::class;
  $lim=\Fulcrum\Nucleo\LimitesUsuarios::class;
  conferir($lim::consultar($central,2)['disponiveis']===1,'Master ocupa vaga');
