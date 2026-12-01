@@ -106,7 +106,7 @@ $r->adicionar('GET','/vendas',static function():void{
  }
  pagina('Vendas',$h);
  }catch(DomainException $x){http_response_code(400);pagina('Vendas','<p>'.htmlspecialchars($x->getMessage(),ENT_QUOTES,'UTF-8').'</p>');}
- catch(Throwable $x){http_response_code(503);pagina('Vendas','<p>Consulta indisponível.</p>');}
+ catch(Throwable $x){error_log('Fulcrum vendas GET: '.get_class($x).' em '.basename($x->getFile()).':'.$x->getLine());http_response_code(503);pagina('Vendas','<p>Consulta indisponível.</p>');}
 });
 $r->adicionar('POST','/vendas',static function():void{
  if(!Autenticacao::autenticado())ir('/login');
