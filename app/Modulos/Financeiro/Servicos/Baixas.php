@@ -10,6 +10,8 @@ final class Baixas {
         if(!in_array($empresa,array_map('intval',array_column($empresas,'id')),true))throw new DomainException('Empresa não autorizada.');
         $db->beginTransaction();
         try{
+            $s=$db->prepare('SELECT id FROM empresas WHERE id=? AND ativa=1 FOR UPDATE');$s->execute([$empresa]);
+            if(!$s->fetchColumn())throw new DomainException('Empresa indisponível.');
             if($estorno!==null){
                 $s=$db->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='vendas_pagamentos'");
                 if((int)$s->fetchColumn()>0){
@@ -26,6 +28,8 @@ final class Baixas {
         if(!$db->inTransaction())throw new \LogicException('Transação obrigatória.');
         $data=$dados['data_baixa']??'';
         if(!is_string($data)||!preg_match('/^\d{4}-\d{2}-\d{2}$/D',$data)||!checkdate((int)substr($data,5,2),(int)substr($data,8,2),(int)substr($data,0,4))||$data<'1000-01-01')throw new DomainException('Data inválida.');
+        $s=$db->prepare('SELECT id FROM empresas WHERE id=? AND ativa=1 FOR UPDATE');$s->execute([$empresa]);
+        if(!$s->fetchColumn())throw new DomainException('Empresa indisponível.');
         $s=$db->prepare('SELECT titulo_id FROM parcelas_financeiras WHERE empresa_id=? AND id=?');$s->execute([$empresa,$parcela]);$titulo=$s->fetchColumn();
         if(!$titulo)throw new DomainException('Parcela indisponível.');
             $s=$db->prepare('SELECT cancelado FROM titulos_financeiros WHERE empresa_id=? AND id=? FOR UPDATE');$s->execute([$empresa,$titulo]);$cancelado=$s->fetchColumn();
