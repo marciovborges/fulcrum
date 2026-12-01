@@ -649,6 +649,12 @@ conferir($transicao['usuario']===1&&$transicao['empresa']===1&&$transicao['antes
 $anteriores=$aud::consultar($central,98,1,'permissoes.individual',98,'','',(int)$eventos[0]['id']);
 conferir(count($anteriores)===count($eventos)-1,'Cursor de auditoria');
 conferir($aud::consultar($central,98,1,'permissoes.individual',999999)===[],'Filtro de autor');
+conferir($aud::consultar($central,98,1,'permissoes.individual',98,'','',0,1,1)===$eventos,'Filtros combinados de empresa e alvo');
+conferir($aud::consultar($central,98,1,'permissoes.individual',98,'','',0,2,1)===[],'Filtro de outra empresa');
+conferir($aud::consultar($central,98,1,'permissoes.individual',98,'','',0,1,999999)===[],'Filtro de outro alvo');
+$nega(fn()=>$aud::consultar($central,98,1,'',0,'','',0,-1));
+$nega(fn()=>$aud::consultar($central,98,1,'',0,'','',0,0,-1));
+
 $gestao=\Fulcrum\Modulos\Administracao\Servicos\UsuariosMaster::class;
 putenv('PERMISSOES_INDIVIDUAIS_HABILITADAS=true');
 try{
