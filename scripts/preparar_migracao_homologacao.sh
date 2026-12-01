@@ -4,7 +4,7 @@ umask 077
 F=$(cd "$(dirname "$0")/.." && pwd -P)
 BASE=$(dirname "$F")
 P="$BASE/proventus_app_teste"
-[[ $# == 1 && "$1" == --confirmo-processos-cli-suspensos ]] || exit 2
+[[ $# == 2 && "$1" == --confirmo-processos-cli-suspensos && ( "$2" == --preparar || "$2" == --aplicar ) ]] || exit 2
 [[ "$(basename "$F")" == fulcrum_app_teste && -d "$P" && ! -L "$P" ]] || exit 2
 php "$F/scripts/migrar_homologacao.php" --verificar
 for app in "$F" "$P"; do
@@ -26,7 +26,14 @@ exec 8>>"$F/.requisicoes.lock"
 exec 9>>"$P/.requisicoes.lock"
 flock -w 60 8
 flock -w 60 9
-bash "$F/scripts/backup_homologacao.sh" --confirmo-escritas-suspensas
-php "$F/scripts/migrar_homologacao.php" --verificar
-echo "Backup concluido. Nenhuma migracao aplicada."
+BACKUP=$(bash "$F/scripts/backup_homologacao.sh" --confirmo-escritas-suspensas)
+[[ -d "$BACKUP" && "$(dirname "$BACKUP")" == "$BASE/fulcrum_backups_teste" ]] || exit 1
+if [[ "$2" == --aplicar ]]; then
+ FULCRUM_BACKUP_HOMOLOGACAO="$BACKUP" php "$F/scripts/migrar_homologacao.php" --aplicar
+ sh "$F/scripts/homologacao_diagnostico.sh" "$F" "$P" 1
+ echo "Migracoes e diagnosticos concluidos."
+else
+ php "$F/scripts/migrar_homologacao.php" --verificar
+ echo "Backup concluido. Nenhuma migracao aplicada."
+fi
 echo "Manutencao mantida para revisao operacional; nao remover arquivos de trava."
