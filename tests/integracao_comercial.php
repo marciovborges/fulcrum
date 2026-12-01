@@ -173,6 +173,29 @@ echo "Integracao provisionamento OK\n";
  conferir(password_verify('SenhaNovaCI123!',$credencial['senha_hash'])&&(int)$credencial['versao_sessao']===$versao+1,'Ativacao e revogacao de sessoes');
  try{$recuperacao::redefinir($central,$token,'OutraSenhaCI123!');throw new RuntimeException('Token reutilizado');}catch(DomainException $e){}
  conferir(!$central->inTransaction(),'Ativacao sem transacao residual');
+ // Ciclo de ativação SaaS: convite consumido não substitui organização e assinatura ativas.
+ $central->exec("INSERT INTO planos(id,nome,limite_empresas,limite_usuarios,mensalidade) VALUES(96,'Plano primeiro acesso',3,5,0)");
+ $central->exec("INSERT INTO assinaturas(organizacao_id,plano_id,inicio,estado) VALUES(1,96,CURRENT_DATE,'ATIVA')");
+ $assinaturaInicial=(int)$central->lastInsertId();
+ putenv('PROVENTUS_HABILITADO=true');
+ try{
+  $db->exec('UPDATE usuarios_empresas SET ativo=1 WHERE usuario_id=96');
+  $central->exec('UPDATE organizacoes SET ativa=0 WHERE id=1');
+  conferir(!$permissaoMaster::empresa($central,96,1,1,'financeiro.editar'),'Organizacao em provisionamento bloqueada');
+  $central->exec('UPDATE organizacoes SET ativa=1 WHERE id=1');
+  conferir($permissaoMaster::empresa($central,96,1,1,'financeiro.editar'),'Primeiro acesso apos ativacao SaaS');
+  conferir(!$permissaoMaster::empresa($central,96,1,2,'financeiro.editar'),'Primeiro acesso restrito a empresa inicial');
+  $central->exec("UPDATE assinaturas SET estado='SUSPENSA' WHERE id=".$assinaturaInicial);
+  conferir(!$permissaoMaster::empresa($central,96,1,1,'financeiro.editar'),'Suspensao revoga acesso do master');
+  $central->exec("UPDATE assinaturas SET estado='ATIVA' WHERE id=".$assinaturaInicial);
+  conferir($permissaoMaster::empresa($central,96,1,1,'financeiro.editar'),'Reativacao restabelece acesso autorizado');
+ }finally{
+  putenv('PROVENTUS_HABILITADO=false');
+  $central->exec('UPDATE organizacoes SET ativa=1 WHERE id=1');
+  $central->exec('DELETE FROM assinaturas WHERE id='.$assinaturaInicial);
+  $central->exec('DELETE FROM planos WHERE id=96');
+ }
+ echo "Ciclo de primeiro acesso SaaS OK\n";
  $db->exec('DELETE FROM usuarios_empresas WHERE usuario_id=96');
  $central->exec('DELETE FROM usuarios_organizacoes WHERE usuario_id=96');
  $central->exec('DELETE FROM usuarios WHERE id=96');
