@@ -33,6 +33,7 @@ final class Caixas {
    $s=$db->prepare('SELECT * FROM vendas_caixas_movimentos WHERE empresa_id=? AND chave=? FOR UPDATE');$s->execute([$e,$chave]);$a=$s->fetch(PDO::FETCH_ASSOC);
    $valor=Calculo::decimal($v);
    if($a){if((int)$a['caixa_id']!==$caixa||(int)$a['usuario_id']!==$u||$a['tipo']!==$tipo||$a['valor']!==$valor||$a['motivo']!==$motivo)throw new DomainException('Chave em conflito.');return (int)$a['id'];}
+   if($tipo==='SANGRIA'&&self::saldo($db,$e,$caixa,$u)['esperado']<$v)throw new DomainException('Saldo insuficiente para sangria.');
    $db->prepare('INSERT INTO vendas_caixas_movimentos(empresa_id,caixa_id,usuario_id,tipo,valor,motivo,chave) VALUES(?,?,?,?,?,?,?)')->execute([$e,$caixa,$u,$tipo,$valor,$motivo,$chave]);
    $id=(int)$db->lastInsertId();Permissoes::auditar($db,$u,'vendas.caixa.movimentar',json_encode([$e,$caixa,$id,$tipo,$valor],JSON_THROW_ON_ERROR));return $id;
   });
