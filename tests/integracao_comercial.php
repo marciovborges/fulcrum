@@ -475,6 +475,14 @@ $div=$pg;$div[0]['valor_entregue']='51.00';
 $nega(fn()=>$final::comPagamentos($central,1,1,1,$vm,1,1,'2099-01-01',$div));
 $nega(fn()=>$cancel::executar($central,1,1,1,$vm,'Venda paga'));
 conferir($saldo(1)==='3.0000','Cancelamento de venda paga bloqueado sem alterar estoque');
+$nega(fn()=>$cancel::executar($central,1,1,1,$vm,'Data anterior','2098-12-31'));
+conferir($saldo(1)==='3.0000','Estorno invalido preserva estoque');
+$cancel::executar($central,1,1,1,$vm,'Devolucao confirmada','2099-01-02');
+conferir($saldo(1)==='4.0000','Cancelamento pago recompõe estoque');
+$s=$db->prepare('SELECT principal,estorno_de FROM baixas_financeiras WHERE empresa_id=1 AND estorno_de=?');$s->execute([$ps[0]['baixa_id']]);$reversao=$s->fetch(PDO::FETCH_ASSOC);
+conferir($reversao&&$reversao['principal']==='45.50','Estorno devolve valor liquido sem duplicar troco');
+$nega(fn()=>$cancel::executar($central,1,1,1,$vm,'Repeticao','2099-01-02'));
+conferir($saldo(1)==='4.0000','Cancelamento pago repetido sem duplicacao');
 $db->exec("DELETE FROM perfis_permissoes WHERE perfil_id=1 AND permissao='cadastros.editar'");
 echo "Integração vendas OK\n";
 // Perfis e exceções individuais em empresa autorizada.
