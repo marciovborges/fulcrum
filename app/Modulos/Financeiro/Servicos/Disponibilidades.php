@@ -26,6 +26,13 @@ final class Disponibilidades {
     public static function transferir(PDO $c,int $u,int $o,int $e,int $origem,int $destino,string $data,string $valor,?int $estorno=null):int {
         self::data($data);$db=self::banco($c,$u,$o,$e);$db->beginTransaction();
         try{
+            if($estorno!==null){
+                $s=$db->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='vendas_caixas_movimentos' AND COLUMN_NAME='transferencia_id'");
+                if((int)$s->fetchColumn()>0){
+                    $s=$db->prepare('SELECT id FROM vendas_caixas_movimentos WHERE empresa_id=? AND transferencia_id=?');$s->execute([$e,$estorno]);
+                    if($s->fetchColumn())throw new DomainException('Transferência vinculada ao caixa exige tratamento operacional.');
+                }
+            }
             $id=self::transferirNaTransacao($db,$u,$e,$origem,$destino,$data,$valor,$estorno);$db->commit();return $id;
         }catch(\Throwable $x){if($db->inTransaction())$db->rollBack();throw $x;}
     }
