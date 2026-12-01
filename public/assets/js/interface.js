@@ -212,11 +212,13 @@ document.querySelectorAll('[data-imprimir-venda]').forEach(botao=>{
   janela.opener=null;
   const doc=janela.document;
   doc.title='Fulcrum — Comprovante comercial';
+  doc.documentElement.lang='pt-BR';
   const estilo=doc.createElement('style');
   estilo.textContent='body{font:12pt sans-serif;margin:12mm;color:#000}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:4px;border-bottom:1px solid #ccc}h2,h3{margin:8px 0}@media print{body{margin:0}}';
   const formato=document.querySelector('[data-formato-comprovante]')?.value;
   const termico=['58','80'].includes(formato);
   const copia=doc.importNode(comprovante,true);
+  if(!termico)estilo.textContent+='@page{size:A4;margin:12mm}';
   if(termico){
    const largura=formato==='58'?48:70;
    estilo.textContent+='body{width:'+largura+'mm;margin:2mm auto;font:9pt monospace;overflow-wrap:anywhere}h2,h3{font-size:11pt}table,tbody,tr,td{display:block}thead{display:none}tr{border-bottom:1px dashed #555;padding:3px 0;break-inside:avoid}td{border:0;padding:1px 0}@page{margin:2mm}@media print{body{margin:0 auto}}';
@@ -225,6 +227,7 @@ document.querySelectorAll('[data-imprimir-venda]').forEach(botao=>{
   }
   doc.head.append(estilo);
   doc.body.append(copia);
+  janela.addEventListener('afterprint',()=>janela.close(),{once:true});
   janela.focus();janela.print();
  });
 });
