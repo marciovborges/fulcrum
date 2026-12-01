@@ -486,6 +486,25 @@ conferir($reversao&&$reversao['principal']==='45.50','Estorno devolve valor liqu
 $nega(fn()=>$cancel::executar($central,1,1,1,$vm,'Repeticao','2099-01-02'));
 conferir($saldo(1)==='4.0000','Cancelamento pago repetido sem duplicacao');
 $db->exec("DELETE FROM perfis_permissoes WHERE perfil_id=1 AND permissao='cadastros.editar'");
+$anon=$ras::criar($central,1,1,1,null,'PDV',str_repeat('f',64));
+$ras::incluir($central,1,1,1,$anon,'PRODUTO',1,'1');
+$pa=[['forma_id'=>$forma,'valor'=>'25.00','vencimento'=>'2099-01-01']];
+$nega(fn()=>$final::comPagamentos($central,1,1,1,$anon,1,1,'2099-01-01',$pa));
+$cfg=\Fulcrum\Modulos\Vendas\Servicos\Configuracoes::class;
+$nega(fn()=>$cfg::consumidor($central,1,1,1,1));
+$db->exec("INSERT INTO perfis_permissoes(perfil_id,permissao) VALUES(1,'cadastros.editar')");
+$nega(fn()=>$cfg::consumidor($central,1,1,1,2));
+$cfg::consumidor($central,1,1,1,1);
+$nega(fn()=>$final::aPrazo($central,1,1,1,$anon,1,1,'2099-01-01','2099-02-01'));
+$pp=[['forma_id'=>$formaPrazo,'valor'=>'25.00','vencimento'=>'2099-02-01']];
+$nega(fn()=>$final::comPagamentos($central,1,1,1,$anon,1,1,'2099-01-01',$pp));
+conferir($saldo(1)==='4.0000','Venda anonima invalida preserva estoque');
+$ta=$final::comPagamentos($central,1,1,1,$anon,1,1,'2099-01-01',$pa);
+conferir($ras::consultar($central,1,1,1,$anon)['venda']['pessoa_id']===null,'Venda permanece sem identificacao');
+$s=$db->prepare('SELECT pessoa_id FROM titulos_financeiros WHERE empresa_id=1 AND id=?');$s->execute([$ta]);conferir((int)$s->fetchColumn()===1,'Referencia financeira configurada');
+$cancel::executar($central,1,1,1,$anon,'Devolucao','2099-01-02');
+conferir($saldo(1)==='4.0000','Cancelamento anonimo recompõe estoque');
+$db->exec("DELETE FROM perfis_permissoes WHERE perfil_id=1 AND permissao='cadastros.editar'");
 echo "Integração vendas OK\n";
 // Perfis e exceções individuais em empresa autorizada.
 $central->exec("INSERT INTO usuarios(id,nome,email,senha_hash) VALUES(98,'Master perfis','master98@example.invalid','teste')");
