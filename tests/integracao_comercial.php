@@ -125,6 +125,18 @@ echo "Integracao provisionamento OK\n";
  conferir(!$permissaoMaster::plataforma($central,96),'Master nao e administrador global');
  $db->exec('UPDATE usuarios_empresas SET ativo=0 WHERE usuario_id=96');
  conferir(!$permissaoMaster::empresa($central,96,1,1,'financeiro.editar'),'Revogacao do vinculo master');
+ // Simula o token emitido pelo Proventus na base central compartilhada.
+ $recuperacao=\Fulcrum\Nucleo\RecuperacaoSenha::class;
+ $token=bin2hex(random_bytes(32));
+ $central->prepare('INSERT INTO recuperacoes_senha(usuario_id,token_hash,expira_em,criado_em) VALUES(96,?,UTC_TIMESTAMP()-INTERVAL 1 SECOND,UTC_TIMESTAMP())')->execute([hash('sha256',$token)]);
+ try{$recuperacao::redefinir($central,$token,'SenhaNovaCI123!');throw new RuntimeException('Token expirado aceito');}catch(DomainException $e){}
+ $central->exec('UPDATE recuperacoes_senha SET expira_em=UTC_TIMESTAMP()+INTERVAL 30 MINUTE WHERE usuario_id=96');
+ $versao=(int)$central->query('SELECT versao_sessao FROM usuarios WHERE id=96')->fetchColumn();
+ $recuperacao::redefinir($central,$token,'SenhaNovaCI123!');
+ $credencial=$central->query('SELECT senha_hash,versao_sessao FROM usuarios WHERE id=96')->fetch(PDO::FETCH_ASSOC);
+ conferir(password_verify('SenhaNovaCI123!',$credencial['senha_hash'])&&(int)$credencial['versao_sessao']===$versao+1,'Ativacao e revogacao de sessoes');
+ try{$recuperacao::redefinir($central,$token,'OutraSenhaCI123!');throw new RuntimeException('Token reutilizado');}catch(DomainException $e){}
+ conferir(!$central->inTransaction(),'Ativacao sem transacao residual');
  $db->exec('DELETE FROM usuarios_empresas WHERE usuario_id=96');
  $central->exec('DELETE FROM usuarios_organizacoes WHERE usuario_id=96');
  $central->exec('DELETE FROM usuarios WHERE id=96');
