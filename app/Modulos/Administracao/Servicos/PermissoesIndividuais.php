@@ -9,12 +9,13 @@ final class PermissoesIndividuais {
   'Cadastros'=>['cadastros.consultar'=>'Consultar cadastros','cadastros.editar'=>'Editar cadastros'],
   'Contratos'=>['comercial.consultar'=>'Consultar contratos','comercial.editar'=>'Editar contratos'],
   'Estoque'=>['estoque.consultar'=>'Consultar estoque','estoque.editar'=>'Editar cadastros de estoque','estoque.movimentar'=>'Movimentar estoque','estoque.configurar'=>'Configurar estoque'],
-  'Financeiro'=>['financeiro.consultar'=>'Consultar financeiro'],
+  'Financeiro'=>['financeiro.consultar'=>'Consultar financeiro','financeiro.editar'=>'Editar financeiro'],
   'Vendas'=>['vendas.editar'=>'Gerenciar vendas','vendas.descontar'=>'Conceder descontos']
  ];
  private static function contexto(PDO $c,int $u,int $o,int $alvo,int $e):PDO {
   if(Ambiente::obter('PERMISSOES_INDIVIDUAIS_HABILITADAS','false')!=='true'||!Permissoes::organizacao($c,$u,$o))throw new DomainException('Acesso indisponível.');
   if(Permissoes::organizacao($c,$alvo,$o))throw new DomainException('Administrador de organização não pode ser restringido por esta matriz.');
+  $q=$c->prepare('SELECT 1 FROM usuarios_organizacoes v JOIN usuarios u ON u.id=v.usuario_id WHERE v.organizacao_id=? AND v.usuario_id=? AND v.ativo=1 AND v.administrador=0 AND u.ativo=1');$q->execute([$o,$alvo]);if(!$q->fetchColumn())throw new DomainException('Usuário operacional indisponível.');
   $db=ContextoEmpresa::banco($c,$u,$o);
   $s=$db->prepare('SELECT 1 FROM usuarios_empresas v JOIN empresas e ON e.id=v.empresa_id WHERE v.usuario_id=? AND v.empresa_id=? AND v.ativo=1 AND e.ativa=1');$s->execute([$alvo,$e]);
   if(!$s->fetchColumn())throw new DomainException('Vínculo indisponível.');
