@@ -8,7 +8,8 @@ try{
  $manifesto=$arquivo.'.sha256';
  if($acao==='registrar'){
   umask(0077);$f=fopen($manifesto,'x');if(!$f)throw new RuntimeException('Manifesto já existe ou indisponível.');
-  try{if(fwrite($f,$hash.PHP_EOL)!==65)throw new RuntimeException('Falha de escrita.');}finally{fclose($f);}
+  try{if(fwrite($f,$hash.PHP_EOL)!==strlen($hash.PHP_EOL)||!fflush($f))throw new RuntimeException('Falha de escrita.');}catch(Throwable $e){fclose($f);unlink($manifesto);throw $e;}
+  fclose($f);
  }else{
   if(!is_file($manifesto)||is_link($manifesto)||filesize($manifesto)>128)throw new RuntimeException('Manifesto inválido.');
   $esperado=trim((string)file_get_contents($manifesto));
