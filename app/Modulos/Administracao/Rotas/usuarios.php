@@ -1,6 +1,7 @@
 <?php
 use Fulcrum\Modulos\Administracao\Servicos\UsuariosMaster;
 use Fulcrum\Nucleo\LimitesUsuarios;
+use Fulcrum\Modulos\Administracao\Servicos\PerfisOperacionais;
 use Fulcrum\Modulos\Administracao\Servicos\PermissoesIndividuais;
 $r->adicionar('GET','/cadastros/usuarios',static function():void{
  if(!\Fulcrum\Nucleo\Autenticacao::autenticado())ir('/login');
@@ -23,6 +24,16 @@ $r->adicionar('GET','/cadastros/usuarios',static function():void{
   }
   $h.='</tbody></table></div>';if(count($lista)===100)$h.='<a href="/cadastros/usuarios?apos='.(int)end($lista)['id'].'">Próxima página</a>';
   $h.='</section>';
+  $h.='<p><a href="/cadastros/usuarios?modelos=0">Gerenciar modelos de perfis</a></p>';
+  if(isset($_GET['modelos'])){
+   $id=filter_var($_GET['modelos'],FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);if($id===false)throw new DomainException('Perfil inválido.');
+   $perfil=$id?PerfisOperacionais::consultar($c,$u,$o,$id):['nome'=>'','permissoes'=>[]];
+   $h.='<section class="painel"><h2>Modelos de perfis</h2><p><a href="/cadastros/usuarios?modelos=0">Novo perfil</a></p>';
+   foreach(PerfisOperacionais::listar($c,$u,$o) as $p)$h.='<p><a href="/cadastros/usuarios?modelos='.(int)$p['id'].'">'.$e($p['nome']).'</a></p>';
+   $h.='<form method="post" action="/cadastros/usuarios"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="acao" value="modelo"><input type="hidden" name="id" value="'.$id.'"><label>Nome do perfil<input name="nome" maxlength="100" required value="'.$e($perfil['nome']).'"></label><p>Alterações afetam todos os usuários que herdam este perfil.</p>';
+   foreach(PermissoesIndividuais::CATALOGO as $grupo=>$acoes){$h.='<fieldset><legend>'.$e($grupo).'</legend>';foreach($acoes as $p=>$nome)$h.='<label><input type="checkbox" name="permissoes[]" value="'.$e($p).'"'.(in_array($p,$perfil['permissoes'],true)?' checked':'').'>'.$e($nome).'</label>';$h.='</fieldset>';}
+   $h.='<button>Salvar perfil</button></form></section>';
+  }
   if(isset($_GET['editar'])){
    $id=filter_var($_GET['editar'],FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);if(!$id)throw new DomainException('Usuário inválido.');
    $q=$c->prepare('SELECT u.nome,u.email FROM usuarios u JOIN usuarios_organizacoes v ON v.usuario_id=u.id WHERE u.id=? AND v.organizacao_id=? AND v.administrador=0 AND u.administrador_plataforma=0');$q->execute([$id,$o]);$v=$q->fetch(PDO::FETCH_ASSOC);if(!$v)throw new DomainException('Usuário indisponível.');
@@ -73,6 +84,11 @@ $r->adicionar('POST','/cadastros/usuarios',static function():void{
   if(($_POST['acao']??null)==='criar'){
    foreach(['nome','email','senha'] as $k)if(!is_string($_POST[$k]??null))throw new DomainException('Dados inválidos.');
    UsuariosMaster::criar($c,$u,$o,$_POST['nome'],$_POST['email'],$_POST['senha']);
+  }elseif(($_POST['acao']??null)==='modelo'){
+   $id=filter_var($_POST['id']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);$permissoes=$_POST['permissoes']??[];
+   if($id===false||!is_string($_POST['nome']??null)||!is_array($permissoes)||count($permissoes)>100)throw new DomainException('Dados inválidos.');
+   $id=PerfisOperacionais::salvar($c,$u,$o,$id,$_POST['nome'],$permissoes);
+   $_SESSION['usuarios_mensagem']='Perfil atualizado.';ir('/cadastros/usuarios?modelos='.$id);
   }elseif(($_POST['acao']??null)==='editar'){
    $id=filter_var($_POST['id']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
    if(!$id||!is_string($_POST['nome']??null)||!is_string($_POST['email']??null))throw new DomainException('Dados inválidos.');
