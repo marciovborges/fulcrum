@@ -3,6 +3,7 @@ declare(strict_types=1);
 namespace Fulcrum\Modulos\Vendas\Servicos;
 use PDO;
 use DomainException;
+use Fulcrum\Nucleo\Ambiente;
 use Fulcrum\Modulos\Financeiro\Servicos\Baixas;
 final class Pagamentos {
  // Chamador autoriza a operação e controla a transação.
@@ -41,11 +42,13 @@ final class Pagamentos {
   $s=$db->prepare('SELECT id FROM vendas_pagamentos WHERE empresa_id=? AND venda_id=? LIMIT 1 FOR UPDATE');$s->execute([$empresa,$venda]);if($s->fetchColumn())throw new DomainException('Pagamentos já registrados.');
   $s=$db->prepare('SELECT id,valor,vencimento FROM parcelas_financeiras WHERE empresa_id=? AND titulo_id=? ORDER BY numero FOR UPDATE');$s->execute([$empresa,$titulo]);$parcelas=$s->fetchAll(PDO::FETCH_ASSOC);
   if(!$pagamentos||count($parcelas)!==count($pagamentos))throw new DomainException('Parcelas incompatíveis.');
+  $q=$db->prepare('SELECT origem FROM vendas WHERE empresa_id=? AND id=?');$q->execute([$empresa,$venda]);$pdv=$q->fetchColumn()==='PDV';
   foreach(array_values($pagamentos) as $i=>$p){
    $par=$parcelas[$i];if((string)$par['valor']!==$p['valor']||$par['vencimento']!==$p['vencimento'])throw new DomainException('Parcela incompatível.');
    $caixa=null;
    if($p['modalidade']==='DINHEIRO'){
     $q=$db->prepare('SELECT id,operador_id FROM vendas_caixas WHERE empresa_id=? AND conta_aberta=? FOR UPDATE');$q->execute([$empresa,$p['conta_id']]);$cx=$q->fetch(PDO::FETCH_ASSOC);
+    if(!$cx&&$pdv&&Ambiente::obter('PDV_CAIXA_OBRIGATORIO','false')==='true')throw new DomainException('Abra o caixa antes de receber dinheiro no PDV.');
     if($cx){if((int)$cx['operador_id']!==$u)throw new DomainException('Caixa pertence a outro operador.');$caixa=(int)$cx['id'];}
    }
    $baixa=null;if($p['imediato'])$baixa=Baixas::registrarNaTransacao($db,$u,$empresa,(int)$par['id'],['conta_id'=>$p['conta_id'],'principal'=>$p['valor'],'data_baixa'=>$p['vencimento']]);
