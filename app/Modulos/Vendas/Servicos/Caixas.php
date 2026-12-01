@@ -42,6 +42,7 @@ final class Caixas {
  }
 
  public static function saldo(PDO $db,int $e,int $caixa,int $u):array {
+  if(!$db->inTransaction())throw new \LogicException('Transação obrigatória.');
   $s=$db->prepare('SELECT * FROM vendas_caixas WHERE empresa_id=? AND id=? FOR UPDATE');$s->execute([$e,$caixa]);$cx=$s->fetch(PDO::FETCH_ASSOC);
   if(!$cx||(int)$cx['operador_id']!==$u||$cx['fechado_em']!==null)throw new DomainException('Caixa indisponível.');
   $s=$db->prepare('SELECT tipo,valor FROM vendas_caixas_movimentos WHERE empresa_id=? AND caixa_id=? ORDER BY id');$s->execute([$e,$caixa]);$sup=0;$sang=0;
