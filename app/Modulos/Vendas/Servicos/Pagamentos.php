@@ -36,7 +36,7 @@ final class Pagamentos {
   if($soma!==Calculo::centavos($total))throw new DomainException('Pagamentos não correspondem ao total.');
   return $ret;
  }
- public static function registrar(PDO $db,int $u,int $empresa,int $venda,int $titulo,array $pagamentos):void {
+ public static function registrar(PDO $db,int $u,int $empresa,int $venda,int $titulo,array $pagamentos,?int $sessaoCaixa=null):void {
   if(!$db->inTransaction())throw new \LogicException('Transação obrigatória.');
   $s=$db->prepare('SELECT titulo_id FROM vendas_finalizacoes WHERE empresa_id=? AND venda_id=? FOR UPDATE');$s->execute([$empresa,$venda]);if((int)$s->fetchColumn()!==$titulo||$titulo<1)throw new DomainException('Título não vinculado à venda.');
   $s=$db->prepare('SELECT id FROM vendas_pagamentos WHERE empresa_id=? AND venda_id=? LIMIT 1 FOR UPDATE');$s->execute([$empresa,$venda]);if($s->fetchColumn())throw new DomainException('Pagamentos já registrados.');
@@ -44,6 +44,13 @@ final class Pagamentos {
   if(!$pagamentos||count($parcelas)!==count($pagamentos))throw new DomainException('Parcelas incompatíveis.');
   $q=$db->prepare('SELECT origem FROM vendas WHERE empresa_id=? AND id=?');$q->execute([$empresa,$venda]);$pdv=$q->fetchColumn()==='PDV';
   $sessao=null;
+  if($sessaoCaixa!==null){
+   if(!$pdv)throw new DomainException('Sessão explícita exclusiva do PDV.');
+   $q=$db->prepare('SELECT id,conta_id FROM vendas_caixas WHERE empresa_id=? AND id=? AND operador_id=? AND fechado_em IS NULL FOR UPDATE');$q->execute([$empresa,$sessaoCaixa,$u]);$escolhida=$q->fetch(PDO::FETCH_ASSOC);
+   if(!$escolhida)throw new DomainException('Sessão de caixa indisponível.');
+   foreach($pagamentos as $p)if($p['modalidade']==='DINHEIRO'&&(int)$p['conta_id']!==(int)$escolhida['conta_id'])throw new DomainException('Conta de dinheiro incompatível com a sessão.');
+   $sessao=$sessaoCaixa;
+  }
   if($pdv){
    foreach($pagamentos as $p)if($p['modalidade']==='DINHEIRO'){
     $q=$db->prepare('SELECT id,operador_id FROM vendas_caixas WHERE empresa_id=? AND conta_aberta=? FOR UPDATE');$q->execute([$empresa,$p['conta_id']]);$cx=$q->fetch(PDO::FETCH_ASSOC);
