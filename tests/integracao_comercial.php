@@ -691,6 +691,26 @@ echo "Integracao comercial: OK\n";
   conferir(!$politica::organizacao($central,99,2),'Plano inativo');
   $central->exec("UPDATE planos SET ativo=1 WHERE id=99");
   conferir($politica::organizacao($central,99,2),'Acesso restabelecido');
+  $limitesEmpresa=\Fulcrum\Modulos\Administracao\Servicos\Limites::class;
+  $central->exec("INSERT INTO assinaturas(organizacao_id,plano_id,inicio,estado) VALUES(2,99,CURRENT_DATE,'ATIVA')");
+  $duplicada=(int)$central->lastInsertId();
+  try{
+   conferir(!$politica::organizacao($central,99,2)&&$orgs::listar($central,99)===[],'Assinatura duplicada bloqueada');
+   $nega(fn()=>\Fulcrum\Nucleo\LimitesUsuarios::consultar($central,2));
+   $nega(fn()=>$limitesEmpresa::verificar($central,$db,2,'empresa'));
+  }finally{$central->prepare('DELETE FROM assinaturas WHERE id=?')->execute([$duplicada]);}
+  $nega(fn()=>$limitesEmpresa::verificar($central,$db,1,'empresa'));
+  // Banco de organização A: duas empresas ativas, plano temporário exclusivo de A.
+  $central->exec("INSERT INTO assinaturas(organizacao_id,plano_id,inicio,estado) VALUES(1,99,CURRENT_DATE,'ATIVA')");
+  $temporaria=(int)$central->lastInsertId();
+  try{
+   $nega(fn()=>$limitesEmpresa::verificar($central,$db,1,'empresa'));
+   $central->exec('UPDATE planos SET limite_empresas=3 WHERE id=99');
+   $limitesEmpresa::verificar($central,$db,1,'empresa');
+  }finally{
+   $central->exec('UPDATE planos SET limite_empresas=1 WHERE id=99');
+   $central->prepare('DELETE FROM assinaturas WHERE id=?')->execute([$temporaria]);
+  }
  }finally{putenv('PROVENTUS_HABILITADO=false');}
  conferir($politica::organizacao($central,98,1),'Compatibilidade autonoma');
  $master=\Fulcrum\Modulos\Administracao\Servicos\UsuariosMaster::class;
