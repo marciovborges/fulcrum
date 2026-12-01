@@ -30,8 +30,14 @@ final class Cancelamento {
      $estornos[]=[(int)$p,(int)$b['id']];
     }
    }
-   $s=$db->prepare('SELECT c.fechado_em FROM vendas_pagamentos p JOIN vendas_caixas c ON c.empresa_id=p.empresa_id AND c.id=p.caixa_id WHERE p.empresa_id=? AND p.venda_id=? FOR UPDATE');$s->execute([$e,$v]);
-   foreach($s->fetchAll(PDO::FETCH_ASSOC) as $cx)if($cx['fechado_em']!==null)throw new DomainException('Venda vinculada a caixa encerrado exige devolução em sessão posterior.');
+   $s=$db->prepare('SELECT c.fechado_em,c.conta_id,p.id,p.valor FROM vendas_pagamentos p JOIN vendas_caixas c ON c.empresa_id=p.empresa_id AND c.id=p.caixa_id WHERE p.empresa_id=? AND p.venda_id=? FOR UPDATE');$s->execute([$e,$v]);
+   foreach($s->fetchAll(PDO::FETCH_ASSOC) as $cx)if($cx['fechado_em']!==null){
+    if($dataEstorno===null||$dataEstorno!==date('Y-m-d'))throw new DomainException('Devolução de caixa encerrado exige data atual.');
+    $q=$db->prepare('SELECT id FROM vendas_caixas WHERE empresa_id=? AND conta_aberta=? AND operador_id=? FOR UPDATE');$q->execute([$e,$cx['conta_id'],$u]);$destino=$q->fetchColumn();
+    if(!$destino)throw new DomainException('Abra uma sessão na mesma conta para devolver o dinheiro.');
+    if(Caixas::saldo($db,$e,(int)$destino,$u)['esperado']<Calculo::centavos($cx['valor']))throw new DomainException('Saldo insuficiente para devolução.');
+    $db->prepare('INSERT INTO vendas_caixas_devolucoes(empresa_id,pagamento_id,caixa_id,valor) VALUES(?,?,?,?)')->execute([$e,$cx['id'],$destino,$cx['valor']]);
+   }
    foreach($estornos as [$parcela,$baixa])Baixas::registrarNaTransacao($db,$u,$e,$parcela,['data_baixa'=>$dataEstorno],$baixa);
    $s=$db->prepare('SELECT movimento_id FROM vendas_movimentos WHERE empresa_id=? AND venda_id=? ORDER BY movimento_id FOR UPDATE');$s->execute([$e,$v]);$movs=$s->fetchAll(PDO::FETCH_COLUMN);
    foreach($movs as $m)Movimentos::estornarNaTransacao($db,$u,$e,(int)$m,'Cancelamento venda '.$v);
