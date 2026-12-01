@@ -81,16 +81,20 @@ jobs:
           printf '[client]\nhost=127.0.0.1\nport=3306\nuser=root\npassword=fulcrum_ci_local\n' > "$tmp/client.cnf"
           dump=$(command -v mariadb-dump || command -v mysqldump)
           cli=$(command -v mariadb || command -v mysql)
+          opcoes=()
+          if "$dump" --help | grep -F -- "--column-statistics" > "$tmp/opcao"; then
+            opcoes+=(--column-statistics=0)
+          fi
           for tipo in central organizacao; do
             origem="fulcrum_ci_$tipo"
             destino="fulcrum_ci_restore_$tipo"
-            "$dump" --defaults-extra-file="$tmp/client.cnf" --single-transaction --quick --skip-comments --skip-dump-date "$origem" > "$tmp/original.sql"
+            "$dump" --defaults-extra-file="$tmp/client.cnf" "${opcoes[@]}" --single-transaction --quick --skip-comments --skip-dump-date "$origem" > "$tmp/original.sql"
             test -s "$tmp/original.sql"
             gzip -c "$tmp/original.sql" > "$tmp/backup.sql.gz"
             gzip -t "$tmp/backup.sql.gz"
             "$cli" --defaults-extra-file="$tmp/client.cnf" -e "CREATE DATABASE $destino CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
             gzip -dc "$tmp/backup.sql.gz" | "$cli" --defaults-extra-file="$tmp/client.cnf" "$destino"
-            "$dump" --defaults-extra-file="$tmp/client.cnf" --single-transaction --quick --skip-comments --skip-dump-date "$destino" > "$tmp/restaurado.sql"
+            "$dump" --defaults-extra-file="$tmp/client.cnf" "${opcoes[@]}" --single-transaction --quick --skip-comments --skip-dump-date "$destino" > "$tmp/restaurado.sql"
             cmp "$tmp/original.sql" "$tmp/restaurado.sql"
             echo "Restauracao integral validada: $tipo"
           done
