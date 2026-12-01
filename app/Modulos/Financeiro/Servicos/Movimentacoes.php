@@ -12,6 +12,11 @@ final class Movimentacoes {
         try {
             $s=$db->prepare('SELECT cancelado FROM titulos_financeiros WHERE empresa_id=? AND id=? FOR UPDATE');$s->execute([$empresa,$titulo]);$v=$s->fetchColumn();
             if($v===false||(int)$v!==0)throw new DomainException('Título indisponível.');
+            $s=$db->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='vendas_finalizacoes'");
+            if((int)$s->fetchColumn()>0){
+                $s=$db->prepare('SELECT venda_id FROM vendas_finalizacoes WHERE empresa_id=? AND titulo_id=?');$s->execute([$empresa,$titulo]);
+                if($s->fetchColumn())throw new DomainException('Cancele o título pela operação comercial.');
+            }
             $s=$db->prepare('SELECT id FROM parcelas_financeiras WHERE empresa_id=? AND titulo_id=? ORDER BY id FOR UPDATE');$s->execute([$empresa,$titulo]);$s->fetchAll();
             $s=$db->prepare('SELECT b.id FROM baixas_financeiras b JOIN parcelas_financeiras p ON p.empresa_id=b.empresa_id AND p.id=b.parcela_id WHERE p.empresa_id=? AND p.titulo_id=? AND b.estorno_de IS NULL AND NOT EXISTS(SELECT 1 FROM baixas_financeiras x WHERE x.estorno_de=b.id) LIMIT 1');$s->execute([$empresa,$titulo]);
             if($s->fetchColumn())throw new DomainException('Estorne as baixas antes de cancelar.');
