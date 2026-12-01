@@ -39,6 +39,26 @@ jobs:
             echo "Executor aceitou chamada desprotegida"
             exit 1
           fi
+      - name: Validar criptografia e recuperacao com chave descartavel
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          mkdir -m 700 "$tmp/privado" "$tmp/publico"
+          gpg --homedir "$tmp/privado" --batch --pinentry-mode loopback --passphrase '' --quick-generate-key 'Fulcrum CI <ci@example.invalid>' rsa2048 encr 1d
+          fpr=$(gpg --homedir "$tmp/privado" --batch --with-colons --list-keys | awk -F: '$1=="fpr" {print $10; exit}')
+          test -n "$fpr"
+          gpg --homedir "$tmp/privado" --batch --export "$fpr" | gpg --homedir "$tmp/publico" --batch --import
+          test -z "$(gpg --homedir "$tmp/publico" --batch --with-colons --list-secret-keys)"
+          printf 'Dados descartaveis de homologacao\n' > "$tmp/original"
+          gzip -c "$tmp/original" > "$tmp/backup.gz"
+          gpg --homedir "$tmp/publico" --batch --trust-model always --cipher-algo AES256 --recipient "$fpr!" --output "$tmp/backup.gpg" --encrypt "$tmp/backup.gz"
+          gpg --homedir "$tmp/privado" --batch --output "$tmp/recuperado.gz" --decrypt "$tmp/backup.gpg"
+          cmp "$tmp/backup.gz" "$tmp/recuperado.gz"
+          gzip -dc "$tmp/recuperado.gz" | cmp "$tmp/original" -
+          echo 'Criptografia e recuperacao descartavel OK'
       - name: Validar heranca da trava operacional
         run: sh tests/trava_migracao.sh
       - name: Validar barreira de manutencao
