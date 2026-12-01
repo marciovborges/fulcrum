@@ -449,6 +449,25 @@ $nega(fn()=>$formas::salvar($central,1,1,2,$forma,'Alteracao cruzada','DINHEIRO'
 conferir(count($formas::listar($central,1,1,1))===1,'Forma ativa disponivel');
 $formas::salvar($central,1,1,1,$forma,'Dinheiro CI','DINHEIRO',1,false);
 conferir(count($formas::listar($central,1,1,1))===0&&count($formas::listar($central,1,1,1,false))===1,'Inativacao preserva cadastro');
+$formas::salvar($central,1,1,1,$forma,'Dinheiro CI','DINHEIRO',1,true);
+$formaPrazo=$formas::salvar($central,1,1,1,0,'Prazo CI','A_PRAZO',null,true);
+$vm=$ras::criar($central,1,1,1,1,'ERP',str_repeat('e',64));
+$ras::incluir($central,1,1,1,$vm,'PRODUTO',1,'1');
+$ras::incluir($central,1,1,1,$vm,'SERVICO',$idServico,'1');
+$pg=[['forma_id'=>$forma,'valor'=>'45.50','vencimento'=>'2099-01-01'],['forma_id'=>$formaPrazo,'valor'=>'100.00','vencimento'=>'2099-02-01']];
+$err=$pg;$err[1]['valor']='99.99';
+$nega(fn()=>$final::comPagamentos($central,1,1,1,$vm,1,1,'2099-01-01',$err));
+conferir($saldo(1)==='4.0000','Pagamento divergente reverte estoque');
+$s=$db->prepare('SELECT COUNT(*) FROM vendas_finalizacoes WHERE empresa_id=1 AND venda_id=?');$s->execute([$vm]);conferir((int)$s->fetchColumn()===0,'Sem finalizacao apos falha');
+$tm=$final::comPagamentos($central,1,1,1,$vm,1,1,'2099-01-01',$pg);
+conferir($saldo(1)==='3.0000','Venda combinada movimenta estoque');
+conferir($final::comPagamentos($central,1,1,1,$vm,1,1,'2099-01-01',$pg)===$tm,'Pagamento combinado idempotente');
+$nega(fn()=>$final::comPagamentos($central,1,1,1,$vm,1,1,'2099-01-01',$err));
+$nega(fn()=>$final::aPrazo($central,1,1,1,$vm,1,1,'2099-01-01','2099-02-01'));
+$s=$db->prepare('SELECT p.valor,p.modalidade,p.baixa_id,f.titulo_id,b.principal FROM vendas_pagamentos p JOIN parcelas_financeiras f ON f.empresa_id=p.empresa_id AND f.id=p.parcela_id LEFT JOIN baixas_financeiras b ON b.empresa_id=p.empresa_id AND b.id=p.baixa_id WHERE p.empresa_id=1 AND p.venda_id=? ORDER BY p.id');$s->execute([$vm]);$ps=$s->fetchAll(PDO::FETCH_ASSOC);
+conferir(count($ps)===2&&$ps[0]['principal']==='45.50'&&$ps[1]['baixa_id']===null&&$ps[1]['valor']==='100.00'&&(int)$ps[0]['titulo_id']===$tm&&(int)$ps[1]['titulo_id']===$tm,'Recebimento imediato e parcela futura vinculados');
+$nega(fn()=>$cancel::executar($central,1,1,1,$vm,'Venda paga'));
+conferir($saldo(1)==='3.0000','Cancelamento de venda paga bloqueado sem alterar estoque');
 $db->exec("DELETE FROM perfis_permissoes WHERE perfil_id=1 AND permissao='cadastros.editar'");
 echo "Integração vendas OK\n";
 // Perfis e exceções individuais em empresa autorizada.
