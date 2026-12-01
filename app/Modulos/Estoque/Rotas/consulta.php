@@ -34,7 +34,7 @@ $r->adicionar('GET','/estoque/consulta',static function():void{
  $h.='<button>Consultar</button></form>';
  if($sec==='posicao'&&isset($_SESSION['estoque_resultado'])){$h.='<p role="status">'.$e($_SESSION['estoque_resultado']).'</p>';unset($_SESSION['estoque_resultado']);}
  $linhas=match($sec){'posicao'=>Consultas::posicao($c,$u,$o,$id,$filtro,$apos),'produtos'=>Produtos::listar($c,$u,$o,$id,$apos,$busca),'servicos'=>Servicos::listar($c,$u,$o,$id,$apos),'grupos_servicos'=>Servicos::grupos($c,$u,$o,$id,$apos),'tabelas_precos'=>TabelasPrecos::listar($c,$u,$o,$id,$apos),default=>Auxiliares::listar($c,$u,$o,$id,$sec,$apos)};
- $campos=match($sec){'tabelas_precos','grupos','locais'=>['id'=>'Código','nome'=>'Nome','ativo'=>'Ativo'],'unidades'=>['id'=>'Código','nome'=>'Nome','sigla'=>'Sigla','ativo'=>'Ativo'],'posicao'=>['id'=>'Código','nome'=>'Produto','saldo'=>'Saldo','estoque_minimo'=>'Mínimo','estoque_maximo'=>'Máximo','ativo'=>'Ativo'],'produtos'=>['id'=>'Código','nome'=>'Produto','preco_varejo'=>'Preço (R$)','ativo'=>'Ativo'],'grupos_servicos'=>['id'=>'Código','nome'=>'Grupo','ativo'=>'Ativo'],'servicos'=>['id'=>'Código','nome'=>'Serviço','preco'=>'Preço (R$)','ativo'=>'Ativo','comercializavel_pdv'=>'PDV']};
+ $campos=match($sec){'tabelas_precos','grupos','locais'=>['id'=>'Código','nome'=>'Nome','ativo'=>'Ativo'],'unidades'=>['id'=>'Código','nome'=>'Nome','sigla'=>'Sigla','ativo'=>'Ativo'],'posicao'=>['id'=>'Código','nome'=>'Produto','saldo'=>'Saldo','estoque_minimo'=>'Mínimo','estoque_maximo'=>'Máximo','ativo'=>'Ativo'],'produtos'=>['id'=>'Código','nome'=>'Produto','preco_varejo'=>'Preço (R$)','ativo'=>'Ativo'],'grupos_servicos'=>['id'=>'Código','nome'=>'Grupo','ativo'=>'Ativo'],'servicos'=>['id'=>'ID','codigo_interno'=>'Código interno','nome'=>'Serviço','unidade_cobranca'=>'Unidade','preco'=>'Preço (R$)','ativo'=>'Ativo','comercializavel_pdv'=>'PDV']};
  $editar=false;
  if($sec==='posicao'){
  $ph=filter_var($_GET['historico']??0,FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);
@@ -212,6 +212,7 @@ $r->adicionar('GET','/estoque/consulta',static function():void{
  if($codigo===false)throw new DomainException('Código inválido.');
  $v=$codigo?Servicos::obter($c,$u,$o,$id,$codigo):['nome'=>'','descricao'=>'','preco'=>'','custo'=>'0','comissao'=>'0','ativo'=>1,'comercializavel_pdv'=>1,'grupo_id'=>null];
  $h.='<section class="painel"><h3>'.($codigo?'Editar serviço '.$codigo:'Novo serviço').'</h3><form method="post" action="/estoque/servicos"><input type="hidden" name="csrf" value="'.$e(\Fulcrum\Nucleo\ProtecaoCsrf::token()).'"><input type="hidden" name="empresa" value="'.$id.'"><input type="hidden" name="id" value="'.$codigo.'"><label>Nome<input name="nome" maxlength="180" required value="'.$e($v['nome']).'"></label><label>Descrição<textarea name="descricao" maxlength="16000">'.$e($v['descricao']).'</textarea></label>';
+ $h.='<label>Código interno<input name="codigo_interno" maxlength="80" placeholder="Automático se vazio" value="'.$e($v['codigo_interno']??'').'"></label><label>Unidade de cobrança<input name="unidade_cobranca" maxlength="40" required value="'.$e($v['unidade_cobranca']??'UNIDADE').'"></label>';
  foreach(['preco'=>['Preço (R$)','0.01'],'custo'=>['Custo (R$)','0.000001'],'comissao'=>['Comissão (%)','0.0001']] as $k=>[$rotulo,$passo])$h.='<label>'.$rotulo.'<input type="number" name="'.$k.'" min="0" step="'.$passo.'"'.($k==='comissao'?' max="100"':'').' required value="'.$e($v[$k]).'"></label>';
  foreach(['ativo'=>'Ativo','pdv'=>'Disponível no PDV'] as $k=>$rotulo){$atual=(int)$v[$k==='pdv'?'comercializavel_pdv':$k];$h.='<label>'.$rotulo.'<select name="'.$k.'"><option value="1"'.($atual?' selected':'').'>Sim</option><option value="0"'.(!$atual?' selected':'').'>Não</option></select></label>';}
  $h.='<label>Grupo<select name="grupo"><option value="0">Sem grupo</option>';
@@ -250,13 +251,13 @@ $r->adicionar('POST','/estoque/servicos',static function():void{
  try{
  $empresa=filter_var($_POST['empresa']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
  if(!$empresa)throw new DomainException('Empresa inválida.');
- foreach(['nome','descricao','preco','custo','comissao','pdv','ativo'] as $k)if(!is_string($_POST[$k]??null))throw new DomainException('Dados inválidos.');
+ foreach(['nome','descricao','preco','custo','comissao','pdv','ativo','codigo_interno','unidade_cobranca'] as $k)if(!is_string($_POST[$k]??null))throw new DomainException('Dados inválidos.');
  $codigo=filter_var($_POST['id']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);$grupo=filter_var($_POST['grupo']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);
  if($codigo===false||$grupo===false||!in_array($_POST['ativo'],['0','1'],true)||!in_array($_POST['pdv'],['0','1'],true))throw new DomainException('Opção inválida.');
  $c=BancoDados::central();$u=(int)$_SESSION['usuario_id'];$o=(int)($_SESSION['organizacao_id']??0);
  [, $emp]=CadastrosBasicos::contexto($c,$u,$o,'estoque.consultar');
  if(!in_array($empresa,array_map('intval',array_column($emp,'id')),true))throw new DomainException('Empresa não autorizada.');
- Servicos::salvar($c,$u,$o,$empresa,$codigo,$_POST['nome'],$_POST['descricao'],$_POST['preco'],$_POST['custo'],$_POST['comissao'],$_POST['ativo']==='1',$_POST['pdv']==='1',$grupo?:null);
+ Servicos::salvar($c,$u,$o,$empresa,$codigo,$_POST['nome'],$_POST['descricao'],$_POST['preco'],$_POST['custo'],$_POST['comissao'],$_POST['ativo']==='1',$_POST['pdv']==='1',$grupo?:null,$_POST['codigo_interno'],$_POST['unidade_cobranca']);
  ir('/estoque/consulta?secao=servicos&empresa='.$empresa);
  }catch(DomainException $x){http_response_code(400);pagina('Cadastro recusado','<p>'.htmlspecialchars($x->getMessage(),ENT_QUOTES,'UTF-8').'</p><a href="/estoque/consulta?secao=servicos">Voltar</a>');}
  catch(Throwable $x){error_log('[Fulcrum] Falha no cadastro de serviço');http_response_code(409);pagina('Cadastro não concluído','<a href="/estoque/consulta?secao=servicos">Voltar</a>');}
