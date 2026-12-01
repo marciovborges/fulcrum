@@ -127,12 +127,15 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  if($secao==='novo'){
  $itensHtml='';
  if($editar&&\Fulcrum\Nucleo\Ambiente::obter('ESTOQUE_HABILITADO','false')==='true'){
- $catalogo=\Fulcrum\Modulos\Estoque\Servicos\Servicos::pesquisarParaContrato($c,$u,$o,$e);
+ $termoServico=$_GET['busca_servico']??'';
+ if(!is_string($termoServico))throw new DomainException('Pesquisa inválida.');
+ $catalogo=\Fulcrum\Modulos\Estoque\Servicos\Servicos::pesquisarParaContrato($c,$u,$o,$e,$termoServico);
+ $h.='<form method="get"><input type="hidden" name="secao" value="novo"><input type="hidden" name="empresa" value="'.$e.'"><label>Pesquisar catálogo antes de preencher o contrato<input name="busca_servico" maxlength="180" value="'.$esc($termoServico).'"></label><button>Pesquisar serviços</button><p>Até 100 resultados. Refine a pesquisa pelo nome ou código interno. A pesquisa recarrega o formulário.</p></form>';
  $itensHtml='<fieldset><legend>Serviços contratados (opcional)</legend><p>Selecione os serviços e informe os valores negociados. Quando houver itens, a mensalidade será calculada pelo servidor.</p>';
  for($n=0;$n<10;$n++){
  $prefixo='linhas_servicos['.$n.']';
  $itensHtml.='<div><label>Serviço '.($n+1).'<select name="'.$prefixo.'[servico_id]"><option value="">Não utilizar</option>';
- foreach($catalogo as $servico)$itensHtml.='<option value="'.(int)$servico['id'].'">'.$esc($servico['nome']).' — R$ '.$esc($servico['preco']).'</option>';
+ foreach($catalogo as $servico)$itensHtml.='<option value="'.(int)$servico['id'].'">'.$esc(($servico['codigo_interno']??'').' '.$servico['nome'].' / '.$servico['unidade_cobranca']).' — R$ '.$esc($servico['preco']).'</option>';
  $itensHtml.='</select></label><label>Quantidade<input type="number" min="0.0001" step="0.0001" name="'.$prefixo.'[quantidade]" value="1"></label><label>Preço negociado (vazio: catálogo)<input type="number" min="0" step="0.01" name="'.$prefixo.'[preco]"></label><label>Desconto<input type="number" min="0" step="0.01" name="'.$prefixo.'[desconto]" value="0"></label></div>';
  }
  $itensHtml.='<label>Acréscimo global (R$)<input name="acrescimo_global" type="number" min="0" step="0.01" value="0"></label><label>Desconto global (R$)<input name="desconto_global" type="number" min="0" step="0.01" value="0"></label></fieldset>';
