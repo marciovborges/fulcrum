@@ -92,7 +92,7 @@ $r->adicionar('GET','/saude',static function():void{
 
 $r->adicionar('GET','/login',static function(): void {
     if(Autenticacao::autenticado())ir('/');
-    pagina('Acesso ao sistema','<form method="post" action="/login"><input type="hidden" name="csrf" value="'.ProtecaoCsrf::token().'"><label>E-mail<input name="email" type="email" required></label><label>Senha<input name="senha" type="password" required></label><button>Entrar</button></form>'.(\Fulcrum\Nucleo\Ambiente::obter('RECUPERACAO_HABILITADA','false')==='true'?'<p><a href="/recuperar">Esqueci minha senha</a></p>':''));
+    pagina('Acesso ao sistema','<form method="post" action="/login"><input type="hidden" name="csrf" value="'.ProtecaoCsrf::token().'"><label>E-mail<input name="email" type="email" required></label><label>Senha<input name="senha" type="password" required></label><button>Entrar</button></form>'.(\Fulcrum\Nucleo\Ambiente::obter('RECUPERACAO_HABILITADA','false')==='true'?'<p><a href="/recuperar">Esqueci minha senha</a></p><p><a href="/ativar">Ativar primeiro acesso</a></p>':''));
 });
 $r->adicionar('POST','/login',static function(): void {
     if(!ProtecaoCsrf::validar(is_string($_POST['csrf']??null)?$_POST['csrf']:null)){http_response_code(403);return;}
