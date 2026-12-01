@@ -43,4 +43,24 @@ final class UsuariosMaster {
    $central->commit();
   }catch(\Throwable $x){if($central->inTransaction())$central->rollBack();throw $x;}
  }
+ public static function vincularEmpresa(PDO $central,int $master,int $org,int $alvo,int $empresa,array $perfis):void {
+  if(!Permissoes::organizacao($central,$master,$org))throw new DomainException('Acesso negado.');
+  foreach($perfis as $p)if(!is_int($p)||$p<1)throw new DomainException('Perfil inválido.');
+  $perfis=array_values(array_unique($perfis));if(count($perfis)>100)throw new DomainException('Perfis em excesso.');
+  $db=\Fulcrum\Nucleo\ContextoEmpresa::banco($central,$master,$org);
+  $central->beginTransaction();
+  try{
+   Limites::bloquear($central,$org);
+   if(!Permissoes::organizacao($central,$master,$org))throw new DomainException('Acesso negado.');
+   $q=$central->prepare('SELECT 1 FROM usuarios_organizacoes v JOIN usuarios u ON u.id=v.usuario_id WHERE v.organizacao_id=? AND v.usuario_id=? AND v.ativo=1 AND v.administrador=0 AND u.ativo=1');$q->execute([$org,$alvo]);if(!$q->fetchColumn())throw new DomainException('Usuário operacional indisponível.');
+   $db->beginTransaction();
+   $q=$db->prepare('SELECT id FROM empresas WHERE id=? AND ativa=1 FOR UPDATE');$q->execute([$empresa]);if(!$q->fetchColumn())throw new DomainException('Empresa indisponível.');
+   $q=$db->prepare('SELECT id FROM perfis WHERE id=?');foreach($perfis as $p){$q->execute([$p]);if(!$q->fetchColumn())throw new DomainException('Perfil inexistente.');}
+   $db->prepare('INSERT INTO usuarios_empresas(usuario_id,empresa_id,ativo) VALUES(?,?,1) ON DUPLICATE KEY UPDATE ativo=1')->execute([$alvo,$empresa]);
+   $db->prepare('DELETE FROM usuarios_empresas_perfis WHERE usuario_id=? AND empresa_id=?')->execute([$alvo,$empresa]);
+   $q=$db->prepare('INSERT INTO usuarios_empresas_perfis(usuario_id,empresa_id,perfil_id) VALUES(?,?,?)');foreach($perfis as $p)$q->execute([$alvo,$empresa,$p]);
+   Permissoes::auditar($db,$master,'usuario.operacional.vincular',json_encode([$alvo,$empresa,count($perfis)],JSON_THROW_ON_ERROR));
+   $db->commit();$central->commit();
+  }catch(\Throwable $x){if($db->inTransaction())$db->rollBack();if($central->inTransaction())$central->rollBack();throw $x;}
+ }
 }
