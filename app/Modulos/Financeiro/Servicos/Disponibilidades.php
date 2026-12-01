@@ -26,6 +26,12 @@ final class Disponibilidades {
     public static function transferir(PDO $c,int $u,int $o,int $e,int $origem,int $destino,string $data,string $valor,?int $estorno=null):int {
         self::data($data);$db=self::banco($c,$u,$o,$e);$db->beginTransaction();
         try{
+            $id=self::transferirNaTransacao($db,$u,$e,$origem,$destino,$data,$valor,$estorno);$db->commit();return $id;
+        }catch(\Throwable $x){if($db->inTransaction())$db->rollBack();throw $x;}
+    }
+    public static function transferirNaTransacao(PDO $db,int $u,int $e,int $origem,int $destino,string $data,string $valor,?int $estorno=null):int {
+            if(!$db->inTransaction())throw new \LogicException('Transação obrigatória.');
+            self::data($data);
             if($estorno!==null){
                 $s=$db->prepare('SELECT * FROM transferencias_financeiras WHERE empresa_id=? AND id=? AND estorno_de IS NULL FOR UPDATE');$s->execute([$e,$estorno]);$b=$s->fetch(PDO::FETCH_ASSOC);
                 if(!$b||$data<$b['data_movimento'])throw new DomainException('Estorno inválido.');
@@ -35,8 +41,7 @@ final class Disponibilidades {
             $s=$db->prepare('SELECT id,ativa FROM contas_financeiras WHERE empresa_id=? AND id IN (?,?) ORDER BY id FOR UPDATE');$s->execute([$e,$origem,$destino]);$contas=$s->fetchAll(PDO::FETCH_ASSOC);
             if(count($contas)!==2||($estorno===null&&in_array(0,array_map('intval',array_column($contas,'ativa')),true)))throw new DomainException('Contas inválidas.');
             $db->prepare('INSERT INTO transferencias_financeiras(empresa_id,conta_origem_id,conta_destino_id,data_movimento,valor,estorno_de) VALUES(?,?,?,?,?,?)')->execute([$e,$origem,$destino,$data,Titulos::decimal($v),$estorno]);
-            $id=(int)$db->lastInsertId();Permissoes::auditar($db,$u,$estorno===null?'financeiro.transferencia':'financeiro.estorno_transferencia','empresa='.$e.' transferencia='.$id);$db->commit();return $id;
-        }catch(\Throwable $x){if($db->inTransaction())$db->rollBack();throw $x;}
+            $id=(int)$db->lastInsertId();Permissoes::auditar($db,$u,$estorno===null?'financeiro.transferencia':'financeiro.estorno_transferencia','empresa='.$e.' transferencia='.$id);return $id;
     }
     public static function saldos(PDO $c,int $u,int $o,string $data):array {
         self::data($data);[$db,$emp]=CadastrosBasicos::contexto($c,$u,$o,'financeiro.consultar');if(!$emp)return [];
