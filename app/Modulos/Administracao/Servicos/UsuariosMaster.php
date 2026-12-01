@@ -78,4 +78,19 @@ final class UsuariosMaster {
    $db->commit();$central->commit();
   }catch(\Throwable $x){if($db->inTransaction())$db->rollBack();if($central->inTransaction())$central->rollBack();throw $x;}
  }
+ public static function editar(PDO $central,int $master,int $org,int $alvo,string $nome,string $email):void {
+  $nome=trim($nome);$email=mb_strtolower(trim($email));
+  if($nome===''||mb_strlen($nome)>180||mb_strlen($email)>190||!filter_var($email,FILTER_VALIDATE_EMAIL))throw new DomainException('Dados inválidos.');
+  if(!Permissoes::organizacao($central,$master,$org))throw new DomainException('Acesso negado.');
+  $central->beginTransaction();
+  try{
+   Limites::bloquear($central,$org);
+   if(!Permissoes::organizacao($central,$master,$org))throw new DomainException('Acesso negado.');
+   $q=$central->prepare('SELECT u.id FROM usuarios u JOIN usuarios_organizacoes v ON v.usuario_id=u.id WHERE u.id=? AND v.organizacao_id=? AND v.administrador=0 AND u.administrador_plataforma=0 FOR UPDATE');$q->execute([$alvo,$org]);if(!$q->fetchColumn())throw new DomainException('Usuário indisponível.');
+   $q=$central->prepare('SELECT organizacao_id FROM usuarios_organizacoes WHERE usuario_id=? FOR UPDATE');$q->execute([$alvo]);if(count($q->fetchAll(PDO::FETCH_COLUMN))!==1)throw new DomainException('Identidade compartilhada: utilize Minha conta ou solicite suporte.');
+   try{$central->prepare('UPDATE usuarios SET nome=?,email=? WHERE id=?')->execute([$nome,$email,$alvo]);}catch(\PDOException $x){if((int)($x->errorInfo[1]??0)===1062)throw new DomainException('Não foi possível utilizar este e-mail.');throw $x;}
+   Permissoes::auditar($central,$master,'usuario.operacional.editar',json_encode([$org,$alvo],JSON_THROW_ON_ERROR));
+   $central->commit();
+  }catch(\Throwable $x){if($central->inTransaction())$central->rollBack();throw $x;}
+ }
 }
