@@ -525,7 +525,7 @@ $cancel::executar($central,1,1,1,$vc,'Devolucao','2099-01-02');
 conferir($cx::conferir($central,1,1,1,$caixa)['esperado']===13000,'Cancelamento reduz saldo esperado');
 $vc2=$ras::criar($central,1,1,1,1,'PDV',hash('sha256','caixa-ci-2'));
 $ras::incluir($central,1,1,1,$vc2,'SERVICO',$idServico,'1');
-$final::comPagamentos($central,1,1,1,$vc2,1,1,'2099-01-01',[['forma_id'=>$forma,'valor'=>'120.50','vencimento'=>'2099-01-01']]);
+$final::comPagamentos($central,1,1,1,$vc2,1,1,date('Y-m-d'),[['forma_id'=>$forma,'valor'=>'120.50','vencimento'=>date('Y-m-d')]]);
 $fech=$cx::fechar($central,1,1,1,$caixa,'250.00');
 conferir($fech['esperado']===25050&&$fech['divergencia']===-50,'Fechamento registra divergencia');
 $nega(fn()=>$cx::fechar($central,1,1,1,$caixa,'250.00'));
@@ -546,6 +546,13 @@ $nega(fn()=>$cx::movimentar($central,1,1,1,$novoCaixa,'SANGRIA','10.00','Mesma c
 conferir($cx::conferir($central,1,1,1,$novoCaixa)['esperado']===4000,'Falha preserva saldo');
 $cx::movimentar($central,1,1,1,$novoCaixa,'SANGRIA','10.00','Teste integrado',hash('sha256','sangria-integrada'),$contra);
 conferir($cx::conferir($central,1,1,1,$novoCaixa)['esperado']===3000,'Sangria integrada');
+$nega(fn()=>$cancel::executar($central,1,1,1,$vc2,'Saldo insuficiente',date('Y-m-d')));
+$cx::movimentar($central,1,1,1,$novoCaixa,'SUPRIMENTO','100.00','Fundo devolucao',hash('sha256','fundo-devolucao'),$contra);
+$cancel::executar($central,1,1,1,$vc2,'Devolucao posterior',date('Y-m-d'));
+conferir($cx::conferir($central,1,1,1,$novoCaixa)['esperado']===950,'Devolucao reduz apenas caixa atual');
+$s=$db->prepare('SELECT saldo_esperado,saldo_informado FROM vendas_caixas WHERE empresa_id=1 AND id=?');$s->execute([$caixa]);$hist=$s->fetch(PDO::FETCH_ASSOC);
+conferir($hist['saldo_esperado']==='250.50'&&$hist['saldo_informado']==='250.00','Fechamento original preservado');
+$nega(fn()=>$cancel::executar($central,1,1,1,$vc2,'Duplicada',date('Y-m-d')));
 echo "Integração vendas OK\n";
 // Perfis e exceções individuais em empresa autorizada.
 $central->exec("INSERT INTO usuarios(id,nome,email,senha_hash) VALUES(98,'Master perfis','master98@example.invalid','teste')");
