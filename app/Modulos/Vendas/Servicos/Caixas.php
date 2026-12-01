@@ -41,15 +41,17 @@ final class Caixas {
   });
  }
 
- private static function saldo(PDO $db,int $e,int $caixa,int $u):array {
+ public static function saldo(PDO $db,int $e,int $caixa,int $u):array {
   $s=$db->prepare('SELECT * FROM vendas_caixas WHERE empresa_id=? AND id=? FOR UPDATE');$s->execute([$e,$caixa]);$cx=$s->fetch(PDO::FETCH_ASSOC);
   if(!$cx||(int)$cx['operador_id']!==$u||$cx['fechado_em']!==null)throw new DomainException('Caixa indisponível.');
   $s=$db->prepare('SELECT tipo,valor FROM vendas_caixas_movimentos WHERE empresa_id=? AND caixa_id=? ORDER BY id');$s->execute([$e,$caixa]);$sup=0;$sang=0;
   foreach($s->fetchAll(PDO::FETCH_ASSOC) as $m){if($m['tipo']==='SUPRIMENTO')$sup+=Calculo::centavos($m['valor']);else $sang+=Calculo::centavos($m['valor']);}
-  $s=$db->prepare("SELECT p.valor FROM vendas_pagamentos p JOIN vendas v ON v.empresa_id=p.empresa_id AND v.id=p.venda_id WHERE p.empresa_id=? AND p.caixa_id=? AND p.modalidade='DINHEIRO' AND v.situacao='FINALIZADA'");$s->execute([$e,$caixa]);$vendas=0;
+  $s=$db->prepare("SELECT p.valor FROM vendas_pagamentos p JOIN vendas v ON v.empresa_id=p.empresa_id AND v.id=p.venda_id WHERE p.empresa_id=? AND p.caixa_id=? AND p.modalidade='DINHEIRO' AND (v.situacao='FINALIZADA' OR EXISTS(SELECT 1 FROM vendas_caixas_devolucoes d WHERE d.empresa_id=p.empresa_id AND d.pagamento_id=p.id))");$s->execute([$e,$caixa]);$vendas=0;
   foreach($s->fetchAll(PDO::FETCH_COLUMN) as $v)$vendas+=Calculo::centavos($v);
-  $inicial=Calculo::centavos($cx['saldo_inicial']);$esperado=$inicial+$sup-$sang+$vendas;
-  return ['inicial'=>$inicial,'suprimentos'=>$sup,'sangrias'=>$sang,'vendas'=>$vendas,'esperado'=>$esperado];
+  $s=$db->prepare('SELECT valor FROM vendas_caixas_devolucoes WHERE empresa_id=? AND caixa_id=?');$s->execute([$e,$caixa]);$devolucoes=0;
+  foreach($s->fetchAll(PDO::FETCH_COLUMN) as $v)$devolucoes+=Calculo::centavos($v);
+  $inicial=Calculo::centavos($cx['saldo_inicial']);$esperado=$inicial+$sup-$sang+$vendas-$devolucoes;
+  return ['inicial'=>$inicial,'suprimentos'=>$sup,'sangrias'=>$sang,'vendas'=>$vendas,'devolucoes'=>$devolucoes,'esperado'=>$esperado];
  }
  public static function conferir(PDO $c,int $u,int $o,int $e,int $caixa):array {
   return self::transacao($c,$u,$o,$e,fn(PDO $db)=>self::saldo($db,$e,$caixa,$u));
