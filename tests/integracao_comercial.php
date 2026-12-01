@@ -313,6 +313,25 @@ $invalido=$dadosContrato;$invalido['numero']='CI-INVALIDO';$invalido['desconto_g
 $nega(fn()=>$contratos::salvar($central,1,1,1,$invalido));
 conferir((int)$db->query("SELECT COUNT(*) FROM contratos WHERE numero='CI-INVALIDO'")->fetchColumn()===0,'Contrato inválido não persistido');
 foreach(['contratos_itens','contratos_valores','contratos'] as $t){$s=$db->prepare('DELETE FROM '.$t.' WHERE empresa_id=1 AND '.($t==='contratos'?'id':'contrato_id').'=?');$s->execute([$idContrato]);}
+$percentual=$dadosContrato;
+$percentual['numero']='CI-PERCENTUAL';
+$percentual['acrescimo_global']='0';$percentual['desconto_global']='0';
+$percentual['acrescimo_percentual']='10';$percentual['desconto_percentual']='5';
+$idPercentual=$contratos::salvar($central,1,1,1,$percentual);
+$s=$db->prepare('SELECT acrescimo_original,desconto_original,acrescimo_percentual_original,desconto_percentual_original FROM contratos WHERE empresa_id=1 AND id=?');$s->execute([$idPercentual]);$ajustes=$s->fetch(PDO::FETCH_ASSOC);
+conferir($ajustes['acrescimo_original']==='19.50'&&$ajustes['desconto_original']==='9.75'&&$ajustes['acrescimo_percentual_original']==='10.00'&&$ajustes['desconto_percentual_original']==='5.00','Percentuais e valores originais persistidos');
+$s=$db->prepare('SELECT valor FROM contratos_valores WHERE empresa_id=1 AND contrato_id=?');$s->execute([$idPercentual]);conferir($s->fetchColumn()==='204.75','Mensalidade percentual persistida');
+foreach([['acrescimo_global'=>'1'],['desconto_percentual'=>'101'],['itens'=>[]]] as $alteracao){
+ $invalido=array_replace($percentual,$alteracao,['numero'=>'CI-PERCENTUAL-INVALIDO']);
+ $nega(fn()=>$contratos::salvar($central,1,1,1,$invalido));
+}
+conferir((int)$db->query("SELECT COUNT(*) FROM contratos WHERE numero='CI-PERCENTUAL-INVALIDO'")->fetchColumn()===0,'Percentual inválido não persistido');
+foreach(['contratos_itens','contratos_valores','contratos'] as $t){$s=$db->prepare('DELETE FROM '.$t.' WHERE empresa_id=1 AND '.($t==='contratos'?'id':'contrato_id').'=?');$s->execute([$idPercentual]);}
+foreach(['000123','Instalação'] as $termo){
+ $resultado=$serv::pesquisarParaContrato($central,1,1,1,$termo);
+ conferir(count($resultado)===1&&(int)$resultado[0]['id']===$idServico,'Pesquisa contratual: '.$termo);
+}
+$nega(fn()=>$serv::pesquisarParaContrato($central,1,1,2,'000123'));
 $db->exec("DELETE FROM perfis_permissoes WHERE perfil_id=1 AND permissao='comercial.editar'");
 echo "Fluxo contratual com ajustes OK\n";
 
