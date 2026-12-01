@@ -8,7 +8,9 @@ final class ContextoEmpresa {
         $ids=array_map('intval',array_column(GerenciadorOrganizacoes::listar($central,$usuario),'id'));
         if (!in_array($organizacao,$ids,true)) throw new DomainException('Organização não autorizada.');
         $prefixo='DB_ORG_'.$organizacao.'_';
-        $db=BancoDados::conectar(Ambiente::obter($prefixo.'HOST'),(int)Ambiente::obter($prefixo.'PORTA','3306'),Ambiente::obter($prefixo.'NOME'),Ambiente::obter($prefixo.'USUARIO'),Ambiente::obter($prefixo.'SENHA'));
+        $nome=Ambiente::obter($prefixo.'NOME');
+        if (!$nome || $nome===Ambiente::obter('DB_CENTRAL_NOME')) throw new DomainException('Banco operacional inválido.');
+        $db=BancoDados::conectar(Ambiente::obter($prefixo.'HOST'),(int)Ambiente::obter($prefixo.'PORTA','3306'),$nome,Ambiente::obter($prefixo.'USUARIO'),Ambiente::obter($prefixo.'SENHA'));
         IdentidadeBanco::validar($db,$organizacao);
         return $db;
     }
