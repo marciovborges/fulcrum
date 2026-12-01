@@ -49,7 +49,12 @@ $r->adicionar('GET','/vendas',static function():void{
  $formas=FormasPagamento::listar($c,$u,$o,$e);
  if($dados['venda']['pessoa_id']===null)$formas=array_filter($formas,static fn($p)=>in_array($p['modalidade'],['DINHEIRO','PIX','TRANSFERENCIA'],true));
  if($formas){
- $h.=$form('finalizar_pagamentos').'<fieldset data-pagamentos-venda="'.$esc($dados['total']).'"><legend>Finalizar com pagamentos</legend>'.$seletor('local','Local de estoque','SELECT id,nome FROM estoque_locais WHERE empresa_id=? AND ativo=1 ORDER BY nome,id',[$e]).$seletor('categoria','Categoria financeira',"SELECT id,nome FROM categorias_financeiras WHERE empresa_id=? AND ativa=1 AND natureza='RECEITA' ORDER BY nome,id",[$e]).'<label>Emissão<input name="emissao" type="date" required value="'.date('Y-m-d').'"></label><p>Preencha uma ou mais linhas. A soma deve corresponder ao total da venda. Para recebimento imediato, use a data de emissão.</p><table><thead><tr><th>Forma</th><th>Valor</th><th>Vencimento</th><th>Dinheiro entregue</th></tr></thead><tbody>';
+ $selecaoCaixa='';
+ if($dados['venda']['origem']==='PDV'){
+ $q=$db->prepare('SELECT c.id,f.nome FROM vendas_caixas c JOIN contas_financeiras f ON f.empresa_id=c.empresa_id AND f.id=c.conta_id WHERE c.empresa_id=? AND c.operador_id=? AND c.fechado_em IS NULL ORDER BY c.id');$q->execute([$e,$u]);
+ $selecaoCaixa='<label>Sessão de caixa<select name="sessao_caixa"><option value="">Automática</option>';foreach($q->fetchAll(PDO::FETCH_ASSOC) as $cx)$selecaoCaixa.='<option value="'.(int)$cx['id'].'">'.$esc($cx['nome']).' #'.(int)$cx['id'].'</option>';$selecaoCaixa.='</select></label>';
+ }
+ $h.=$form('finalizar_pagamentos').'<fieldset data-pagamentos-venda="'.$esc($dados['total']).'"><legend>Finalizar com pagamentos</legend>'.$selecaoCaixa.$seletor('local','Local de estoque','SELECT id,nome FROM estoque_locais WHERE empresa_id=? AND ativo=1 ORDER BY nome,id',[$e]).$seletor('categoria','Categoria financeira',"SELECT id,nome FROM categorias_financeiras WHERE empresa_id=? AND ativa=1 AND natureza='RECEITA' ORDER BY nome,id",[$e]).'<label>Emissão<input name="emissao" type="date" required value="'.date('Y-m-d').'"></label><p>Preencha uma ou mais linhas. A soma deve corresponder ao total da venda. Para recebimento imediato, use a data de emissão.</p><table><thead><tr><th>Forma</th><th>Valor</th><th>Vencimento</th><th>Dinheiro entregue</th></tr></thead><tbody>';
  for($j=0;$j<10;$j++){
  $h.='<tr><td><select aria-label="Forma '.($j+1).'" name="pagamentos['.$j.'][forma_id]"><option value="">Selecione</option>';
  foreach($formas as $fp)$h.='<option data-modalidade="'.$esc($fp['modalidade']).'" value="'.(int)$fp['id'].'">'.$esc($fp['nome'].' — '.$fp['modalidade']).'</option>';
@@ -102,7 +107,7 @@ $r->adicionar('POST','/vendas',static function():void{
  $id=filter_var($p['forma_id'],FILTER_VALIDATE_INT);if(!$id||$id<1)throw new DomainException('Forma inválida.');
  $pg[]=['forma_id'=>$id,'valor'=>$p['valor'],'vencimento'=>$p['vencimento'],'valor_entregue'=>$p['valor_entregue']??null];
  }
- Finalizacao::comPagamentos($c,$u,$o,$e,$v,$int('local'),$int('categoria'),$str('emissao'),$pg);break;
+ Finalizacao::comPagamentos($c,$u,$o,$e,$v,$int('local'),$int('categoria'),$str('emissao'),$pg,($_POST['sessao_caixa']??'')===''?null:$int('sessao_caixa'));break;
  case 'finalizar':Finalizacao::aPrazo($c,$u,$o,$e,$v,$int('local'),$int('categoria'),$str('emissao'),$str('vencimento'));break;
  default:throw new DomainException('Operação inválida.');
  }}
