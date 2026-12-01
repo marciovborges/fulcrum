@@ -45,3 +45,7 @@ Referência 518268078c228bd0a90f99290a1e697b0bb69fc7, CI 744 (46576524108) aprov
 
 ## Encerramento da revisão principal do bloco C
 Fulcrum 091d2ea, CI 767 (46580570215); Proventus 5c63dea, CI 92 (46580585802), ambas aprovadas. Revisões de sessão, CSRF, revogação de seleção, identidade do banco, auditoria do painel e ordem de bloqueios; testes concorrentes de baixas e assinaturas aprovados. Meta gerencial indicativa 97%, não certificação de segurança nem teste de carga. Revisão operacional de permissões, navegador, equipamentos e restauração permanece obrigatória. Iniciar bloco D: integridade de backup, regressão e documentação. Sem merge, deploy ou DDL em produção.
+
+## Preparação do candidato à homologação — bloco D
+
+CI 783 (660652e) confirmou regressão e restauração SQL integral dos bancos central e operacional de teste. CI 785 confirmou a atualização documental. O commit f7f66d0 adiciona ensaio GPG com chave descartável, ainda sujeito à confirmação da CI. Antes de fixar o candidato, exigir CI verde nos dois repositórios, registrar SHAs exatos, migrações aplicáveis, configuração e flags, e matriz de aceitação operacional. Homologação deve usar ambiente isolado, sem e-mails reais, com teste de primeiro acesso, permissões, multiempresa, financeiro, contratos, estoque, PDV, impressão e recuperação. Não confundir ensaio GPG descartável com recuperação do pacote real. Não realizar merge, deploy, DDL de produção ou retenção destrutiva nesta etapa.
