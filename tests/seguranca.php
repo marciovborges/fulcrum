@@ -16,5 +16,14 @@ foreach(['central','organizacao'] as $tipo){
 }
 try{ContextoEmpresa::validar([1,3],[1,2]);$falhou=false;}catch(DomainException $e){$falhou=true;}
 if(!$falhou)throw new RuntimeException('Empresa não autorizada aceita');
+$csrf=\Fulcrum\Nucleo\ProtecaoCsrf::class;
+$_SESSION=[];
+if($csrf::validar(str_repeat('a',64))||isset($_SESSION['csrf']))throw new RuntimeException('Validacao criou token CSRF');
+$_SESSION['csrf']=['invalido'];
+if($csrf::validar('invalido'))throw new RuntimeException('CSRF invalido aceito');
+$t=$csrf::token();
+if(!$csrf::validar($t)||$csrf::validar(null)||$csrf::validar($t.'x'))throw new RuntimeException('Validacao CSRF incorreta');
+$_SESSION=[];
+if($csrf::validar($t))throw new RuntimeException('Token de sessao anterior aceito');
 putenv('MFA_CHAVE');
 echo "OK: segurança unitária\n";
