@@ -7,7 +7,7 @@ use Fulcrum\Nucleo\{Ambiente,ContextoEmpresa,Permissoes};
 final class PermissoesIndividuais {
  public const CATALOGO=[
   'Cadastros'=>['cadastros.consultar'=>'Consultar cadastros','cadastros.editar'=>'Editar cadastros'],
-  'Contratos'=>['comercial.consultar'=>'Consultar contratos','comercial.editar'=>'Editar contratos'],
+  'Contratos'=>['comercial.consultar'=>'Consultar contratos','comercial.editar'=>'Editar contratos','comercial.cobrar'=>'Gerar cobranças contratuais'],
   'Estoque'=>['estoque.consultar'=>'Consultar estoque','estoque.editar'=>'Editar cadastros de estoque','estoque.movimentar'=>'Movimentar estoque','estoque.configurar'=>'Configurar estoque'],
   'Financeiro'=>['financeiro.consultar'=>'Consultar financeiro','financeiro.editar'=>'Editar financeiro'],
   'Vendas'=>['vendas.editar'=>'Gerenciar vendas','vendas.descontar'=>'Conceder descontos']
