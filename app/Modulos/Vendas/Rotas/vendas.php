@@ -56,7 +56,7 @@ $r->adicionar('GET','/vendas',static function():void{
  $h.=$form('cancelar').'<button>Cancelar rascunho</button></form>';
  }
  if($dados['venda']['situacao']==='FINALIZADA'&&\Fulcrum\Nucleo\Permissoes::empresa($c,$u,$o,$e,'financeiro.editar')&&\Fulcrum\Nucleo\Permissoes::empresa($c,$u,$o,$e,'estoque.movimentar')){
- $h.=$form('cancelar_finalizada').'<fieldset><legend>Cancelar venda finalizada</legend><p>Disponível apenas para vendas sem histórico de pagamentos. O estoque será recomposto e o título financeiro cancelado.</p><label>Motivo<textarea name="motivo" maxlength="200" required></textarea></label><label><input type="checkbox" name="confirmar" value="1" required> Confirmo o cancelamento desta venda</label><button>Confirmar cancelamento</button></fieldset></form>';
+ $h.=$form('cancelar_finalizada').'<fieldset><legend>Cancelar venda finalizada</legend><p>O estoque será recomposto e o título financeiro cancelado. Recebimentos originais da venda exigem confirmação de devolução; baixas avulsas exigem tratamento específico.</p><label><input type="checkbox" name="devolucao" value="1"> Confirmo que os recebimentos originais foram devolvidos ao cliente</label><label>Data da devolução<input type="date" name="data_estorno" value="'.date('Y-m-d').'"></label><label>Motivo<textarea name="motivo" maxlength="200" required></textarea></label><label><input type="checkbox" name="confirmar" value="1" required> Confirmo o cancelamento desta venda</label><button>Confirmar cancelamento</button></fieldset></form>';
  }
  }
  pagina('Vendas',$h);
@@ -77,7 +77,7 @@ $r->adicionar('POST','/vendas',static function():void{
  case 'incluir':Rascunhos::incluir($c,$u,$o,$e,$v,$str('tipo'),$int('item'),$str('quantidade'));break;
  case 'excluir':Rascunhos::excluir($c,$u,$o,$e,$v,$int('item'));break;
  case 'cancelar':Rascunhos::cancelar($c,$u,$o,$e,$v);break;
- case 'cancelar_finalizada':if($str('confirmar')!=='1')throw new DomainException('Confirmação obrigatória.');Cancelamento::executar($c,$u,$o,$e,$v,$str('motivo'));break;
+ case 'cancelar_finalizada':if($str('confirmar')!=='1')throw new DomainException('Confirmação obrigatória.');Cancelamento::executar($c,$u,$o,$e,$v,$str('motivo'),($_POST['devolucao']??null)==='1'?$str('data_estorno'):null);break;
  case 'finalizar_pagamentos':
  $linhas=$_POST['pagamentos']??null;if(!is_array($linhas)||count($linhas)>10)throw new DomainException('Pagamentos inválidos.');
  $pg=[];foreach($linhas as $p){
