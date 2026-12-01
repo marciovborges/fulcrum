@@ -41,6 +41,8 @@ jobs:
             echo "Executor aceitou chamada desprotegida"
             exit 1
           fi
+      - name: Validar configuracao conjunta com fixtures isoladas
+        run: bash tests/homologacao_configuracao.sh
       - name: Validar pacotes de backup reais com dados descartaveis
         run: bash tests/backup_validar.sh
       - name: Validar criptografia e recuperacao com chave descartavel
