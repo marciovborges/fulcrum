@@ -30,8 +30,8 @@ final class Cancelamento {
      $estornos[]=[(int)$p,(int)$b['id']];
     }
    }
-   $s=$db->prepare('SELECT c.fechado_em,c.conta_id,p.id,p.valor FROM vendas_pagamentos p JOIN vendas_caixas c ON c.empresa_id=p.empresa_id AND c.id=p.caixa_id WHERE p.empresa_id=? AND p.venda_id=? FOR UPDATE');$s->execute([$e,$v]);
-   foreach($s->fetchAll(PDO::FETCH_ASSOC) as $cx)if($cx['fechado_em']!==null){
+   $s=$db->prepare('SELECT c.fechado_em,c.conta_id,p.id,p.valor,p.modalidade FROM vendas_pagamentos p JOIN vendas_caixas c ON c.empresa_id=p.empresa_id AND c.id=p.caixa_id WHERE p.empresa_id=? AND p.venda_id=? FOR UPDATE');$s->execute([$e,$v]);
+   foreach($s->fetchAll(PDO::FETCH_ASSOC) as $cx)if($cx['fechado_em']!==null&&$cx['modalidade']==='DINHEIRO'){
     if($dataEstorno===null||$dataEstorno!==date('Y-m-d'))throw new DomainException('Devolução de caixa encerrado exige data atual.');
     $q=$db->prepare('SELECT id FROM vendas_caixas WHERE empresa_id=? AND conta_aberta=? AND operador_id=? FOR UPDATE');$q->execute([$e,$cx['conta_id'],$u]);$destino=$q->fetchColumn();
     if(!$destino)throw new DomainException('Abra uma sessão na mesma conta para devolver o dinheiro.');
