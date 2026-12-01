@@ -870,3 +870,19 @@ echo "Integracao comercial: OK\n";
   $nega(fn()=>$master::alterarEstado($central,99,2,$operador,true));
  }finally{if($central->inTransaction())$central->rollBack();}
  echo "Concorrencia usuarios OK\n";
+
+ // Ensaio de cópia lógica isolada: estrutura e dados das tabelas financeiras.
+ $db->exec('CREATE DATABASE fulcrum_ci_restauracao CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
+ try{
+  foreach(['identidade_organizacao','empresas','titulos_financeiros','parcelas_financeiras','baixas_financeiras'] as $t){
+   $db->exec("CREATE TABLE fulcrum_ci_restauracao.`$t` LIKE fulcrum_ci_organizacao.`$t`");
+   $db->exec("INSERT INTO fulcrum_ci_restauracao.`$t` SELECT * FROM fulcrum_ci_organizacao.`$t`");
+   $orig=$db->query("SELECT * FROM fulcrum_ci_organizacao.`$t` ORDER BY 1")->fetchAll(PDO::FETCH_ASSOC);
+   $copia=$db->query("SELECT * FROM fulcrum_ci_restauracao.`$t` ORDER BY 1")->fetchAll(PDO::FETCH_ASSOC);
+   conferir($orig===$copia,'Copia isolada preserva '.$t);
+  }
+  $restaurado=new PDO('mysql:host=127.0.0.1;port=3306;dbname=fulcrum_ci_restauracao;charset=utf8mb4','root','fulcrum_ci_local',[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
+  \Fulcrum\Nucleo\IdentidadeBanco::validar($restaurado,1);
+  $nega(fn()=>\Fulcrum\Nucleo\IdentidadeBanco::validar($restaurado,2));
+  echo "Copia logica isolada OK\n";
+ }finally{$db->exec('DROP DATABASE fulcrum_ci_restauracao');}
