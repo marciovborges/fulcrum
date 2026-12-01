@@ -50,6 +50,15 @@ final class Rascunhos {
    $novo=(int)$db->lastInsertId();Permissoes::auditar($db,$u,'vendas.item.incluir',json_encode([$e,$v,$novo],JSON_THROW_ON_ERROR));return $novo;
   });
  }
+ public static function identificarCliente(PDO $c,int $u,int $o,int $e,int $v,?int $cliente):void {
+  $db=self::contexto($c,$u,$o,$e);
+  self::transacao($db,function()use($db,$u,$e,$v,$cliente){
+   self::bloquear($db,$e,$v);
+   if($cliente!==null){$s=$db->prepare('SELECT id FROM pessoas WHERE empresa_id=? AND id=? AND cliente=1 AND ativa=1 FOR UPDATE');$s->execute([$e,$cliente]);if(!$s->fetchColumn())throw new DomainException('Cliente indisponível.');}
+   $db->prepare('UPDATE vendas SET pessoa_id=? WHERE empresa_id=? AND id=?')->execute([$cliente,$e,$v]);
+   Permissoes::auditar($db,$u,'vendas.cliente.alterar',json_encode([$e,$v,$cliente],JSON_THROW_ON_ERROR));
+  });
+ }
  public static function excluir(PDO $c,int $u,int $o,int $e,int $v,int $id):void {
   $db=self::contexto($c,$u,$o,$e);
   self::transacao($db,function()use($db,$u,$e,$v,$id){self::bloquear($db,$e,$v);$s=$db->prepare('DELETE FROM vendas_itens WHERE empresa_id=? AND venda_id=? AND id=?');$s->execute([$e,$v,$id]);if($s->rowCount()!==1)throw new DomainException('Item inexistente.');Permissoes::auditar($db,$u,'vendas.item.excluir',json_encode([$e,$v,$id],JSON_THROW_ON_ERROR));});
