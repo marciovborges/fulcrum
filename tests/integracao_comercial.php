@@ -632,9 +632,18 @@ $cx::fechar($central,1,1,1,$segundaSessao,'0');
  $nega(fn()=>$cancel::executar($central,1,1,1,$vf,'Saldo acumulado insuficiente',$hoje));
  conferir($cx::conferir($central,1,1,1,$cxFracionado)['esperado']===10000,'Falha de devolucao fracionada preserva caixa');
  conferir($ras::consultar($central,1,1,1,$vf)['venda']['situacao']==='FINALIZADA','Falha preserva venda');
+ $q=$db->prepare('SELECT cancelado FROM titulos_financeiros WHERE empresa_id=1 AND id=?');$q->execute([$tf]);
+ conferir((int)$q->fetchColumn()===0,'Falha preserva titulo financeiro');
+ $q=$db->prepare('SELECT COUNT(*) FROM baixas_financeiras b JOIN parcelas_financeiras p ON p.empresa_id=b.empresa_id AND p.id=b.parcela_id WHERE p.empresa_id=1 AND p.titulo_id=? AND b.estorno_de IS NOT NULL');$q->execute([$tf]);
+ conferir((int)$q->fetchColumn()===0,'Falha nao produz estornos financeiros parciais');
+
  $cx::movimentar($central,1,1,1,$cxFracionado,'SUPRIMENTO','20.50','Completar devolucao',hash('sha256','completar-fracionada'),$contra);
  $cancel::executar($central,1,1,1,$vf,'Devolucao fracionada',$hoje);
  conferir($cx::conferir($central,1,1,1,$cxFracionado)['esperado']===0,'Devolucao fracionada integral');
+ $q=$db->prepare('SELECT cancelado FROM titulos_financeiros WHERE empresa_id=1 AND id=?');$q->execute([$tf]);
+ conferir((int)$q->fetchColumn()===1,'Devolucao cancela titulo financeiro');
+ $q=$db->prepare('SELECT COUNT(*) FROM baixas_financeiras b JOIN parcelas_financeiras p ON p.empresa_id=b.empresa_id AND p.id=b.parcela_id WHERE p.empresa_id=1 AND p.titulo_id=? AND b.estorno_de IS NOT NULL');$q->execute([$tf]);
+ conferir((int)$q->fetchColumn()===2,'Devolucao estorna ambos os recebimentos');
  $cx::fechar($central,1,1,1,$cxFracionado,'0');
 
 $vi=$ras::criar($central,1,1,1,null,'PDV',hash('sha256','identificar-cliente-ci'));
