@@ -26,3 +26,16 @@ A retirada da importação foi solicitada pelo responsável pelo projeto. O indi
 
 ## Consolidação do PDV — 01/12/2026
 Referência validada: 4c24724, 465 commits, CI 46566792791 aprovada. Implementados carrinho, identificação opcional, leitura de código, pagamentos mistos, troco, sessões de caixa, devoluções, parâmetros por empresa e comprovantes não fiscais. A CI não substitui teste de navegador ou equipamento. Antes do aceite, verificar leitor, impressão A4/58/80, atalhos, permissões, isolamento, pagamentos e cancelamentos, inclusive após fechamento de caixa. Manter a PR aberta e a barreira de migrações de produção. Próxima frente: consolidar administração e Proventus, revisar segurança, backup e restauração, e preparar candidato de homologação. Cartões de consumidor anônimo e emissão fiscal não devem ser anunciados como disponíveis.
+
+## Plano acelerado — 01/12/2026
+Base consultada: d3979529d0384eaf31c52111232d6de8a5274bef; PR #1 com 505 commits; CI 705 (46570742889) concluída com sucesso.
+
+Executar blocos maiores, sem ampliar escopo:
+- A: administração, permissões e Proventus; validar provisionamento, revogação, usuário master e isolamento.
+- B: consolidar catálogo, estoque, vendas e PDV; validar transações, estornos, pagamentos e caixa.
+- C: revisar autorização direta, concorrência, auditoria e integração entre módulos.
+- D: regressão, documentação atualizada, backup e restauração isolada.
+- E: homologação funcional e operacional na infraestrutura alvo, incluindo equipamentos do PDV.
+- F: fixar SHA candidato, confirmar CI, registrar aceite e integrar PR. Publicação é etapa separada.
+
+Estimativa gerencial preliminar: 90%; não representa medição automática ou aceite. Metas indicativas A–F: 93%, 95%, 97%, 98%, 99%, 100%. Não contabilizar documentação isolada como conclusão funcional. Importação e offline permanecem fora do escopo. Não executar DDL ou deploy em produção nesta etapa.
