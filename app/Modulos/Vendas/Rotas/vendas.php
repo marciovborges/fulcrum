@@ -18,8 +18,16 @@ $r->adicionar('GET','/vendas',static function():void{
  $h.='</select></label><button>Selecionar</button></form>';
  $form=static fn($acao)=>'<form method="post" action="/vendas"><input type="hidden" name="csrf" value="'.$esc(ProtecaoCsrf::token()).'"><input type="hidden" name="empresa" value="'.$e.'"><input type="hidden" name="venda" value="'.$v.'"><input type="hidden" name="acao" value="'.$acao.'">';
  if(isset($_SESSION['mensagem_vendas'])){$h.='<p>'.$esc($_SESSION['mensagem_vendas']).'</p>';unset($_SESSION['mensagem_vendas']);}
+ $seletor=static function(string $campo,string $rotulo,string $sql,array $args)use($db,$esc):string{
+ $s=$db->prepare($sql);$s->execute($args);
+ $html='<label>'.$esc($rotulo).'<select name="'.$esc($campo).'" required><option value="">Selecione</option>';
+ foreach($s->fetchAll(PDO::FETCH_ASSOC) as $x)$html.='<option value="'.(int)$x['id'].'">'.$esc($x['nome']).' (#'.(int)$x['id'].')</option>';
+ return $html.'</select></label>';
+ };
  if(!$v){
- $h.=$form('criar').'<input type="hidden" name="chave" value="'.bin2hex(random_bytes(32)).'"><label>Código do cliente<input name="cliente" type="number" min="1" required></label><button>Nova venda a prazo</button></form>';
+ $buscaCliente=$_GET['cliente_busca']??'';if(!is_string($buscaCliente)||mb_strlen($buscaCliente)>180)throw new DomainException('Pesquisa inválida.');
+ $h.='<form method="get"><input type="hidden" name="empresa" value="'.$e.'"><label>Pesquisar cliente<input name="cliente_busca" maxlength="180" value="'.$esc($buscaCliente).'"></label><button>Pesquisar</button></form>';
+ $h.=$form('criar').'<input type="hidden" name="chave" value="'.bin2hex(random_bytes(32)).'">'.$seletor('cliente','Cliente','SELECT id,nome FROM pessoas WHERE empresa_id=? AND ativa=1 AND cliente=1 AND (LOCATE(?,nome)>0 OR ?=\'\') ORDER BY nome,id LIMIT 100',[$e,$buscaCliente,$buscaCliente]).'<button>Nova venda a prazo</button></form>';
  foreach(['RASCUNHO','FINALIZADA','CANCELADA'] as $situacao){$h.='<h3>'.$situacao.'</h3><ul>';foreach(Rascunhos::listar($c,$u,$o,$e,$situacao) as $x)$h.='<li><a href="/vendas?empresa='.$e.'&amp;venda='.(int)$x['id'].'">Venda '.(int)$x['id'].' — '.$esc($x['cliente']??'Sem cliente').'</a></li>';$h.='</ul>';}
  }else{
  $dados=Rascunhos::consultar($c,$u,$o,$e,$v);$aberta=$dados['venda']['situacao']==='RASCUNHO';
@@ -32,7 +40,7 @@ $r->adicionar('GET','/vendas',static function():void{
  $h.=$form('incluir').'<input type="hidden" name="tipo" value="'.$esc($tipo).'"><label>Item<select name="item" required><option value="">Selecione</option>';
  foreach(Catalogo::pesquisar($c,$u,$o,$e,$tipo,$termo) as $i)$h.='<option value="'.(int)$i['id'].'">'.$esc($i['nome']).' — R$ '.$esc($i['preco']).'</option>';
  $h.='</select></label><label>Quantidade<input name="quantidade" type="number" min="0.0001" step="0.0001" value="1" required></label><button>Incluir</button></form>';
- $h.=$form('finalizar').'<label>Código do local de estoque<input name="local" type="number" min="1" required></label><label>Código da categoria financeira<input name="categoria" type="number" min="1" required></label><label>Emissão<input name="emissao" type="date" required value="'.date('Y-m-d').'"></label><label>Vencimento<input name="vencimento" type="date" required></label><button>Finalizar a prazo</button></form>'.$form('cancelar').'<button>Cancelar rascunho</button></form>';
+ $h.=$form('finalizar').''.$seletor('local','Local de estoque','SELECT id,nome FROM estoque_locais WHERE empresa_id=? AND ativo=1 ORDER BY nome,id',[$e]).$seletor('categoria','Categoria financeira',"SELECT id,nome FROM categorias_financeiras WHERE empresa_id=? AND ativa=1 AND natureza='RECEITA' ORDER BY nome,id",[$e]).'<label>Emissão<input name="emissao" type="date" required value="'.date('Y-m-d').'"></label><label>Vencimento<input name="vencimento" type="date" required></label><button>Finalizar a prazo</button></form>'.$form('cancelar').'<button>Cancelar rascunho</button></form>';
  }}
  pagina('Vendas',$h);
  }catch(DomainException $x){http_response_code(400);pagina('Vendas','<p>'.htmlspecialchars($x->getMessage(),ENT_QUOTES,'UTF-8').'</p>');}
