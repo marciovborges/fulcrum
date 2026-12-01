@@ -18,6 +18,14 @@ final class ValoresContratuais {
         if($total>999999999999999)throw new DomainException('Total fora do limite.');
         return Calculo::decimal($total-Calculo::centavos($desconto));
     }
+    public static function percentual(string $subtotal,string $taxa):string {
+        if(!preg_match('/^[0-9]{1,3}(?:\.[0-9]{1,2})?$/D',$taxa))throw new DomainException('Percentual inválido.');
+        $p=Calculo::centavos($taxa);
+        if($p>10000)throw new DomainException('Percentual superior a 100%.');
+        $v=Calculo::centavos($subtotal);
+        $resultado=intdiv($v,10000)*$p+intdiv(($v%10000)*$p+5000,10000);
+        return Calculo::decimal($resultado);
+    }
     public static function parcelas(string $valor,int $numero,string $modo):array {
         $v=Calculo::centavos($valor);
         if($v<=0||$numero<1||$numero>600||!in_array($modo,['DIVIDIR','REPETIR'],true))throw new DomainException('Parcelamento inválido.');
