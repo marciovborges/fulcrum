@@ -18,10 +18,16 @@ $r->adicionar('GET','/cadastros/usuarios',static function():void{
    $ativo=(bool)$v['ativo']&&(bool)$v['identidade_ativa'];$h.='<tr><td>'.$e($v['nome']).'</td><td>'.$e($v['email']).'</td><td>'.($v['administrador']?'Master':'Operacional').'</td><td>'.($ativo?'Ativo':'Inativo').'</td><td>';
    if(!$v['administrador']&&$v['identidade_ativa'])$h.='<form method="post" action="/cadastros/usuarios"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="acao" value="estado"><input type="hidden" name="id" value="'.(int)$v['id'].'"><input type="hidden" name="ativo" value="'.($ativo?'0':'1').'"><button'.(!$ativo&&$lim['disponiveis']===0?' disabled':'').'>'.($ativo?'Inativar':'Reativar').'</button></form>';
    if(!$v['administrador']&&$ativo)$h.=' <a href="/cadastros/usuarios?configurar='.(int)$v['id'].'">Empresas e perfis</a>';
+   if(!$v['administrador'])$h.=' <a href="/cadastros/usuarios?editar='.(int)$v['id'].'">Editar</a>';
    $h.='</td></tr>';
   }
   $h.='</tbody></table></div>';if(count($lista)===100)$h.='<a href="/cadastros/usuarios?apos='.(int)end($lista)['id'].'">Próxima página</a>';
   $h.='</section>';
+  if(isset($_GET['editar'])){
+   $id=filter_var($_GET['editar'],FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);if(!$id)throw new DomainException('Usuário inválido.');
+   $q=$c->prepare('SELECT u.nome,u.email FROM usuarios u JOIN usuarios_organizacoes v ON v.usuario_id=u.id WHERE u.id=? AND v.organizacao_id=? AND v.administrador=0 AND u.administrador_plataforma=0');$q->execute([$id,$o]);$v=$q->fetch(PDO::FETCH_ASSOC);if(!$v)throw new DomainException('Usuário indisponível.');
+   $h.='<section class="painel"><h2>Editar usuário</h2><form method="post" action="/cadastros/usuarios"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="acao" value="editar"><input type="hidden" name="id" value="'.$id.'"><label>Nome<input name="nome" required maxlength="180" value="'.$e($v['nome']).'"></label><label>E-mail<input name="email" type="email" required maxlength="190" value="'.$e($v['email']).'"></label><button>Salvar alterações</button></form></section>';
+  }
   if(isset($_GET['configurar'])){
    $alvo=filter_var($_GET['configurar'],FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
    $q=$c->prepare('SELECT u.nome FROM usuarios_organizacoes v JOIN usuarios u ON u.id=v.usuario_id WHERE v.organizacao_id=? AND v.usuario_id=? AND v.ativo=1 AND v.administrador=0 AND u.ativo=1');$q->execute([$o,$alvo]);$nome=$q->fetchColumn();if(!$nome)throw new DomainException('Usuário indisponível.');
@@ -67,6 +73,10 @@ $r->adicionar('POST','/cadastros/usuarios',static function():void{
   if(($_POST['acao']??null)==='criar'){
    foreach(['nome','email','senha'] as $k)if(!is_string($_POST[$k]??null))throw new DomainException('Dados inválidos.');
    UsuariosMaster::criar($c,$u,$o,$_POST['nome'],$_POST['email'],$_POST['senha']);
+  }elseif(($_POST['acao']??null)==='editar'){
+   $id=filter_var($_POST['id']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+   if(!$id||!is_string($_POST['nome']??null)||!is_string($_POST['email']??null))throw new DomainException('Dados inválidos.');
+   UsuariosMaster::editar($c,$u,$o,$id,$_POST['nome'],$_POST['email']);
   }elseif(($_POST['acao']??null)==='estado'){
    $id=filter_var($_POST['id']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);if(!$id||!in_array($_POST['ativo']??null,['0','1'],true))throw new DomainException('Dados inválidos.');
    UsuariosMaster::alterarEstado($c,$u,$o,$id,$_POST['ativo']==='1');
