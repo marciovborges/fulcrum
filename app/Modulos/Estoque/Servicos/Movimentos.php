@@ -16,6 +16,17 @@ final class Movimentos {
         $db->beginTransaction();
         try{
             self::reservarOperacao($db,$empresa,$u,$chave);
+            $id=self::registrarNaTransacao($db,$u,$empresa,$produto,$local,$tipo,$quantidade,$motivo);
+            $db->commit();return $id;
+        }catch(\Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
+    }
+    // Uso interno: autorização e controle de commit/rollback pertencem ao chamador.
+    public static function registrarNaTransacao(PDO $db,int $u,int $empresa,int $produto,int $local,string $tipo,string $quantidade,string $motivo):int {
+        if(!$db->inTransaction())throw new \LogicException('Transação obrigatória.');
+        if(!in_array($tipo,['ENTRADA','SAIDA','AJUSTE_ENTRADA','AJUSTE_SAIDA'],true))throw new DomainException('Tipo de movimento inválido.');
+        $motivo=trim($motivo);
+        if($motivo===''||mb_strlen($motivo)>250||PoliticaSaldo::unidades($quantidade)<=0)throw new DomainException('Quantidade ou motivo inválido.');
+        $quantidade=PoliticaSaldo::decimal(PoliticaSaldo::unidades($quantidade));
             // Mesma trava da configuração de saldo negativo.
             $s=$db->prepare('SELECT id FROM empresas WHERE id=? AND ativa=1 FOR UPDATE');$s->execute([$empresa]);
             if(!$s->fetchColumn())throw new DomainException('Empresa indisponível.');
@@ -31,8 +42,7 @@ final class Movimentos {
             $db->prepare('INSERT INTO estoque_movimentos(empresa_id,produto_id,local_id,tipo,quantidade,usuario_id,motivo) VALUES(?,?,?,?,?,?,?)')->execute([$empresa,$produto,$local,$tipo,$quantidade,$u,$motivo]);
             $id=(int)$db->lastInsertId();
             Permissoes::auditar($db,$u,'estoque.movimentar','movimento='.$id.' empresa='.$empresa.' produto='.$produto.' local='.$local.' saldo='.$anterior.'->'.$novo);
-            $db->commit();return $id;
-        }catch(\Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
+        return $id;
     }
     public static function transferir(PDO $central,int $u,int $org,int $empresa,int $produto,int $origem,int $destino,string $quantidade,string $motivo,?int $empresaDestino=null,?string $chave=null): array {
         $empresaDestino??=$empresa;
