@@ -54,3 +54,21 @@ A4 possui tamanho de página explícito. Para térmicas, selecionar papel de 58 
 ## Complemento E13 — validação do pacote operacional
 
 CI 822, execução 46584325199, commit 37a117ed286807744959e0d2e81c6a2a3721a47b: 15 cenários aprovados (um pacote válido e 14 inválidos). O script scripts/backup_validar.sh é chamado antes da publicação e da cifragem. Executar em homologação com bash scripts/backup_validar.sh /caminho/do/pacote, sem extrair ou modificar o pacote. A listagem TAR e os hashes não autenticam a origem nem garantem extração segura; recuperar somente pacote de origem confiável em ambiente isolado, conferir caminhos e tipos de entradas antes de extrair, nunca como root. Confirmar recuperação de ambos os aplicativos e bancos, incluindo configuração do Proventus, que não integra automaticamente o TAR de arquivos do Fulcrum. Registrar evidência sem segredos. A aprovação da CI não autoriza ativar cron, apagar backups ou implantar em produção.
+
+## Execução consolidada na Hostinger — E01
+
+Referências de código aprovadas: Fulcrum 327a51b69106ba28874d0917d7e0fad4213caef9 (CI 835, execução 46585282832); Proventus 54e6feb8c05edcbc097d1a0bf1696720782924cc (CI 94, execução 46584820695). A CI 835 confirma 15 cenários de backup, 10 de configuração e 6 de orquestração. Os dois últimos conjuntos usam fixtures, não instalações reais.
+
+1. Identificar diretórios privados de homologação dos dois aplicativos, separados da produção, e confirmar os SHAs com git -C DIRETORIO rev-parse HEAD quando houver checkout Git. Não atualizar instalações existentes automaticamente.
+2. Confirmar PHP CLI 8.2+, dependências e configuração isolada. Usar bancos de teste e organização já registrada para E01; a organização nova do E02 será criada posteriormente. Não copiar segredos para logs ou conversas.
+3. Executar, substituindo os três parâmetros pelos valores reais:
+
+```sh
+sh /CAMINHO/FULCRUM/scripts/homologacao_diagnostico.sh /CAMINHO/FULCRUM /CAMINHO/PROVENTUS ID_ORGANIZACAO
+printf 'Codigo de saida: %s\n' "$?"
+```
+
+O diagnóstico não aplica migrações. Código 0 indica verificações aprovadas, 1 indica falha, 2 indica parâmetros inválidos. Se houver falha, registrar apenas os nomes e resultados das verificações e interromper o avanço. Não contornar controles de migração. A comparação de configuração usa o ambiente CLI efetivo e não comprova identidade física do servidor nem configuração do PHP web; confirmar ambos na hospedagem. Usuários SQL podem ser distintos.
+4. Após E01 aprovado, executar E02–E13 na ordem da matriz, com dados fictícios e evidências. Não publicar nem integrar branches antes da aceitação.
+
+O desenvolvimento fica congelado para homologação, exceto correções justificadas por falhas verificadas. Importação, PDV offline e expansão de escopo permanecem fora da entrega.
