@@ -246,6 +246,7 @@ require $raiz.'/app/Modulos/Comercial/Rotas/contratos.php';
 require $raiz.'/app/Modulos/Financeiro/Rotas/documentos.php';
 require $raiz.'/app/Modulos/Financeiro/Rotas/fechamento.php';
 require $raiz.'/app/Modulos/Estoque/Rotas/consulta.php';
+require $raiz.'/app/Modulos/Vendas/Rotas/vendas.php';
 require $raiz.'/app/Modulos/Administracao/Rotas/usuarios.php';
 $r->adicionar('GET','/financeiro',static function():void{
     if(!Autenticacao::autenticado())ir('/login');
