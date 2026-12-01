@@ -181,12 +181,12 @@ echo "Integracao provisionamento OK\n";
  try{
   $db->exec('UPDATE usuarios_empresas SET ativo=1 WHERE usuario_id=96');
   $central->exec('UPDATE organizacoes SET ativa=0 WHERE id=1');
-  conferir(!$permissaoMaster::empresa($central,96,1,1,'financeiro.editar'),'Organizacao em provisionamento bloqueada');
+  try{$permissaoMaster::empresa($central,96,1,1,'financeiro.editar');throw new RuntimeException('Organizacao em provisionamento bloqueada: acesso indevido');}catch(DomainException $e){conferir($e->getMessage()==='Organização não autorizada.','Organizacao em provisionamento bloqueada');}
   $central->exec('UPDATE organizacoes SET ativa=1 WHERE id=1');
   conferir($permissaoMaster::empresa($central,96,1,1,'financeiro.editar'),'Primeiro acesso apos ativacao SaaS');
   conferir(!$permissaoMaster::empresa($central,96,1,2,'financeiro.editar'),'Primeiro acesso restrito a empresa inicial');
   $central->exec("UPDATE assinaturas SET estado='SUSPENSA' WHERE id=".$assinaturaInicial);
-  conferir(!$permissaoMaster::empresa($central,96,1,1,'financeiro.editar'),'Suspensao revoga acesso do master');
+  try{$permissaoMaster::empresa($central,96,1,1,'financeiro.editar');throw new RuntimeException('Suspensao revoga acesso do master: acesso indevido');}catch(DomainException $e){conferir($e->getMessage()==='Organização não autorizada.','Suspensao revoga acesso do master');}
   $central->exec("UPDATE assinaturas SET estado='ATIVA' WHERE id=".$assinaturaInicial);
   conferir($permissaoMaster::empresa($central,96,1,1,'financeiro.editar'),'Reativacao restabelece acesso autorizado');
  }finally{
