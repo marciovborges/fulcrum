@@ -700,12 +700,15 @@ echo "Integracao comercial: OK\n";
    $nega(fn()=>$limitesEmpresa::verificar($central,$db,2,'empresa'));
   }finally{$central->prepare('DELETE FROM assinaturas WHERE id=?')->execute([$duplicada]);}
   $nega(fn()=>$limitesEmpresa::verificar($central,$db,1,'empresa'));
-  // Banco de organização A: duas empresas ativas, plano temporário exclusivo de A.
+  // Banco de organização A: A, B e a empresa legada preservada pelas migrações.
+  conferir((int)$db->query('SELECT COUNT(*) FROM empresas WHERE ativa=1')->fetchColumn()===3,'Tres empresas ativas incluindo a legada');
   $central->exec("INSERT INTO assinaturas(organizacao_id,plano_id,inicio,estado) VALUES(1,99,CURRENT_DATE,'ATIVA')");
   $temporaria=(int)$central->lastInsertId();
   try{
    $nega(fn()=>$limitesEmpresa::verificar($central,$db,1,'empresa'));
    $central->exec('UPDATE planos SET limite_empresas=3 WHERE id=99');
+   $nega(fn()=>$limitesEmpresa::verificar($central,$db,1,'empresa'));
+   $central->exec('UPDATE planos SET limite_empresas=4 WHERE id=99');
    $limitesEmpresa::verificar($central,$db,1,'empresa');
   }finally{
    $central->exec('UPDATE planos SET limite_empresas=1 WHERE id=99');
