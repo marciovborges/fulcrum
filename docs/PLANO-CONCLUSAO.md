@@ -42,3 +42,6 @@ Estimativa gerencial preliminar: 90%; não representa medição automática ou a
 
 ## Encerramento da revisão principal do bloco B
 Referência 518268078c228bd0a90f99290a1e697b0bb69fc7, CI 744 (46576524108) aprovada. Regressões de sessão inferida, devolução fracionada, rollback financeiro e datas de referência dos indicadores aprovadas. Meta gerencial indicativa: 95%, sem aceite operacional. Bloco C: revisar autorização direta, sessões, revogação, concorrência e auditoria. Permanecem pendentes homologação de navegador/equipamentos, restauração isolada e aceite do candidato. Não executar deploy ou merge nesta etapa.
+
+## Encerramento da revisão principal do bloco C
+Fulcrum 091d2ea, CI 767 (46580570215); Proventus 5c63dea, CI 92 (46580585802), ambas aprovadas. Revisões de sessão, CSRF, revogação de seleção, identidade do banco, auditoria do painel e ordem de bloqueios; testes concorrentes de baixas e assinaturas aprovados. Meta gerencial indicativa 97%, não certificação de segurança nem teste de carga. Revisão operacional de permissões, navegador, equipamentos e restauração permanece obrigatória. Iniciar bloco D: integridade de backup, regressão e documentação. Sem merge, deploy ou DDL em produção.
