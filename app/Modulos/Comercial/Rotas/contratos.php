@@ -6,6 +6,20 @@ use Fulcrum\Nucleo\ProtecaoCsrf;
 use Fulcrum\Modulos\Comercial\Servicos\Contratos;
 use Fulcrum\Modulos\Comercial\Servicos\Cobrancas;
 use Fulcrum\Modulos\Financeiro\Servicos\CadastrosBasicos;
+$r->adicionar('GET','/comercial/contratos/catalogo',static function():void{
+ header('Content-Type: application/json; charset=UTF-8');
+ header('Cache-Control: no-store');
+ try{
+ if(!Autenticacao::autenticado()){http_response_code(401);echo '{"erro":"Sessão expirada."}';return;}
+ if(\Fulcrum\Nucleo\Ambiente::obter('ESTOQUE_HABILITADO','false')!=='true')throw new DomainException('Catálogo indisponível.');
+ $e=filter_var($_GET['empresa']??null,FILTER_VALIDATE_INT);
+ $termo=$_GET['termo']??'';
+ if(!$e||$e<1||!is_string($termo))throw new DomainException('Pesquisa inválida.');
+ $dados=\Fulcrum\Modulos\Estoque\Servicos\Servicos::pesquisarParaContrato(BancoDados::central(),(int)$_SESSION['usuario_id'],(int)($_SESSION['organizacao_id']??0),$e,$termo);
+ echo json_encode(array_map(static fn($v)=>['id'=>(int)$v['id'],'nome'=>$v['nome'],'codigo'=>$v['codigo_interno'],'unidade'=>$v['unidade_cobranca'],'preco'=>$v['preco']],$dados),JSON_THROW_ON_ERROR);
+ }catch(DomainException $x){http_response_code(403);echo '{"erro":"Pesquisa indisponível."}';}
+ catch(Throwable $x){http_response_code(500);echo '{"erro":"Falha na pesquisa."}';}
+});
 $r->adicionar('GET','/comercial/contratos',static function():void{
  if(!Autenticacao::autenticado())ir('/login');
  try{
@@ -131,7 +145,7 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  if(!is_string($termoServico))throw new DomainException('Pesquisa inválida.');
  $catalogo=\Fulcrum\Modulos\Estoque\Servicos\Servicos::pesquisarParaContrato($c,$u,$o,$e,$termoServico);
  $h.='<form method="get"><input type="hidden" name="secao" value="novo"><input type="hidden" name="empresa" value="'.$e.'"><label>Pesquisar catálogo antes de preencher o contrato<input name="busca_servico" maxlength="180" value="'.$esc($termoServico).'"></label><button>Pesquisar serviços</button><p>Até 100 resultados. Refine a pesquisa pelo nome ou código interno. A pesquisa recarrega o formulário.</p></form>';
- $itensHtml='<fieldset><legend>Serviços contratados (opcional)</legend><p>Selecione os serviços e informe os valores negociados. Quando houver itens, a mensalidade será calculada pelo servidor.</p>';
+ $itensHtml='<fieldset data-catalogo-contrato="'.$e.'"><legend>Serviços contratados (opcional)</legend><label>Pesquisar sem recarregar<input type="search" class="busca-catalogo-contrato" maxlength="180"></label><button type="button" class="pesquisar-catalogo-contrato">Pesquisar</button><p class="estado-catalogo-contrato" role="status"></p><p>Selecione os serviços e informe os valores negociados. Quando houver itens, a mensalidade será calculada pelo servidor.</p>';
  for($n=0;$n<10;$n++){
  $prefixo='linhas_servicos['.$n.']';
  $itensHtml.='<div><label>Serviço '.($n+1).'<select name="'.$prefixo.'[servico_id]"><option value="">Não utilizar</option>';
