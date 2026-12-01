@@ -550,8 +550,9 @@ $nega(fn()=>$cancel::executar($central,1,1,1,$vc2,'Saldo insuficiente',date('Y-m
 $cx::movimentar($central,1,1,1,$novoCaixa,'SUPRIMENTO','100.00','Fundo devolucao',hash('sha256','fundo-devolucao'),$contra);
 $cancel::executar($central,1,1,1,$vc2,'Devolucao posterior',date('Y-m-d'));
 conferir($cx::conferir($central,1,1,1,$novoCaixa)['esperado']===950,'Devolucao reduz apenas caixa atual');
-$s=$db->prepare('SELECT saldo_esperado,saldo_informado FROM vendas_caixas WHERE empresa_id=1 AND id=?');$s->execute([$caixa]);$hist=$s->fetch(PDO::FETCH_ASSOC);
+$s=$db->prepare('SELECT saldo_esperado,saldo_informado,demonstrativo_fechamento FROM vendas_caixas WHERE empresa_id=1 AND id=?');$s->execute([$caixa]);$hist=$s->fetch(PDO::FETCH_ASSOC);
 conferir($hist['saldo_esperado']==='250.50'&&$hist['saldo_informado']==='250.00','Fechamento original preservado');
+conferir(json_decode($hist['demonstrativo_fechamento'],true,512,JSON_THROW_ON_ERROR)===$fech,'Demonstrativo historico preservado');
 $nega(fn()=>$cancel::executar($central,1,1,1,$vc2,'Duplicada',date('Y-m-d')));
 echo "Integração vendas OK\n";
 // Perfis e exceções individuais em empresa autorizada.
