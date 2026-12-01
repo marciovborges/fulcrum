@@ -396,3 +396,26 @@ echo "Integracao comercial: OK\n";
  $master::alterarEstado($central,99,2,$operador,true);
  conferir($lim::consultar($central,2)['disponiveis']===0,'Reativacao ocupa vaga');
  echo "Integracao usuarios Master OK\n";
+
+ // Duas conexões independentes disputam a última vaga.
+ $master::alterarEstado($central,99,2,$operador,false);
+ $central->beginTransaction();
+ $central->query('SELECT id FROM organizacoes WHERE id=2 FOR UPDATE')->fetchColumn();
+ $processos=[];
+ try{
+  foreach(['1','2'] as $n){
+   $p=proc_open([PHP_BINARY,__DIR__.'/concorrencia_usuarios_worker.php',$n],[0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']],$pipes);
+   conferir(is_resource($p),'Inicio worker usuarios');
+   fclose($pipes[0]);$processos[]=[$p,$pipes];
+  }
+  usleep(500000);$central->commit();$resultados=[];
+  foreach($processos as [$p,$pipes]){
+   $saida=stream_get_contents($pipes[1]);$erro=stream_get_contents($pipes[2]);fclose($pipes[1]);fclose($pipes[2]);
+   conferir(proc_close($p)===0,'Worker usuarios: '.$erro);$resultados[]=trim($saida);
+  }
+  sort($resultados);
+  conferir($resultados===['CADASTRADO','LIMITE'],'Disputa pela ultima vaga');
+  conferir($lim::consultar($central,2)['utilizados']===2,'Limite preservado sob concorrencia');
+  $nega(fn()=>$master::alterarEstado($central,99,2,$operador,true));
+ }finally{if($central->inTransaction())$central->rollBack();}
+ echo "Concorrencia usuarios OK\n";
