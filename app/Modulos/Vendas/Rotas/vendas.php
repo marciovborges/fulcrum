@@ -76,6 +76,15 @@ $r->adicionar('GET','/vendas',static function():void{
  }
  $h.=$form('cancelar').'<button>Cancelar rascunho</button></form>';
  }
+ if($dados['venda']['situacao']==='FINALIZADA'){
+ $nomeEmpresa='';foreach($emp as $x)if((int)$x['id']===$e)$nomeEmpresa=$x['nome'];
+ $h.='<section id="comprovante-venda" class="comprovante-venda"><h2>'.$esc($nomeEmpresa).'</h2><h3>Comprovante comercial não fiscal</h3><p>Venda #'.$v.'</p><table><thead><tr><th>Item</th><th>Qtd.</th><th>Unitário</th><th>Desconto</th><th>Total</th></tr></thead><tbody>';
+ foreach($dados['itens'] as $i)$h.='<tr><td>'.$esc($i['descricao']).'</td><td>'.$esc($i['quantidade']).'</td><td>'.$esc($i['preco_unitario']).'</td><td>'.$esc($i['desconto']).'</td><td>'.$esc($i['total']).'</td></tr>';
+ $h.='</tbody></table><p><strong>Total: R$ '.$esc($dados['total']).'</strong></p>';
+ $q=$db->prepare('SELECT p.nome_forma,p.valor,p.valor_entregue,p.troco FROM vendas_pagamentos p WHERE p.empresa_id=? AND p.venda_id=? ORDER BY p.id');$q->execute([$e,$v]);
+ foreach($q->fetchAll(PDO::FETCH_ASSOC) as $p)$h.='<p>'.$esc($p['nome_forma']).': R$ '.$esc($p['valor']).($p['valor_entregue']!==null?' | Entregue: R$ '.$esc($p['valor_entregue']).' | Troco: R$ '.$esc($p['troco']):'').'</p>';
+ $h.='<p>Registro comercial. Não substitui documento fiscal nem comprova liquidação de parcelas.</p></section><button type="button" data-imprimir-venda>Imprimir comprovante</button>';
+ }
  if(!$aberta){
  $s=$db->prepare('SELECT p.nome_forma,p.modalidade,p.valor,p.valor_entregue,p.troco,f.vencimento,p.baixa_id FROM vendas_pagamentos p JOIN parcelas_financeiras f ON f.empresa_id=p.empresa_id AND f.id=p.parcela_id WHERE p.empresa_id=? AND p.venda_id=? ORDER BY p.id');$s->execute([$e,$v]);$historico=$s->fetchAll(PDO::FETCH_ASSOC);
  if($historico){
