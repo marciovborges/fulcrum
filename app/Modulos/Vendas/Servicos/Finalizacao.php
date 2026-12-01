@@ -1,0 +1,48 @@
+<?php
+declare(strict_types=1);
+namespace Fulcrum\Modulos\Vendas\Servicos;
+use PDO;
+use DomainException;
+use Fulcrum\Nucleo\Permissoes;
+use Fulcrum\Modulos\Financeiro\Servicos\{CadastrosBasicos,Titulos};
+use Fulcrum\Modulos\Estoque\Servicos\Movimentos;
+
+// Incremento interno: venda identificada a prazo, sem rota pública.
+final class Finalizacao {
+ public static function aPrazo(PDO $c,int $u,int $o,int $e,int $v,int $local,int $categoria,string $emissao,string $vencimento):int {
+  [$db,$empresas]=CadastrosBasicos::contexto($c,$u,$o,'vendas.editar');
+  if(!in_array($e,array_map('intval',array_column($empresas,'id')),true)
+   ||!Permissoes::empresa($c,$u,$o,$e,'financeiro.editar')
+   ||!Permissoes::empresa($c,$u,$o,$e,'estoque.movimentar'))throw new DomainException('Finalização não autorizada.');
+  $db->beginTransaction();
+  try {
+   $s=$db->prepare('SELECT id FROM empresas WHERE id=? AND ativa=1 FOR UPDATE');$s->execute([$e]);
+   if(!$s->fetchColumn())throw new DomainException('Empresa indisponível.');
+   $s=$db->prepare('SELECT * FROM vendas WHERE empresa_id=? AND id=? FOR UPDATE');$s->execute([$e,$v]);$venda=$s->fetch(PDO::FETCH_ASSOC);
+   if(!$venda||$venda['situacao']!=='RASCUNHO'||!$venda['pessoa_id'])throw new DomainException('Venda indisponível ou sem cliente.');
+   $s=$db->prepare('SELECT * FROM vendas_itens WHERE empresa_id=? AND venda_id=? ORDER BY produto_id,id FOR UPDATE');$s->execute([$e,$v]);$itens=$s->fetchAll(PDO::FETCH_ASSOC);
+   if(!$itens)throw new DomainException('Venda sem itens.');
+   $total=0;
+   foreach($itens as $i){
+    $valor=Calculo::item((string)$i['quantidade'],(string)$i['preco_unitario'],(string)$i['desconto']);
+    if($valor!==(string)$i['total'])throw new DomainException('Item inconsistente.');
+    $total+=Calculo::centavos($valor);
+    if($total>999999999999999)throw new DomainException('Total fora do limite.');
+    if($i['produto_id']!==null){
+     $s=$db->prepare('SELECT p.movimenta_estoque FROM estoque_produtos p JOIN estoque_produtos_empresas x ON x.produto_id=p.id WHERE x.empresa_id=? AND p.id=? AND p.ativo=1 FOR UPDATE');$s->execute([$e,$i['produto_id']]);$movimenta=$s->fetchColumn();
+     if($movimenta===false)throw new DomainException('Produto indisponível.');
+     if((int)$movimenta===1)Movimentos::registrarNaTransacao($db,$u,$e,(int)$i['produto_id'],$local,'SAIDA',(string)$i['quantidade'],'Venda '.$v);
+    }else{
+     $s=$db->prepare('SELECT id FROM estoque_servicos WHERE empresa_id=? AND id=? AND ativo=1 FOR UPDATE');$s->execute([$e,$i['servico_id']]);
+     if(!$s->fetchColumn())throw new DomainException('Serviço indisponível.');
+    }
+   }
+   $valor=Calculo::decimal($total);
+   $titulo=Titulos::inserirNaTransacao($db,$u,$e,['natureza'=>'RECEITA','descricao'=>'Venda '.$v,'documento'=>'VENDA-'.$v,'pessoa_id'=>(int)$venda['pessoa_id'],'categoria_id'=>$categoria,'valor'=>$valor,'data_emissao'=>$emissao,'data_competencia'=>$emissao],[['valor'=>$valor,'vencimento'=>$vencimento]]);
+   $s=$db->prepare("UPDATE vendas SET situacao='FINALIZADA' WHERE empresa_id=? AND id=? AND situacao='RASCUNHO'");$s->execute([$e,$v]);
+   if($s->rowCount()!==1)throw new DomainException('Venda alterada.');
+   Permissoes::auditar($db,$u,'vendas.finalizar',json_encode(['empresa'=>$e,'venda'=>$v,'titulo'=>$titulo,'total'=>$valor],JSON_THROW_ON_ERROR));
+   $db->commit();return $titulo;
+  }catch(\Throwable $x){if($db->inTransaction())$db->rollBack();throw $x;}
+ }
+}
