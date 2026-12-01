@@ -44,13 +44,13 @@ $r->adicionar('GET','/vendas',static function():void{
  $h.=$form('finalizar').''.$seletor('local','Local de estoque','SELECT id,nome FROM estoque_locais WHERE empresa_id=? AND ativo=1 ORDER BY nome,id',[$e]).$seletor('categoria','Categoria financeira',"SELECT id,nome FROM categorias_financeiras WHERE empresa_id=? AND ativa=1 AND natureza='RECEITA' ORDER BY nome,id",[$e]).'<label>Emissão<input name="emissao" type="date" required value="'.date('Y-m-d').'"></label><label>Vencimento<input name="vencimento" type="date" required></label><button>Finalizar a prazo</button></form>';
  $formas=FormasPagamento::listar($c,$u,$o,$e);
  if($formas){
- $h.=$form('finalizar_pagamentos').'<fieldset><legend>Finalizar com pagamentos</legend>'.$seletor('local','Local de estoque','SELECT id,nome FROM estoque_locais WHERE empresa_id=? AND ativo=1 ORDER BY nome,id',[$e]).$seletor('categoria','Categoria financeira',"SELECT id,nome FROM categorias_financeiras WHERE empresa_id=? AND ativa=1 AND natureza='RECEITA' ORDER BY nome,id",[$e]).'<label>Emissão<input name="emissao" type="date" required value="'.date('Y-m-d').'"></label><p>Preencha uma ou mais linhas. A soma deve corresponder ao total da venda. Para recebimento imediato, use a data de emissão.</p><table><thead><tr><th>Forma</th><th>Valor</th><th>Vencimento</th></tr></thead><tbody>';
+ $h.=$form('finalizar_pagamentos').'<fieldset data-pagamentos-venda="'.$esc($dados['total']).'"><legend>Finalizar com pagamentos</legend>'.$seletor('local','Local de estoque','SELECT id,nome FROM estoque_locais WHERE empresa_id=? AND ativo=1 ORDER BY nome,id',[$e]).$seletor('categoria','Categoria financeira',"SELECT id,nome FROM categorias_financeiras WHERE empresa_id=? AND ativa=1 AND natureza='RECEITA' ORDER BY nome,id",[$e]).'<label>Emissão<input name="emissao" type="date" required value="'.date('Y-m-d').'"></label><p>Preencha uma ou mais linhas. A soma deve corresponder ao total da venda. Para recebimento imediato, use a data de emissão.</p><table><thead><tr><th>Forma</th><th>Valor</th><th>Vencimento</th></tr></thead><tbody>';
  for($j=0;$j<10;$j++){
  $h.='<tr><td><select aria-label="Forma '.($j+1).'" name="pagamentos['.$j.'][forma_id]"><option value="">Selecione</option>';
- foreach($formas as $fp)$h.='<option value="'.(int)$fp['id'].'">'.$esc($fp['nome'].' — '.$fp['modalidade']).'</option>';
+ foreach($formas as $fp)$h.='<option data-modalidade="'.$esc($fp['modalidade']).'" value="'.(int)$fp['id'].'">'.$esc($fp['nome'].' — '.$fp['modalidade']).'</option>';
  $h.='</select></td><td><input aria-label="Valor '.($j+1).'" name="pagamentos['.$j.'][valor]" type="number" min="0.01" step="0.01"></td><td><input aria-label="Vencimento '.($j+1).'" name="pagamentos['.$j.'][vencimento]" type="date"></td></tr>';
  }
- $h.='</tbody></table><button>Finalizar com pagamentos</button></fieldset></form>';
+ $h.='</tbody></table><p role="status" aria-live="polite" data-resumo-pagamentos></p><button data-confirmar-pagamentos>Finalizar com pagamentos</button></fieldset></form>';
  }
  }
  $h.=$form('cancelar').'<button>Cancelar rascunho</button></form>';
