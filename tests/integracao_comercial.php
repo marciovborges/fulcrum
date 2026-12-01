@@ -583,6 +583,16 @@ conferir($final::comPagamentos($central,1,1,1,$ve,1,1,$hoje,$pe,$segundaSessao)=
 $nega(fn()=>$final::comPagamentos($central,1,1,1,$ve,1,1,$hoje,$pe,$novoCaixa));
 $cancel::executar($central,1,1,1,$ve,'Cancelar PIX',$hoje);
 $cx::fechar($central,1,1,1,$segundaSessao,'0');
+$vi=$ras::criar($central,1,1,1,null,'PDV',hash('sha256','identificar-cliente-ci'));
+$ras::incluir($central,1,1,1,$vi,'SERVICO',$idServico,'1');
+$ras::identificarCliente($central,1,1,1,$vi,1);
+conferir((int)$ras::consultar($central,1,1,1,$vi)['venda']['pessoa_id']===1,'Consumidor identificado');
+$nega(fn()=>$ras::identificarCliente($central,1,1,1,$vi,999999));
+$ras::identificarCliente($central,1,1,1,$vi,null);
+$di=$ras::consultar($central,1,1,1,$vi);
+conferir($di['venda']['pessoa_id']===null&&$di['total']==='120.50','Remocao preserva carrinho');
+$ras::cancelar($central,1,1,1,$vi);
+$nega(fn()=>$ras::identificarCliente($central,1,1,1,$vi,1));
 echo "Integração vendas OK\n";
 // Perfis e exceções individuais em empresa autorizada.
 $central->exec("INSERT INTO usuarios(id,nome,email,senha_hash) VALUES(98,'Master perfis','master98@example.invalid','teste')");
