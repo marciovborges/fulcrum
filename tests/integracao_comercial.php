@@ -471,6 +471,8 @@ $nega(fn()=>$final::comPagamentos($central,1,1,1,$vm,1,1,'2099-01-01',$err));
 $nega(fn()=>$final::aPrazo($central,1,1,1,$vm,1,1,'2099-01-01','2099-02-01'));
 $s=$db->prepare('SELECT p.valor,p.valor_entregue,p.troco,p.modalidade,p.baixa_id,f.titulo_id,b.principal FROM vendas_pagamentos p JOIN parcelas_financeiras f ON f.empresa_id=p.empresa_id AND f.id=p.parcela_id LEFT JOIN baixas_financeiras b ON b.empresa_id=p.empresa_id AND b.id=p.baixa_id WHERE p.empresa_id=1 AND p.venda_id=? ORDER BY p.id');$s->execute([$vm]);$ps=$s->fetchAll(PDO::FETCH_ASSOC);
 conferir(count($ps)===2&&$ps[0]['principal']==='45.50'&&$ps[0]['valor_entregue']==='50.00'&&$ps[0]['troco']==='4.50'&&$ps[1]['baixa_id']===null&&$ps[1]['valor']==='100.00'&&(int)$ps[0]['titulo_id']===$tm&&(int)$ps[1]['titulo_id']===$tm,'Recebimento imediato e parcela futura vinculados');
+$s=$db->prepare('SELECT parcela_id FROM vendas_pagamentos WHERE empresa_id=1 AND baixa_id=?');$s->execute([$ps[0]['baixa_id']]);$parcelaVenda=(int)$s->fetchColumn();
+$nega(fn()=>\Fulcrum\Modulos\Financeiro\Servicos\Baixas::registrar($central,1,1,1,$parcelaVenda,['data_baixa'=>'2099-01-02'],(int)$ps[0]['baixa_id']));
 $div=$pg;$div[0]['valor_entregue']='51.00';
 $nega(fn()=>$final::comPagamentos($central,1,1,1,$vm,1,1,'2099-01-01',$div));
 $nega(fn()=>$cancel::executar($central,1,1,1,$vm,'Venda paga'));
