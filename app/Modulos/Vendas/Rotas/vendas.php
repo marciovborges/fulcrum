@@ -55,6 +55,14 @@ $r->adicionar('GET','/vendas',static function():void{
  }
  $h.=$form('cancelar').'<button>Cancelar rascunho</button></form>';
  }
+ if(!$aberta){
+ $s=$db->prepare('SELECT p.nome_forma,p.modalidade,p.valor,p.valor_entregue,p.troco,f.vencimento,p.baixa_id FROM vendas_pagamentos p JOIN parcelas_financeiras f ON f.empresa_id=p.empresa_id AND f.id=p.parcela_id WHERE p.empresa_id=? AND p.venda_id=? ORDER BY p.id');$s->execute([$e,$v]);$historico=$s->fetchAll(PDO::FETCH_ASSOC);
+ if($historico){
+ $h.='<h3>Pagamentos originais</h3><table><thead><tr><th>Forma</th><th>Valor</th><th>Entregue</th><th>Troco</th><th>Vencimento</th></tr></thead><tbody>';
+ foreach($historico as $p)$h.='<tr><td>'.$esc($p['nome_forma']).'</td><td>'.$esc($p['valor']).'</td><td>'.$esc($p['valor_entregue']??'—').'</td><td>'.$esc($p['troco']).'</td><td>'.$esc($p['vencimento']).'</td></tr>';
+ $h.='</tbody></table><p>Histórico original da venda; consulte o Financeiro para a situação atual dos recebimentos.</p>';
+ }
+ }
  if($dados['venda']['situacao']==='FINALIZADA'&&\Fulcrum\Nucleo\Permissoes::empresa($c,$u,$o,$e,'financeiro.editar')&&\Fulcrum\Nucleo\Permissoes::empresa($c,$u,$o,$e,'estoque.movimentar')){
  $h.=$form('cancelar_finalizada').'<fieldset><legend>Cancelar venda finalizada</legend><p>O estoque será recomposto e o título financeiro cancelado. Recebimentos originais da venda exigem confirmação de devolução; baixas avulsas exigem tratamento específico.</p><label><input type="checkbox" name="devolucao" value="1"> Confirmo que os recebimentos originais foram devolvidos ao cliente</label><label>Data da devolução<input type="date" name="data_estorno" value="'.date('Y-m-d').'"></label><label>Motivo<textarea name="motivo" maxlength="200" required></textarea></label><label><input type="checkbox" name="confirmar" value="1" required> Confirmo o cancelamento desta venda</label><button>Confirmar cancelamento</button></fieldset></form>';
  }
