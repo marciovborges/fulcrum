@@ -615,12 +615,14 @@ $nega(fn()=>$perfisOp::salvar($central,98,1,$perfilTeste,'Invalido',['plataforma
 putenv('PERMISSOES_INDIVIDUAIS_HABILITADAS=true');
 try{
  conferir($perm::empresa($central,1,1,1,'financeiro.consultar'),'Permissao herdada');
- $individual::salvar($central,98,1,1,1,['financeiro.consultar'=>'NEGAR','financeiro.editar'=>'PERMITIR']);
+ $individual::salvar($central,98,1,1,1,['financeiro.consultar'=>'NEGAR','financeiro.editar'=>'PERMITIR','comercial.cobrar'=>'NEGAR']);
+ conferir(!$perm::empresa($central,1,1,1,'comercial.cobrar'),'Negacao individual de cobranca');
  conferir(!$perm::empresa($central,1,1,1,'financeiro.consultar'),'Negacao prevalece');
  conferir($perm::empresa($central,1,1,1,'financeiro.editar'),'Permissao individual');
  conferir(!$perm::empresa($central,1,1,2,'financeiro.editar'),'Excecao isolada por empresa');
  $nega(fn()=>$individual::salvar($central,1,1,1,1,['financeiro.consultar'=>'PERMITIR']));
- $individual::salvar($central,98,1,1,1,['financeiro.consultar'=>'HERDAR','financeiro.editar'=>'HERDAR']);
+ $individual::salvar($central,98,1,1,1,['financeiro.consultar'=>'HERDAR','financeiro.editar'=>'HERDAR','comercial.cobrar'=>'HERDAR']);
+ conferir($perm::empresa($central,1,1,1,'comercial.cobrar'),'Restauracao de cobranca herdada');
  conferir($perm::empresa($central,1,1,1,'financeiro.consultar'),'Restauracao da heranca');
 }finally{putenv('PERMISSOES_INDIVIDUAIS_HABILITADAS=false');}
 echo "Integracao perfis e permissoes OK\n";
