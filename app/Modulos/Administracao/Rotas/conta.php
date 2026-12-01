@@ -7,7 +7,10 @@ $r->adicionar('GET','/minha-conta',static function():void{
  $csrf='<input type="hidden" name="csrf" value="'.ProtecaoCsrf::token().'">';
  $senha='<label>Senha atual<input type="password" name="senha" autocomplete="current-password" required></label>';
  $codigo='<label>Código autenticador<input name="codigo" inputmode="numeric" maxlength="6" required></label>';
- $h='<section class="painel"><h2>Alterar senha</h2><form method="post">'.$csrf.'<input type="hidden" name="acao" value="senha">'.$senha.($m?$codigo:'').'<label>Nova senha<input type="password" name="nova" minlength="12" autocomplete="new-password" required></label><label>Confirme<input type="password" name="confirmacao" required></label><button>Alterar senha</button></form></section>';
+ $q=$db->prepare('SELECT nome,email FROM usuarios WHERE id=? AND ativo=1');$q->execute([$_SESSION['usuario_id']]);$dados=$q->fetch(PDO::FETCH_ASSOC);if(!$dados){ir('/login');return;}
+ $e=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
+ $h='<section class="painel"><h2>Dados pessoais</h2><form method="post">'.$csrf.'<input type="hidden" name="acao" value="dados"><label>Nome<input name="nome" maxlength="180" required value="'.$e($dados['nome']).'"></label><label>E-mail<input name="email" type="email" maxlength="190" required value="'.$e($dados['email']).'"></label>'.$senha.($m?$codigo:'').'<p>Após salvar, entre novamente com seus dados atualizados.</p><button>Salvar dados pessoais</button></form></section>';
+ $h.='<section class="painel"><h2>Alterar senha</h2><form method="post">'.$csrf.'<input type="hidden" name="acao" value="senha">'.$senha.($m?$codigo:'').'<label>Nova senha<input type="password" name="nova" minlength="12" autocomplete="new-password" required></label><label>Confirme<input type="password" name="confirmacao" required></label><button>Alterar senha</button></form></section>';
  $h.='<section class="painel"><h2>Autenticação multifator</h2>';
  if($m)$h.='<p>Ativa</p><form method="post">'.$csrf.'<input type="hidden" name="acao" value="desativar">'.$senha.$codigo.'<button>Desativar MFA</button></form>';
  elseif(Ambiente::obter('MFA_HABILITADA','false')==='true'){
@@ -30,7 +33,7 @@ $r->adicionar('POST','/minha-conta',static function():void{
    if(Ambiente::obter('MFA_HABILITADA','false')!=='true'||!is_array($p)||$p['expira']<time())throw new DomainException('Cadastro expirado.');
    $s=CofreMfa::decifrar($p['segredo'],$id);
   }
-  $codigos=MinhaConta::executar($db,$id,$_SESSION['versao_sessao'],$acao,$v('senha'),trim($v('codigo')),$v('nova'),$s);
+  $codigos=MinhaConta::executar($db,$id,$_SESSION['versao_sessao'],$acao,$v('senha'),trim($v('codigo')),$v('nova'),$s,$v('nome'),$v('email'));
   Sessao::encerrar();
   if(!$codigos)ir('/login');
   pagina('Guarde seus códigos de recuperação','<p>Exibidos somente agora. Guarde em local seguro.</p><pre>'.implode("\n",$codigos).'</pre><a href="/login">Entrar novamente</a>');
