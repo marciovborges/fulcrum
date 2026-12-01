@@ -103,6 +103,18 @@ $db->exec("INSERT INTO perfis(id,nome) VALUES(1,'Comercial e financeiro'),(2,'So
 $db->exec("INSERT INTO perfis_permissoes VALUES(1,'comercial.consultar'),(1,'comercial.cobrar'),(1,'financeiro.consultar'),(1,'financeiro.editar'),(2,'comercial.consultar')");
 $db->exec("INSERT INTO usuarios_empresas_perfis VALUES(1,1,1),(1,2,2)");
 foreach(['HOST'=>'127.0.0.1','PORTA'=>'3306','NOME'=>'fulcrum_ci_organizacao','USUARIO'=>'root','SENHA'=>'fulcrum_ci_local'] as $k=>$v)putenv('DB_ORG_1_'.$k.'='.$v);
+$provisionamento=\Fulcrum\Modulos\Administracao\Servicos\Provisionamento::class;
+$central->exec("INSERT INTO usuarios(id,nome,email,senha_hash,administrador_plataforma) VALUES(97,'Plataforma CI','plataforma97@example.invalid','teste',1)");
+try{$provisionamento::verificar($central,1,1);throw new RuntimeException('Provisionamento sem autorizacao');}catch(DomainException $e){}
+$diagnostico=$provisionamento::verificar($central,97,1);
+conferir($diagnostico['diagnostico']==='ESTRUTURA_BASE_OK'&&$diagnostico['faltantes']===[],'Provisionamento base');
+$db->exec('UPDATE identidade_organizacao SET organizacao_id=2');
+try{conferir($provisionamento::verificar($central,97,1)['diagnostico']==='IDENTIDADE_INVALIDA','Identidade incompatível');}
+finally{$db->exec('UPDATE identidade_organizacao SET organizacao_id=1');}
+putenv('DB_ORG_1_NOME=fulcrum_ci_banco_inexistente');
+try{conferir($provisionamento::verificar($central,97,1)['diagnostico']==='CONEXAO_INDISPONIVEL','Banco indisponível');}
+finally{putenv('DB_ORG_1_NOME=fulcrum_ci_organizacao');}
+echo "Integracao provisionamento OK\n";
 $_SESSION=['empresas_ids'=>[1,2]];
 $ctx=\Fulcrum\Modulos\Financeiro\Servicos\CadastrosBasicos::class;
 [, $com]=$ctx::contexto($central,1,1,'comercial.consultar');
