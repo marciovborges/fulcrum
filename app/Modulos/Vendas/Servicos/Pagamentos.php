@@ -24,7 +24,13 @@ final class Pagamentos {
    $imediato=in_array($f['modalidade'],['DINHEIRO','PIX','TRANSFERENCIA'],true);
    if($imediato&&($data!==$emissao||!$f['conta_id']))throw new DomainException('Recebimento imediato inválido.');
    if($f['conta_id']!==null){$q=$db->prepare('SELECT id FROM contas_financeiras WHERE empresa_id=? AND id=? AND ativa=1 FOR UPDATE');$q->execute([$empresa,$f['conta_id']]);if(!$q->fetchColumn())throw new DomainException('Conta indisponível.');}
-   $ret[]=['forma_id'=>(int)$f['id'],'nome'=>$f['nome'],'modalidade'=>$f['modalidade'],'conta_id'=>$f['conta_id']===null?null:(int)$f['conta_id'],'valor'=>Calculo::decimal($v),'vencimento'=>$data,'imediato'=>$imediato];
+   $entregue=$d['valor_entregue']??null;$troco=0;
+   if($entregue!==null&&$entregue!==''){
+    if($f['modalidade']!=='DINHEIRO'||!is_string($entregue))throw new DomainException('Valor entregue permitido somente em dinheiro.');
+    $entregue=Calculo::centavos($entregue);if($entregue<$v)throw new DomainException('Dinheiro insuficiente.');
+    $troco=$entregue-$v;$entregue=Calculo::decimal($entregue);
+   }else $entregue=null;
+   $ret[]=['forma_id'=>(int)$f['id'],'nome'=>$f['nome'],'modalidade'=>$f['modalidade'],'conta_id'=>$f['conta_id']===null?null:(int)$f['conta_id'],'valor'=>Calculo::decimal($v),'vencimento'=>$data,'imediato'=>$imediato,'valor_entregue'=>$entregue,'troco'=>Calculo::decimal($troco)];
   }
   if($soma!==Calculo::centavos($total))throw new DomainException('Pagamentos não correspondem ao total.');
   return $ret;
@@ -38,7 +44,7 @@ final class Pagamentos {
   foreach(array_values($pagamentos) as $i=>$p){
    $par=$parcelas[$i];if((string)$par['valor']!==$p['valor']||$par['vencimento']!==$p['vencimento'])throw new DomainException('Parcela incompatível.');
    $baixa=null;if($p['imediato'])$baixa=Baixas::registrarNaTransacao($db,$u,$empresa,(int)$par['id'],['conta_id'=>$p['conta_id'],'principal'=>$p['valor'],'data_baixa'=>$p['vencimento']]);
-   $db->prepare('INSERT INTO vendas_pagamentos(empresa_id,venda_id,forma_id,nome_forma,modalidade,conta_id,parcela_id,baixa_id,valor) VALUES(?,?,?,?,?,?,?,?,?)')->execute([$empresa,$venda,$p['forma_id'],$p['nome'],$p['modalidade'],$p['conta_id'],$par['id'],$baixa,$p['valor']]);
+   $db->prepare('INSERT INTO vendas_pagamentos(empresa_id,venda_id,forma_id,nome_forma,modalidade,conta_id,parcela_id,baixa_id,valor,valor_entregue,troco) VALUES(?,?,?,?,?,?,?,?,?,?,?)')->execute([$empresa,$venda,$p['forma_id'],$p['nome'],$p['modalidade'],$p['conta_id'],$par['id'],$baixa,$p['valor'],$p['valor_entregue'],$p['troco']]);
   }
  }
 }
