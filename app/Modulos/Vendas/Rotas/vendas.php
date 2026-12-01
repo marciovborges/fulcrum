@@ -40,6 +40,15 @@ $r->adicionar('GET','/vendas',static function():void{
  foreach($dados['itens'] as $i)$h.='<tr><td>'.$esc($i['descricao']).'</td><td>'.$esc($i['quantidade']).'</td><td>'.$esc($i['total']).'</td><td>'.($aberta?$form('excluir').'<input type="hidden" name="item" value="'.(int)$i['id'].'"><button>Excluir</button></form>'.$form('alterar').'<input type="hidden" name="item" value="'.(int)$i['id'].'"><label>Quantidade<input name="quantidade" type="number" min="0.0001" step="0.0001" value="'.$esc($i['quantidade']).'" required></label>'.($descontar?'<label>Desconto<input name="desconto" type="number" min="0" step="0.01" value="'.$esc($i['desconto']).'" required></label>':'<input type="hidden" name="desconto" value="'.$esc($i['desconto']).'">').'<button>Atualizar</button></form>':'').'</td></tr>';
  $h.='</tbody></table><p>Total: R$ '.$esc($dados['total']).'</p>';
  if($aberta){
+ if($dados['venda']['origem']==='PDV'){
+ $buscaCliente=$_GET['cliente_busca']??'';if(!is_string($buscaCliente)||mb_strlen($buscaCliente)>180)throw new DomainException('Pesquisa inválida.');
+ $h.='<h3>Consumidor</h3><form method="get"><input type="hidden" name="empresa" value="'.$e.'"><input type="hidden" name="venda" value="'.$v.'"><label>Pesquisar cliente<input name="cliente_busca" maxlength="180" value="'.$esc($buscaCliente).'"></label><button>Pesquisar</button></form>';
+ $q=$db->prepare("SELECT id,nome FROM pessoas WHERE empresa_id=? AND ativa=1 AND cliente=1 AND (LOCATE(?,nome)>0 OR ?='' OR id=?) ORDER BY nome,id LIMIT 100");$q->execute([$e,$buscaCliente,$buscaCliente,$dados['venda']['pessoa_id']]);
+ $h.=$form('identificar_cliente').'<label>Cliente<select name="cliente"><option value="">Sem identificação</option>';
+ $encontrado=false;foreach($q->fetchAll(PDO::FETCH_ASSOC) as $p){$sel=(int)$p['id']===(int)$dados['venda']['pessoa_id'];$encontrado=$encontrado||$sel;$h.='<option value="'.(int)$p['id'].'"'.($sel?' selected':'').'>'.$esc($p['nome']).'</option>';}
+ if(!$encontrado&&$dados['venda']['pessoa_id']!==null)$h.='<option selected disabled>Cliente atual #'.(int)$dados['venda']['pessoa_id'].' — selecione para alterar</option>';
+ $h.='</select></label><button>Atualizar consumidor</button></form>';
+ }
  if($dados['venda']['origem']==='PDV')$h.='<p>F2: código de barras | F4: pagamentos</p><p><a href="/vendas/caixas?empresa='.$e.'">Operações de caixa</a></p>'.$form('incluir_codigo').'<label>Código de barras<input name="codigo" maxlength="180" autocomplete="off" required data-pdv-codigo></label><button>Adicionar produto</button></form>';
  $tipo=$_GET['tipo']??'PRODUTO';$termo=$_GET['busca']??'';if(!is_string($tipo)||!is_string($termo))throw new DomainException('Pesquisa inválida.');
  $h.='<form method="get"><input type="hidden" name="empresa" value="'.$e.'"><input type="hidden" name="venda" value="'.$v.'"><label>Tipo<select name="tipo"><option value="PRODUTO"'.($tipo==='PRODUTO'?' selected':'').'>Produto</option><option value="SERVICO"'.($tipo==='SERVICO'?' selected':'').'>Serviço</option></select></label><label>Pesquisa<input name="busca" maxlength="180" value="'.$esc($termo).'"></label><button>Pesquisar</button></form>';
@@ -97,6 +106,7 @@ $r->adicionar('POST','/vendas',static function():void{
  elseif($acao==='criar_pdv')$v=Rascunhos::criar($c,$u,$o,$e,null,'PDV',$str('chave'));
  elseif($acao==='configurar_consumidor')Configuracoes::consumidor($c,$u,$o,$e,$int('cliente'));
  else{$v=$int('venda');switch($acao){
+ case 'identificar_cliente':Rascunhos::identificarCliente($c,$u,$o,$e,$v,$str('cliente')===''?null:$int('cliente'));break;
  case 'incluir_codigo':$dados=Rascunhos::consultar($c,$u,$o,$e,$v);if($dados['venda']['origem']!=='PDV')throw new DomainException('Operação exclusiva do PDV.');Rascunhos::incluir($c,$u,$o,$e,$v,'PRODUTO',Catalogo::porCodigo($c,$u,$o,$e,$str('codigo')),'1');break;
  case 'incluir':Rascunhos::incluir($c,$u,$o,$e,$v,$str('tipo'),$int('item'),$str('quantidade'));break;
  case 'alterar':Rascunhos::alterar($c,$u,$o,$e,$v,$int('item'),$str('quantidade'),$str('desconto'));break;
