@@ -35,6 +35,9 @@ set -euo pipefail
   fi
  done
  gzip -t -- arquivos.tar.gz
- tar -tzf arquivos.tar.gz > /dev/null
+ lista=$(tar -tzf arquivos.tar.gz) || exit 1
+ [[ -n "$lista" ]] || exit 1
+ grep -Fxq 'fulcrum_app/' <<< "$lista" || exit 1
+ grep -Fxq 'public_html/fulcrum/' <<< "$lista" || exit 1
  sha256sum -c --strict SHA256SUMS
 )
