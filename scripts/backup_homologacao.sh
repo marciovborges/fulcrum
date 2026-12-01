@@ -9,9 +9,9 @@ DEST="$BASE/fulcrum_backups_teste"
 mkdir -p -m 700 "$DEST"
 [[ ! -L "$DEST" && -d "$DEST" ]] || exit 1
 chmod 700 "$DEST"
-exec 9>"$DEST/.backup.lock"
-flock -n 9
-php "$APP/scripts/migrar_homologacao.php" --verificar
+exec 6>"$DEST/.backup.lock"
+flock -n 6
+php "$APP/scripts/migrar_homologacao.php" --verificar >&2
 TMP=$(mktemp -d "$DEST/.credenciais.XXXXXX")
 STAGE=''
 trap 'rm -rf -- "$TMP"; if [[ -n "$STAGE" ]]; then rm -rf -- "$STAGE"; fi' EXIT
@@ -33,8 +33,9 @@ while read -r rotulo banco; do
  gzip -t "$STAGE/$rotulo.sql.gz"
 done < "$STAGE/inventario.txt"
 date -u +%FT%TZ > "$STAGE/data-utc.txt"
-(cd "$STAGE"; sha256sum central.sql.gz org_1.sql.gz inventario.txt data-utc.txt > SHA256SUMS; sha256sum -c --strict SHA256SUMS)
+(cd "$STAGE"; sha256sum central.sql.gz org_1.sql.gz inventario.txt data-utc.txt > SHA256SUMS; sha256sum -c --strict SHA256SUMS >&2)
 FINAL="$DEST/backup_$(date -u +%Y%m%d_%H%M%S)_$$"
 mv -T -- "$STAGE" "$FINAL"
 STAGE=''
-printf 'Backup de homologacao: %s\n' "$FINAL"
+printf 'Backup de homologacao: %s\n' "$FINAL" >&2
+printf '%s\n' "$FINAL"
