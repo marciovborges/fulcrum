@@ -413,6 +413,8 @@ $tituloVenda=$final::aPrazo($central,1,1,1,$vf,1,1,'2099-01-01','2099-01-10');
 conferir($saldo(1)==='3.0000','Baixa de estoque na venda');
 conferir($final::aPrazo($central,1,1,1,$vf,1,1,'2099-01-01','2099-01-10')===$tituloVenda,'Finalizacao idempotente');
 conferir($saldo(1)==='3.0000','Repeticao sem nova baixa');
+$s=$db->prepare("SELECT m.tipo,m.quantidade,m.produto_id,m.local_id FROM vendas_movimentos vm JOIN estoque_movimentos m ON m.id=vm.movimento_id AND m.empresa_id=vm.empresa_id WHERE vm.empresa_id=1 AND vm.venda_id=?");$s->execute([$vf]);$movs=$s->fetchAll(PDO::FETCH_ASSOC);
+conferir(count($movs)===1&&$movs[0]['tipo']==='SAIDA'&&$movs[0]['quantidade']==='1.0000'&&(int)$movs[0]['produto_id']===1&&(int)$movs[0]['local_id']===1,'Rastreabilidade da baixa original sem duplicacao');
 $nega(fn()=>$final::aPrazo($central,1,1,1,$vf,1,1,'2099-01-01','2099-01-11'));
 $nega(fn()=>$final::aPrazo($central,1,1,2,$vf,1,1,'2099-01-01','2099-01-10'));
 $s=$db->prepare('SELECT v.situacao,f.total,t.valor FROM vendas v JOIN vendas_finalizacoes f ON f.empresa_id=v.empresa_id AND f.venda_id=v.id JOIN titulos_financeiros t ON t.id=f.titulo_id AND t.empresa_id=f.empresa_id WHERE v.empresa_id=1 AND v.id=?');$s->execute([$vf]);$registro=$s->fetch(PDO::FETCH_ASSOC);
