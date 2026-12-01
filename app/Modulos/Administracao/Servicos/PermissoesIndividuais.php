@@ -30,8 +30,10 @@ final class PermissoesIndividuais {
  public static function salvar(PDO $c,int $u,int $o,int $alvo,int $e,array $estados):void {
   $validas=[];foreach(self::CATALOGO as $acoes)$validas+=$acoes;
   foreach($estados as $p=>$estado)if(!isset($validas[$p])||!in_array($estado,['HERDAR','PERMITIR','NEGAR'],true))throw new DomainException('Permissão inválida.');
-  $db=self::contexto($c,$u,$o,$alvo,$e);$db->beginTransaction();
+  $db=null;$c->beginTransaction();
   try{
+   Limites::bloquear($c,$o);
+   $db=self::contexto($c,$u,$o,$alvo,$e);$db->beginTransaction();
    $s=$db->prepare('SELECT ativo FROM usuarios_empresas WHERE usuario_id=? AND empresa_id=? FOR UPDATE');$s->execute([$alvo,$e]);if((int)$s->fetchColumn()!==1)throw new DomainException('Vínculo indisponível.');
    $q=$db->prepare('SELECT permissao,permitir FROM usuarios_empresas_permissoes WHERE usuario_id=? AND empresa_id=?');$q->execute([$alvo,$e]);$anteriores=$q->fetchAll(PDO::FETCH_KEY_PAIR);
    foreach($estados as $p=>$estado){
@@ -41,7 +43,7 @@ final class PermissoesIndividuais {
     else $db->prepare('INSERT INTO usuarios_empresas_permissoes(usuario_id,empresa_id,permissao,permitir) VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE permitir=VALUES(permitir)')->execute([$alvo,$e,$p,(int)($estado==='PERMITIR')]);
     Permissoes::auditar($db,$u,'permissoes.individual',json_encode(['usuario'=>$alvo,'empresa'=>$e,'permissao'=>$p,'antes'=>$antes,'depois'=>$estado],JSON_THROW_ON_ERROR));
    }
-   $db->commit();
-  }catch(\Throwable $x){if($db->inTransaction())$db->rollBack();throw $x;}
+   $db->commit();$c->commit();
+  }catch(\Throwable $x){if($db!==null&&$db->inTransaction())$db->rollBack();if($c->inTransaction())$c->rollBack();throw $x;}
  }
 }
