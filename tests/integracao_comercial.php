@@ -725,6 +725,22 @@ echo "Integracao comercial: OK\n";
  $nega(fn()=>$master::alterarEstado($central,99,2,99,false));
  $nega(fn()=>$master::editar($central,99,2,1,'Outro','outro@example.invalid'));
  $master::editar($central,99,2,$operador,'Operacional editado','operacional99@example.invalid');
+ // Identidade compartilhada não pode ser alterada por um master local.
+ $central->prepare('INSERT INTO usuarios_organizacoes(usuario_id,organizacao_id,administrador) VALUES(?,1,0)')->execute([$operador]);
+ try{
+  $nega(fn()=>$master::editar($central,99,2,$operador,'Alteracao indevida','indevido@example.invalid'));
+  $q=$central->prepare('SELECT nome,email FROM usuarios WHERE id=?');$q->execute([$operador]);
+  $identidade=$q->fetch(PDO::FETCH_ASSOC);
+  conferir($identidade['nome']==='Operacional editado'&&$identidade['email']==='operacional99@example.invalid','Identidade compartilhada preservada');
+  $master::alterarEstado($central,99,2,$operador,false);
+  $q=$central->prepare('SELECT ativo FROM usuarios_organizacoes WHERE usuario_id=? AND organizacao_id=1');$q->execute([$operador]);
+  conferir((int)$q->fetchColumn()===1,'Inativacao restrita a organizacao');
+  $master::alterarEstado($central,99,2,$operador,true);
+ }finally{$central->prepare('DELETE FROM usuarios_organizacoes WHERE usuario_id=? AND organizacao_id=1')->execute([$operador]);}
+ $nega(fn()=>$master::editar($central,99,2,99,'Master indevido','indevido@example.invalid'));
+ $nega(fn()=>$master::listar($central,$operador,2));
+ conferir(!$central->inTransaction(),'Sem transacao residual apos negativas');
+
  $master::alterarEstado($central,99,2,$operador,false);
  conferir($lim::consultar($central,2)['disponiveis']===1,'Inativacao libera vaga');
  $master::alterarEstado($central,99,2,$operador,true);
