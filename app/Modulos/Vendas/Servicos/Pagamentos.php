@@ -43,8 +43,13 @@ final class Pagamentos {
   if(!$pagamentos||count($parcelas)!==count($pagamentos))throw new DomainException('Parcelas incompatíveis.');
   foreach(array_values($pagamentos) as $i=>$p){
    $par=$parcelas[$i];if((string)$par['valor']!==$p['valor']||$par['vencimento']!==$p['vencimento'])throw new DomainException('Parcela incompatível.');
+   $caixa=null;
+   if($p['modalidade']==='DINHEIRO'){
+    $q=$db->prepare('SELECT id,operador_id FROM vendas_caixas WHERE empresa_id=? AND conta_aberta=? FOR UPDATE');$q->execute([$empresa,$p['conta_id']]);$cx=$q->fetch(PDO::FETCH_ASSOC);
+    if($cx){if((int)$cx['operador_id']!==$u)throw new DomainException('Caixa pertence a outro operador.');$caixa=(int)$cx['id'];}
+   }
    $baixa=null;if($p['imediato'])$baixa=Baixas::registrarNaTransacao($db,$u,$empresa,(int)$par['id'],['conta_id'=>$p['conta_id'],'principal'=>$p['valor'],'data_baixa'=>$p['vencimento']]);
-   $db->prepare('INSERT INTO vendas_pagamentos(empresa_id,venda_id,forma_id,nome_forma,modalidade,conta_id,parcela_id,baixa_id,valor,valor_entregue,troco) VALUES(?,?,?,?,?,?,?,?,?,?,?)')->execute([$empresa,$venda,$p['forma_id'],$p['nome'],$p['modalidade'],$p['conta_id'],$par['id'],$baixa,$p['valor'],$p['valor_entregue'],$p['troco']]);
+   $db->prepare('INSERT INTO vendas_pagamentos(empresa_id,venda_id,forma_id,nome_forma,modalidade,conta_id,parcela_id,baixa_id,valor,valor_entregue,troco,caixa_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)')->execute([$empresa,$venda,$p['forma_id'],$p['nome'],$p['modalidade'],$p['conta_id'],$par['id'],$baixa,$p['valor'],$p['valor_entregue'],$p['troco'],$caixa]);
   }
  }
 }
