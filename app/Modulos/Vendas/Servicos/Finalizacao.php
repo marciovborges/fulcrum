@@ -38,7 +38,7 @@ final class Finalizacao {
     }
     $db->commit();return (int)$registro['titulo_id'];
    }
-   if(!$venda||$venda['situacao']!=='RASCUNHO'||!$venda['pessoa_id'])throw new DomainException('Venda indisponível ou sem cliente.');
+   if(!$venda||$venda['situacao']!=='RASCUNHO')throw new DomainException('Venda indisponível.');
    $s=$db->prepare('SELECT * FROM vendas_itens WHERE empresa_id=? AND venda_id=? ORDER BY produto_id,id FOR UPDATE');$s->execute([$e,$v]);$itens=$s->fetchAll(PDO::FETCH_ASSOC);
    if(!$itens)throw new DomainException('Venda sem itens.');
    $total=0;
@@ -61,8 +61,15 @@ final class Finalizacao {
    }
    $valor=Calculo::decimal($total);
    $preparados=$pagamentos===null?null:Pagamentos::preparar($db,$e,$pagamentos,$valor,$emissao);
+   $pessoa=$venda['pessoa_id'];
+   if($pessoa===null){
+    if(!$preparados)throw new DomainException('Venda sem cliente exige pagamento imediato.');
+    foreach($preparados as $p)if(!$p['imediato'])throw new DomainException('Venda sem cliente exige pagamento imediato.');
+    $s=$db->prepare('SELECT consumidor_id FROM vendas_configuracoes WHERE empresa_id=? FOR UPDATE');$s->execute([$e]);$pessoa=$s->fetchColumn();
+    if(!$pessoa)throw new DomainException('Configure o consumidor não identificado da empresa.');
+   }
    $parcelas=$preparados===null?[['valor'=>$valor,'vencimento'=>$vencimento]]:array_map(static fn($p)=>['valor'=>$p['valor'],'vencimento'=>$p['vencimento']],$preparados);
-   $titulo=Titulos::inserirNaTransacao($db,$u,$e,['natureza'=>'RECEITA','descricao'=>'Venda '.$v,'documento'=>'VENDA-'.$v,'pessoa_id'=>(int)$venda['pessoa_id'],'categoria_id'=>$categoria,'valor'=>$valor,'data_emissao'=>$emissao,'data_competencia'=>$emissao],$parcelas);
+   $titulo=Titulos::inserirNaTransacao($db,$u,$e,['natureza'=>'RECEITA','descricao'=>'Venda '.$v,'documento'=>'VENDA-'.$v,'pessoa_id'=>(int)$pessoa,'categoria_id'=>$categoria,'valor'=>$valor,'data_emissao'=>$emissao,'data_competencia'=>$emissao],$parcelas);
    $db->prepare('INSERT INTO vendas_finalizacoes(empresa_id,venda_id,titulo_id,local_id,categoria_id,emissao,vencimento,total) VALUES(?,?,?,?,?,?,?,?)')->execute([$e,$v,$titulo,$local,$categoria,$emissao,$vencimento,$valor]);
    if($preparados!==null)Pagamentos::registrar($db,$u,$e,$v,$titulo,$preparados);
    $s=$db->prepare("UPDATE vendas SET situacao='FINALIZADA' WHERE empresa_id=? AND id=? AND situacao='RASCUNHO'");$s->execute([$e,$v]);
