@@ -96,6 +96,11 @@ final class Movimentos {
         $db->beginTransaction();
         try{
             self::reservarOperacao($db,$empresa,$u,$chave);
+            $q=$db->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='vendas_movimentos'");
+            if((int)$q->fetchColumn()>0){
+                $q=$db->prepare('SELECT 1 FROM vendas_movimentos WHERE empresa_id=? AND movimento_id=?');$q->execute([$empresa,$original]);
+                if($q->fetchColumn())throw new DomainException('Movimento originado de venda: utilize o cancelamento comercial.');
+            }
             $id=self::estornarNaTransacao($db,$u,$empresa,$original,$motivo);
             $db->commit();return $id;
         }catch(\Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
