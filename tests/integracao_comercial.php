@@ -625,6 +625,18 @@ try{
  conferir($perm::empresa($central,1,1,1,'comercial.cobrar'),'Restauracao de cobranca herdada');
  conferir($perm::empresa($central,1,1,1,'financeiro.consultar'),'Restauracao da heranca');
 }finally{putenv('PERMISSOES_INDIVIDUAIS_HABILITADAS=false');}
+$aud=\Fulcrum\Modulos\Administracao\Servicos\AuditoriaAdministrativa::class;
+$nega(fn()=>$aud::consultar($central,1,1));
+$nega(fn()=>$aud::consultar($central,98,2));
+$nega(fn()=>$aud::consultar($central,98,1,'invalida'));
+$nega(fn()=>$aud::consultar($central,98,1,'',0,'2026-02-30'));
+$eventos=$aud::consultar($central,98,1,'permissoes.individual',98);
+conferir(count($eventos)>=6,'Auditoria das excecoes');
+$transicao=json_decode($eventos[0]['detalhes'],true,512,JSON_THROW_ON_ERROR);
+conferir($transicao['usuario']===1&&$transicao['empresa']===1&&$transicao['antes']==='NEGAR'&&$transicao['depois']==='HERDAR','Transicao registrada');
+$anteriores=$aud::consultar($central,98,1,'permissoes.individual',98,'','',(int)$eventos[0]['id']);
+conferir(count($anteriores)===count($eventos)-1,'Cursor de auditoria');
+conferir($aud::consultar($central,98,1,'permissoes.individual',999999)===[],'Filtro de autor');
 echo "Integracao perfis e permissoes OK\n";
 $_SESSION['empresas_ids']=[2];
 [, $fin]=$ctx::contexto($central,1,1,'financeiro.consultar');
