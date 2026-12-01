@@ -136,3 +136,15 @@ dialog.janela-sobreposta::backdrop{background:rgba(15,28,42,.62);}
 .mais-acoes>summary{cursor:pointer;list-style:none;padding:4px 8px;font-size:1.15rem;line-height:1}
 .mais-acoes>summary::-webkit-details-marker{display:none}
 .mais-acoes-conteudo{display:flex;flex-wrap:wrap;gap:4px;padding:4px}
+
+/* Área operacional do PDV, isolada das demais telas. */
+.pdv-area{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:16px;align-items:start}
+.pdv-area>section{min-width:0;border:1px solid #cbd5e1;border-radius:8px;padding:16px;overflow-x:auto}
+.pdv-carrinho{grid-column:1;grid-row:1}
+.pdv-atendimento{grid-column:2;grid-row:1}
+.pdv-pagamento{grid-column:1/-1}
+.pdv-area .pdv-total{font-size:1.6rem;font-weight:700;padding:12px;border:1px solid #94a3b8;border-radius:6px}
+.pdv-area input,.pdv-area select{max-width:100%}
+.pdv-area td form{margin-block:4px}
+.pdv-area [data-pdv-codigo]{font-size:1.2rem;min-height:42px}
+@media(max-width:1000px){.pdv-area{grid-template-columns:minmax(0,1fr)}.pdv-area>section{grid-column:1;grid-row:auto}}
