@@ -2,7 +2,7 @@
 declare(strict_types=1);
 use Fulcrum\Nucleo\{Autenticacao,BancoDados,ProtecaoCsrf,Ambiente};
 use Fulcrum\Modulos\Financeiro\Servicos\CadastrosBasicos;
-use Fulcrum\Modulos\Vendas\Servicos\{Rascunhos,Catalogo,Finalizacao};
+use Fulcrum\Modulos\Vendas\Servicos\{Rascunhos,Catalogo,Finalizacao,Cancelamento};
 $r->adicionar('GET','/vendas',static function():void{
  if(!Autenticacao::autenticado())ir('/login');
  if(Ambiente::obter('VENDAS_HABILITADAS','false')!=='true'){http_response_code(404);return;}
@@ -41,7 +41,11 @@ $r->adicionar('GET','/vendas',static function():void{
  foreach(Catalogo::pesquisar($c,$u,$o,$e,$tipo,$termo) as $i)$h.='<option value="'.(int)$i['id'].'">'.$esc($i['nome']).' — R$ '.$esc($i['preco']).'</option>';
  $h.='</select></label><label>Quantidade<input name="quantidade" type="number" min="0.0001" step="0.0001" value="1" required></label><button>Incluir</button></form>';
  $h.=$form('finalizar').''.$seletor('local','Local de estoque','SELECT id,nome FROM estoque_locais WHERE empresa_id=? AND ativo=1 ORDER BY nome,id',[$e]).$seletor('categoria','Categoria financeira',"SELECT id,nome FROM categorias_financeiras WHERE empresa_id=? AND ativa=1 AND natureza='RECEITA' ORDER BY nome,id",[$e]).'<label>Emissão<input name="emissao" type="date" required value="'.date('Y-m-d').'"></label><label>Vencimento<input name="vencimento" type="date" required></label><button>Finalizar a prazo</button></form>'.$form('cancelar').'<button>Cancelar rascunho</button></form>';
- }}
+ }
+ if($dados['venda']['situacao']==='FINALIZADA'&&\Fulcrum\Nucleo\Permissoes::empresa($c,$u,$o,$e,'financeiro.editar')&&\Fulcrum\Nucleo\Permissoes::empresa($c,$u,$o,$e,'estoque.movimentar')){
+ $h.=$form('cancelar_finalizada').'<fieldset><legend>Cancelar venda finalizada</legend><p>Disponível apenas para vendas sem histórico de pagamentos. O estoque será recomposto e o título financeiro cancelado.</p><label>Motivo<textarea name="motivo" maxlength="200" required></textarea></label><label><input type="checkbox" name="confirmar" value="1" required> Confirmo o cancelamento desta venda</label><button>Confirmar cancelamento</button></fieldset></form>';
+ }
+ }
  pagina('Vendas',$h);
  }catch(DomainException $x){http_response_code(400);pagina('Vendas','<p>'.htmlspecialchars($x->getMessage(),ENT_QUOTES,'UTF-8').'</p>');}
  catch(Throwable $x){http_response_code(503);pagina('Vendas','<p>Consulta indisponível.</p>');}
@@ -60,6 +64,7 @@ $r->adicionar('POST','/vendas',static function():void{
  case 'incluir':Rascunhos::incluir($c,$u,$o,$e,$v,$str('tipo'),$int('item'),$str('quantidade'));break;
  case 'excluir':Rascunhos::excluir($c,$u,$o,$e,$v,$int('item'));break;
  case 'cancelar':Rascunhos::cancelar($c,$u,$o,$e,$v);break;
+ case 'cancelar_finalizada':if($str('confirmar')!=='1')throw new DomainException('Confirmação obrigatória.');Cancelamento::executar($c,$u,$o,$e,$v,$str('motivo'));break;
  case 'finalizar':Finalizacao::aPrazo($c,$u,$o,$e,$v,$int('local'),$int('categoria'),$str('emissao'),$str('vencimento'));break;
  default:throw new DomainException('Operação inválida.');
  }}
