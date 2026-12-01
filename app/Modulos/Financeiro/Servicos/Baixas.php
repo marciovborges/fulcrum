@@ -10,6 +10,13 @@ final class Baixas {
         if(!in_array($empresa,array_map('intval',array_column($empresas,'id')),true))throw new DomainException('Empresa não autorizada.');
         $db->beginTransaction();
         try{
+            if($estorno!==null){
+                $s=$db->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='vendas_pagamentos'");
+                if((int)$s->fetchColumn()>0){
+                    $s=$db->prepare('SELECT id FROM vendas_pagamentos WHERE empresa_id=? AND parcela_id=? AND baixa_id=?');$s->execute([$empresa,$parcela,$estorno]);
+                    if($s->fetchColumn())throw new DomainException('Estorno de recebimento comercial deve ser realizado pela venda.');
+                }
+            }
             $id=self::registrarNaTransacao($db,$u,$empresa,$parcela,$dados,$estorno,$anexo);
             $db->commit();return $id;
         }catch(\Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
