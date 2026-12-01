@@ -8,12 +8,19 @@ final class Baixas {
     public static function registrar(PDO $central,int $u,int $org,int $empresa,int $parcela,array $dados,?int $estorno=null,?array $anexo=null):int {
         [$db,$empresas]=CadastrosBasicos::contexto($central,$u,$org,'financeiro.editar');
         if(!in_array($empresa,array_map('intval',array_column($empresas,'id')),true))throw new DomainException('Empresa não autorizada.');
+        $db->beginTransaction();
+        try{
+            $id=self::registrarNaTransacao($db,$u,$empresa,$parcela,$dados,$estorno,$anexo);
+            $db->commit();return $id;
+        }catch(\Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
+    }
+    // Uso interno: autorização e controle da transação pertencem ao chamador.
+    public static function registrarNaTransacao(PDO $db,int $u,int $empresa,int $parcela,array $dados,?int $estorno=null,?array $anexo=null):int {
+        if(!$db->inTransaction())throw new \LogicException('Transação obrigatória.');
         $data=$dados['data_baixa']??'';
         if(!is_string($data)||!preg_match('/^\d{4}-\d{2}-\d{2}$/D',$data)||!checkdate((int)substr($data,5,2),(int)substr($data,8,2),(int)substr($data,0,4))||$data<'1000-01-01')throw new DomainException('Data inválida.');
         $s=$db->prepare('SELECT titulo_id FROM parcelas_financeiras WHERE empresa_id=? AND id=?');$s->execute([$empresa,$parcela]);$titulo=$s->fetchColumn();
         if(!$titulo)throw new DomainException('Parcela indisponível.');
-        $db->beginTransaction();
-        try{
             $s=$db->prepare('SELECT cancelado FROM titulos_financeiros WHERE empresa_id=? AND id=? FOR UPDATE');$s->execute([$empresa,$titulo]);$cancelado=$s->fetchColumn();
             if($cancelado===false||(int)$cancelado!==0)throw new DomainException('Título indisponível.');
             $s=$db->prepare('SELECT valor,0 AS cancelado FROM parcelas_financeiras WHERE empresa_id=? AND id=? AND titulo_id='.(int)$titulo.' FOR UPDATE');
@@ -38,7 +45,6 @@ final class Baixas {
             $s->execute([$empresa,$parcela,$conta,$data,...$valores,$estorno]);$id=(int)$db->lastInsertId();
             Permissoes::auditar($db,$u,$estorno===null?'financeiro.baixa':'financeiro.estorno','empresa='.$empresa.' baixa='.$id);
             if($anexo!==null)Documentos::inserirNaTransacao($db,$u,$empresa,(int)$titulo,$anexo,$parcela,$id);
-            $db->commit();return $id;
-        }catch(\Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
+        return $id;
     }
 }
