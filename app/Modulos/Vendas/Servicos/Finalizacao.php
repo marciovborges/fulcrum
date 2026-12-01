@@ -36,7 +36,10 @@ final class Finalizacao {
     if($i['produto_id']!==null){
      $s=$db->prepare('SELECT p.movimenta_estoque FROM estoque_produtos p JOIN estoque_produtos_empresas x ON x.produto_id=p.id WHERE x.empresa_id=? AND p.id=? AND p.ativo=1 FOR UPDATE');$s->execute([$e,$i['produto_id']]);$movimenta=$s->fetchColumn();
      if($movimenta===false)throw new DomainException('Produto indisponível.');
-     if((int)$movimenta===1)Movimentos::registrarNaTransacao($db,$u,$e,(int)$i['produto_id'],$local,'SAIDA',(string)$i['quantidade'],'Venda '.$v);
+     if((int)$movimenta===1){
+      $movimento=Movimentos::registrarNaTransacao($db,$u,$e,(int)$i['produto_id'],$local,'SAIDA',(string)$i['quantidade'],'Venda '.$v);
+      $db->prepare('INSERT INTO vendas_movimentos(empresa_id,venda_id,movimento_id) VALUES(?,?,?)')->execute([$e,$v,$movimento]);
+     }
     }else{
      $s=$db->prepare('SELECT id FROM estoque_servicos WHERE empresa_id=? AND id=? AND ativo=1 FOR UPDATE');$s->execute([$e,$i['servico_id']]);
      if(!$s->fetchColumn())throw new DomainException('Serviço indisponível.');
