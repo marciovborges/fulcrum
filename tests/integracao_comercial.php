@@ -554,7 +554,9 @@ $s=$db->prepare('SELECT saldo_esperado,saldo_informado,demonstrativo_fechamento 
 conferir($hist['saldo_esperado']==='250.50'&&$hist['saldo_informado']==='250.00','Fechamento original preservado');
 conferir(json_decode($hist['demonstrativo_fechamento'],true,512,JSON_THROW_ON_ERROR)===$fech,'Demonstrativo historico preservado');
 $nega(fn()=>$cancel::executar($central,1,1,1,$vc2,'Duplicada',date('Y-m-d')));
+$db->exec("INSERT INTO perfis_permissoes(perfil_id,permissao) VALUES(1,'cadastros.editar')");
 $pix=$formas::salvar($central,1,1,1,0,'PIX caixa CI','PIX',$contra,true);
+$db->exec("DELETE FROM perfis_permissoes WHERE perfil_id=1 AND permissao='cadastros.editar'");
 $vmix=$ras::criar($central,1,1,1,1,'PDV',hash('sha256','caixa-misto-ci'));
 $ras::incluir($central,1,1,1,$vmix,'SERVICO',$idServico,'1');
 $hoje=date('Y-m-d');
