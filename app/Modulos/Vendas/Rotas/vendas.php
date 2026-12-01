@@ -29,6 +29,7 @@ $r->adicionar('GET','/vendas',static function():void{
  $h.='<form method="get"><input type="hidden" name="empresa" value="'.$e.'"><label>Pesquisar cliente<input name="cliente_busca" maxlength="180" value="'.$esc($buscaCliente).'"></label><button>Pesquisar</button></form>';
  $h.=$form('criar').'<input type="hidden" name="chave" value="'.bin2hex(random_bytes(32)).'">'.$seletor('cliente','Cliente','SELECT id,nome FROM pessoas WHERE empresa_id=? AND ativa=1 AND cliente=1 AND (LOCATE(?,nome)>0 OR ?=\'\') ORDER BY nome,id LIMIT 100',[$e,$buscaCliente,$buscaCliente]).'<button>Nova venda a prazo</button></form>';
  $h.=$form('criar_anonima').'<input type="hidden" name="chave" value="'.bin2hex(random_bytes(32)).'"><button>Nova venda sem identificação</button></form>';
+ $h.=$form('criar_pdv').'<input type="hidden" name="chave" value="'.bin2hex(random_bytes(32)).'"><button>Nova venda PDV sem identificação</button></form>';
  if(\Fulcrum\Nucleo\Permissoes::empresa($c,$u,$o,$e,'cadastros.editar')&&\Fulcrum\Nucleo\Permissoes::empresa($c,$u,$o,$e,'financeiro.editar')){
  $h.=$form('configurar_consumidor').'<fieldset><legend>Referência financeira para consumidor não identificado</legend><p>Selecione um cadastro genérico próprio da empresa, nunca um cliente real.</p>'.$seletor('cliente','Cadastro genérico','SELECT id,nome FROM pessoas WHERE empresa_id=? AND ativa=1 AND cliente=1 ORDER BY nome,id LIMIT 200',[$e]).'<button>Salvar referência</button></fieldset></form>';
  }
@@ -39,6 +40,7 @@ $r->adicionar('GET','/vendas',static function():void{
  foreach($dados['itens'] as $i)$h.='<tr><td>'.$esc($i['descricao']).'</td><td>'.$esc($i['quantidade']).'</td><td>'.$esc($i['total']).'</td><td>'.($aberta?$form('excluir').'<input type="hidden" name="item" value="'.(int)$i['id'].'"><button>Excluir</button></form>':'').'</td></tr>';
  $h.='</tbody></table><p>Total: R$ '.$esc($dados['total']).'</p>';
  if($aberta){
+ if($dados['venda']['origem']==='PDV')$h.=$form('incluir_codigo').'<label>Código de barras<input name="codigo" maxlength="180" autocomplete="off" required data-pdv-codigo></label><button>Adicionar produto</button></form>';
  $tipo=$_GET['tipo']??'PRODUTO';$termo=$_GET['busca']??'';if(!is_string($tipo)||!is_string($termo))throw new DomainException('Pesquisa inválida.');
  $h.='<form method="get"><input type="hidden" name="empresa" value="'.$e.'"><input type="hidden" name="venda" value="'.$v.'"><label>Tipo<select name="tipo"><option value="PRODUTO"'.($tipo==='PRODUTO'?' selected':'').'>Produto</option><option value="SERVICO"'.($tipo==='SERVICO'?' selected':'').'>Serviço</option></select></label><label>Pesquisa<input name="busca" maxlength="180" value="'.$esc($termo).'"></label><button>Pesquisar</button></form>';
  $h.=$form('incluir').'<input type="hidden" name="tipo" value="'.$esc($tipo).'"><label>Item<select name="item" required><option value="">Selecione</option>';
@@ -92,8 +94,10 @@ $r->adicionar('POST','/vendas',static function():void{
  $e=$int('empresa');$c=BancoDados::central();$u=(int)$_SESSION['usuario_id'];$o=(int)($_SESSION['organizacao_id']??0);$acao=$str('acao');
  if($acao==='criar')$v=Rascunhos::criar($c,$u,$o,$e,$int('cliente'),'ERP',$str('chave'));
  elseif($acao==='criar_anonima')$v=Rascunhos::criar($c,$u,$o,$e,null,'ERP',$str('chave'));
+ elseif($acao==='criar_pdv')$v=Rascunhos::criar($c,$u,$o,$e,null,'PDV',$str('chave'));
  elseif($acao==='configurar_consumidor')Configuracoes::consumidor($c,$u,$o,$e,$int('cliente'));
  else{$v=$int('venda');switch($acao){
+ case 'incluir_codigo':$dados=Rascunhos::consultar($c,$u,$o,$e,$v);if($dados['venda']['origem']!=='PDV')throw new DomainException('Operação exclusiva do PDV.');Rascunhos::incluir($c,$u,$o,$e,$v,'PRODUTO',Catalogo::porCodigo($c,$u,$o,$e,$str('codigo')),'1');break;
  case 'incluir':Rascunhos::incluir($c,$u,$o,$e,$v,$str('tipo'),$int('item'),$str('quantidade'));break;
  case 'excluir':Rascunhos::excluir($c,$u,$o,$e,$v,$int('item'));break;
  case 'cancelar':Rascunhos::cancelar($c,$u,$o,$e,$v);break;
