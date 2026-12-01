@@ -166,6 +166,15 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  $h.='<tr><td>'.$esc($v['numero']).'</td><td>'.$esc($v['descricao']).'</td><td>'.$esc($v['cliente']).'</td><td>'.$esc($v['situacao']).'</td><td><a class="acao-icone" data-icone="ver" title="Abrir contrato" aria-label="Abrir contrato" href="'.$esc($base.'&contrato='.(int)$v['id']).'">Abrir contrato</a></td></tr>';continue;
  }
  $id=(int)$v['id'];$h.='<section class="painel"><h3>'.$esc($v['numero']).' — '.$esc($v['descricao']).'</h3><p>'.$esc($v['cliente']).' | '.$esc($v['situacao']).' | '.$esc($v['inicio']).' a '.$esc($v['termino']??'prazo indeterminado').'</p>';
+ if(\Fulcrum\Nucleo\Ambiente::obter('ESTOQUE_HABILITADO','false')==='true'){
+ $si=$db->prepare('SELECT nome,descricao,quantidade,preco,desconto,total FROM contratos_itens WHERE empresa_id=? AND contrato_id=? ORDER BY id');
+ $si->execute([$e,$id]);$itens=$si->fetchAll(PDO::FETCH_ASSOC);
+ if($itens){
+ $h.='<details open><summary>Composição original dos serviços contratados</summary><div class="tabela-rolagem"><table><thead><tr><th>Serviço</th><th>Quantidade</th><th>Preço (R$)</th><th>Desconto (R$)</th><th>Total (R$)</th></tr></thead><tbody>';
+ foreach($itens as $item)$h.='<tr><td>'.$esc($item['nome']).'<p>'.$esc($item['descricao']??'').'</p></td><td>'.$esc($item['quantidade']).'</td><td>'.$esc($item['preco']).'</td><td>'.$esc($item['desconto']).'</td><td>'.$esc($item['total']).'</td></tr>';
+ $h.='</tbody></table></div><p>Os valores originais não substituem o histórico de mensalidades e reajustes.</p></details>';
+ }
+ }
  $s=$db->prepare('SELECT competencia,valor FROM contratos_valores WHERE empresa_id=? AND contrato_id=? ORDER BY competencia DESC LIMIT 24');$s->execute([$e,$id]);$h.='<details><summary>Histórico de mensalidades (até 24)</summary>';
  foreach($s->fetchAll(PDO::FETCH_ASSOC) as $x)$h.='<p>'.$esc($x['competencia']).' — R$ '.$esc($x['valor']).'</p>';
  $h.='</details>';
