@@ -11,6 +11,8 @@ echo '=== Fulcrum ==='
 php "$F/scripts/diagnostico.php" "$ID" || falha=1
 echo '=== Proventus ==='
 php "$P/scripts/verificar_instalacao.php" || falha=1
+echo '=== Configuracao compartilhada ==='
+php "$(dirname "$0")/homologacao_configuracao.php" "$F" "$P" || falha=1
 echo '=== Ferramentas operacionais ==='
 for ferramenta in bash gzip tar sha256sum gpg flock; do
  if command -v "$ferramenta" >/dev/null 2>&1; then echo "$ferramenta: OK"; else echo "$ferramenta: FALHA"; falha=1; fi
