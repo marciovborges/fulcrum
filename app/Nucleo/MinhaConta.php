@@ -4,7 +4,7 @@ namespace Fulcrum\Nucleo;
 use PDO;
 use DomainException;
 final class MinhaConta {
- public static function executar(PDO $db,int $id,string $versao,string $acao,string $senha,string $codigo,string $nova='',string $segredo=''):array {
+ public static function executar(PDO $db,int $id,string $versao,string $acao,string $senha,string $codigo,string $nova='',string $segredo='',string $nome='',string $email=''):array {
   $db->beginTransaction();
   try{
    $q=$db->prepare('SELECT senha_hash,versao_sessao FROM usuarios WHERE id=? AND ativo=1 FOR UPDATE');$q->execute([$id]);$u=$q->fetch();
@@ -19,6 +19,12 @@ final class MinhaConta {
    if($acao==='senha'){
     if(strlen($nova)<12||strlen($nova)>72||str_contains($nova,"\0"))throw new DomainException('Senha inválida.');
     $db->prepare('UPDATE usuarios SET senha_hash=? WHERE id=?')->execute([password_hash($nova,PASSWORD_DEFAULT),$id]);
+    $db->prepare('DELETE FROM recuperacoes_senha WHERE usuario_id=?')->execute([$id]);
+   }elseif($acao==='dados'){
+    $nome=trim($nome);$email=mb_strtolower(trim($email));
+    if($nome===''||mb_strlen($nome)>180||mb_strlen($email)>190||!filter_var($email,FILTER_VALIDATE_EMAIL))throw new DomainException('Dados inválidos.');
+    try{$db->prepare('UPDATE usuarios SET nome=?,email=? WHERE id=?')->execute([$nome,$email,$id]);}
+    catch(\PDOException $x){if((int)($x->errorInfo[1]??0)===1062)throw new DomainException('E-mail indisponível.');throw $x;}
     $db->prepare('DELETE FROM recuperacoes_senha WHERE usuario_id=?')->execute([$id]);
    }elseif($acao==='ativar'&&!$m){
     if(strlen($segredo)!==20||($c=Totp::verificar($segredo,$codigo,time()))===null)throw new DomainException('Código inválido.');
