@@ -10,6 +10,8 @@ final class Movimentacoes {
         if(!in_array($empresa,array_map('intval',array_column($emp,'id')),true))throw new DomainException('Empresa não autorizada.');
         $db->beginTransaction();
         try {
+            $s=$db->prepare('SELECT id FROM empresas WHERE id=? AND ativa=1 FOR UPDATE');$s->execute([$empresa]);
+            if(!$s->fetchColumn())throw new DomainException('Empresa indisponível.');
             $s=$db->prepare('SELECT cancelado FROM titulos_financeiros WHERE empresa_id=? AND id=? FOR UPDATE');$s->execute([$empresa,$titulo]);$v=$s->fetchColumn();
             if($v===false||(int)$v!==0)throw new DomainException('Título indisponível.');
             $s=$db->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='vendas_finalizacoes'");
