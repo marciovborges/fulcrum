@@ -27,6 +27,7 @@ final class ItensContratuais {
         foreach($itens as $i){
             $id=$ids[$n++];$c=$catalogo[$id];
             $q=(string)($i['quantidade']??'');$p=(string)($i['preco']??$c['preco']);$d=(string)($i['desconto']??'0');
+            if(!preg_match('/^[0-9]{1,14}(?:\.[0-9]{1,4})?$/D',$q))throw new DomainException('Quantidade contratual inválida.');
             $v=Calculo::item($q,$p,$d);$total+=Calculo::centavos($v);
             if($total>999999999999999)throw new DomainException('Total fora do limite.');
             $resultado[]=[$id,$c['nome'],$c['descricao'],$q,$p,$d,$v];
@@ -38,6 +39,11 @@ final class ItensContratuais {
         $s=$db->prepare('SELECT id FROM contratos WHERE empresa_id=? AND id=? FOR UPDATE');$s->execute([$empresa,$contrato]);
         if(!$s->fetchColumn())throw new DomainException('Contrato indisponível.');
         $s=$db->prepare('INSERT INTO contratos_itens(empresa_id,contrato_id,servico_id,nome,descricao,quantidade,preco,desconto,total) VALUES(?,?,?,?,?,?,?,?,?)');
-        foreach($itens as $i)$s->execute([$empresa,$contrato,...$i]);
+        $validar=$db->prepare('SELECT id FROM estoque_servicos WHERE empresa_id=? AND id=? FOR UPDATE');
+        foreach($itens as $i){
+            $validar->execute([$empresa,$i[0]]);
+            if(!$validar->fetchColumn())throw new DomainException('Serviço de outra empresa ou inexistente.');
+            $s->execute([$empresa,$contrato,...$i]);
+        }
     }
 }
