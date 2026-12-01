@@ -25,3 +25,7 @@ Executar php scripts/verificar_backup.php /caminho/privado/backup.sql registrar 
 7. Registrar duração, perdas, responsável e resultado. Não considerar backup validado até restauração testada.
 
 Automação de exportação, criptografia externa, retenção e agendamento dependem de recursos do plano Hostinger e ainda não foram configurados. Não há backup real executado por esta alteração.
+
+## Evidência automatizada de recuperação
+
+A CI 783 (commit 660652e) aprovou a exportação SQL, compactação gzip, importação em bancos isolados e comparação dos dumps do banco central e operacional de teste. A suíte também inclui cópia lógica de tabelas financeiras e validação da identidade organizacional. Essa evidência não equivale à restauração de dados reais na Hostinger nem à recuperação de um pacote GPG. Antes da liberação operacional, registrar teste de descriptografia fora da hospedagem, restauração isolada, verificação funcional, duração e responsável. Não ativar retenção destrutiva ou Cron sem homologação.
