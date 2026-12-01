@@ -18,3 +18,5 @@ if php scripts/verificar_backup.php "$TMP_BACKUP/teste.sql" verificar; then exit
 ln -s "$TMP_BACKUP/teste.sql" "$TMP_BACKUP/link.sql"
 if php scripts/verificar_backup.php "$TMP_BACKUP/link.sql" registrar; then exit 1; fi
 echo 'Testes de integridade de backup aprovados.'
+
+bash tests/orquestrador_homologacao.sh
