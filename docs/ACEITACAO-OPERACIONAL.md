@@ -50,3 +50,7 @@ Se falhar antes de mudanças estruturais, retornar ao código anterior somente a
 ### Complemento E10 — impressão
 
 A4 possui tamanho de página explícito. Para térmicas, selecionar papel de 58 ou 80 mm no driver e no diálogo do navegador; o CSS ajusta a largura útil para 48 ou 70 mm, respectivamente, sem impor altura fixa. Conferir ausência de corte, legibilidade de valores, descontos e identificação, aviso não fiscal, cancelamento do diálogo e bloqueio de pop-up. Testar venda com vários itens e descrição longa. O fechamento da janela após impressão depende do evento afterprint do navegador. Não considerar impressão física aprovada pela CI.
+
+## Complemento E13 — validação do pacote operacional
+
+CI 822, execução 46584325199, commit 37a117ed286807744959e0d2e81c6a2a3721a47b: 15 cenários aprovados (um pacote válido e 14 inválidos). O script scripts/backup_validar.sh é chamado antes da publicação e da cifragem. Executar em homologação com bash scripts/backup_validar.sh /caminho/do/pacote, sem extrair ou modificar o pacote. A listagem TAR e os hashes não autenticam a origem nem garantem extração segura; recuperar somente pacote de origem confiável em ambiente isolado, conferir caminhos e tipos de entradas antes de extrair, nunca como root. Confirmar recuperação de ambos os aplicativos e bancos, incluindo configuração do Proventus, que não integra automaticamente o TAR de arquivos do Fulcrum. Registrar evidência sem segredos. A aprovação da CI não autoriza ativar cron, apagar backups ou implantar em produção.
