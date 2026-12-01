@@ -162,6 +162,7 @@ document.querySelectorAll('[data-pagamentos-venda]').forEach(bloco=>{
    const forma=linha.querySelector('select'),valor=linha.querySelector('input[name$="[valor]"]'),data=linha.querySelector('input[name$="[vencimento]"]');
    const imediato=['DINHEIRO','PIX','TRANSFERENCIA'].includes(forma.selectedOptions[0]?.dataset.modalidade);
    if(imediato)data.value=emissao.value;
+   else if(data.readOnly)data.value='';
    data.readOnly=imediato;
    const entregue=linha.querySelector('input[name$="[valor_entregue]"]');
    const dinheiro=forma.selectedOptions[0]?.dataset.modalidade==='DINHEIRO';
