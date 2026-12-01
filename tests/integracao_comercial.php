@@ -561,7 +561,8 @@ $nega(fn()=>$cx::movimentar($central,1,1,1,$caixa,'SANGRIA','130.01','Excesso',h
 $vc=$ras::criar($central,1,1,1,1,'PDV',hash('sha256','caixa-ci'));
 $ras::incluir($central,1,1,1,$vc,'PRODUTO',1,'1');
 $pc=[['forma_id'=>$forma,'valor'=>'25.00','vencimento'=>'2099-01-01','valor_entregue'=>'30.00']];
-$final::comPagamentos($central,1,1,1,$vc,1,1,'2099-01-01',$pc);
+$tc=$final::comPagamentos($central,1,1,1,$vc,1,1,'2099-01-01',$pc);
+conferir($final::comPagamentos($central,1,1,1,$vc,1,1,'2099-01-01',$pc)===$tc,'Sessao inferida idempotente');
 conferir($cx::conferir($central,1,1,1,$caixa)['esperado']===15500,'Saldo inclui recebimento liquido sem troco');
 $cancel::executar($central,1,1,1,$vc,'Devolucao','2099-01-02');
 conferir($cx::conferir($central,1,1,1,$caixa)['esperado']===13000,'Cancelamento reduz saldo esperado');
