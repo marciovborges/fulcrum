@@ -23,4 +23,17 @@ final class MigracoesHomologacao {
   }
   return $pendentes;
  }
+
+ public static function validarPermissoes(array $grants,array $bancos):void {
+  if(!$grants||!$bancos)throw new \DomainException('Permissoes ausentes.');
+  $permitidos=array_map(static fn($b)=>str_replace('_','\\_',$b),$bancos);
+  $encontrado=false;
+  foreach($grants as $grant){
+   if(!is_string($grant)||preg_match('/WITH GRANT OPTION|WITH ADMIN OPTION/i',$grant))throw new \DomainException('Permissao excessiva.');
+   if(preg_match('/^GRANT USAGE ON \*\.\* TO /i',$grant))continue;
+   if(!preg_match('/^GRANT [A-Z ,]+ ON `([a-zA-Z0-9_\\\\]+)`\.\* TO /i',$grant,$m)||!in_array($m[1],$permitidos,true))throw new \DomainException('Permissao fora dos bancos de teste.');
+   $encontrado=true;
+  }
+  if(!$encontrado)throw new \DomainException('Permissao de banco ausente.');
+ }
 }
