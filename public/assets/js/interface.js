@@ -157,19 +157,23 @@ document.querySelectorAll('[data-pagamentos-venda]').forEach(bloco=>{
  const total=centavos(bloco.dataset.pagamentosVenda);
  if(total===null)return;
  const atualizar=()=>{
-  let soma=0n,validos=true,n=0;
+  let soma=0n,troco=0n,validos=true,n=0;
   bloco.querySelectorAll('tbody tr').forEach(linha=>{
    const forma=linha.querySelector('select'),valor=linha.querySelector('input[name$="[valor]"]'),data=linha.querySelector('input[name$="[vencimento]"]');
    const imediato=['DINHEIRO','PIX','TRANSFERENCIA'].includes(forma.selectedOptions[0]?.dataset.modalidade);
    if(imediato)data.value=emissao.value;
    data.readOnly=imediato;
-   if(!forma.value&&!valor.value&&!data.value)return;
+   const entregue=linha.querySelector('input[name$="[valor_entregue]"]');
+   const dinheiro=forma.selectedOptions[0]?.dataset.modalidade==='DINHEIRO';
+   if(entregue){if(!dinheiro)entregue.value='';if(entregue.disabled===dinheiro)entregue.disabled=!dinheiro;}
+   if(!forma.value&&!valor.value&&!data.value&&!entregue?.value)return;
    n++;const v=centavos(valor.value);
    if(!forma.value||v===null||v<=0n||!data.value||data.value<emissao.value)validos=false;
    if(v!==null)soma+=v;
+   if(entregue?.value){const recebido=centavos(entregue.value);if(recebido===null||v===null||recebido<v)validos=false;else troco+=recebido-v;}
   });
   const saldo=total-soma;
-  resumo.textContent='Total informado: '+moeda(soma)+' | '+(saldo<0n?'Excedente: '+moeda(-saldo):'Restante: '+moeda(saldo))+(validos?'':' | Confira os campos.');
+  resumo.textContent='Total informado: '+moeda(soma)+' | '+(saldo<0n?'Excedente: '+moeda(-saldo):'Restante: '+moeda(saldo))+' | Troco: '+moeda(troco)+(validos?'':' | Confira os campos.');
   const bloquear=!validos||n===0||saldo!==0n||total<=0n;
   if(botao.disabled!==bloquear)botao.disabled=bloquear;
  };
