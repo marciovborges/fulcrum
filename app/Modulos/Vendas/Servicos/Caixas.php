@@ -65,8 +65,8 @@ final class Caixas {
    $r=self::saldo($db,$e,$caixa,$u);$esperado=$r['esperado'];
    if(abs($esperado)>999999999999999)throw new DomainException('Saldo fora do limite.');
    $decimal=static fn(int $n):string=>($n<0?'-':'').Calculo::decimal(abs($n));
-   $db->prepare('UPDATE vendas_caixas SET fechado_em=CURRENT_TIMESTAMP,encerrado_por=?,saldo_informado=?,saldo_esperado=? WHERE empresa_id=? AND id=? AND fechado_em IS NULL')->execute([$u,$decimal($v),$decimal($esperado),$e,$caixa]);
    $r['informado']=$v;$r['divergencia']=$v-$esperado;
+   $db->prepare('UPDATE vendas_caixas SET fechado_em=CURRENT_TIMESTAMP,encerrado_por=?,saldo_informado=?,saldo_esperado=?,demonstrativo_fechamento=? WHERE empresa_id=? AND id=? AND fechado_em IS NULL')->execute([$u,$decimal($v),$decimal($esperado),json_encode($r,JSON_THROW_ON_ERROR),$e,$caixa]);
    Permissoes::auditar($db,$u,'vendas.caixa.fechar',json_encode(['empresa'=>$e,'caixa'=>$caixa,'saldo'=>$r],JSON_THROW_ON_ERROR));return $r;
   });
  }
