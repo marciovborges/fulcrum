@@ -10,7 +10,7 @@ O saldo físico considera abertura, recebimentos em dinheiro líquidos de troco,
 Devoluções em dinheiro de sessões encerradas exigem sessão atual do operador na mesma conta, saldo suficiente e data corrente. O operador confirma a devolução efetiva antes do cancelamento. O sistema não executa reembolso externo automaticamente. Estornos avulsos de transferências vinculadas são bloqueados.
 
 ## Configuração e homologação
-PDV_CAIXA_OBRIGATORIO=true exige sessão para pagamentos do PDV registrados pelo serviço de pagamentos. Por padrão permanece desativado. Pagamentos mistos usam a sessão do dinheiro quando identificável; pagamentos exclusivamente eletrônicos exigem sessão única quando a configuração está ativa. Seleção explícita entre várias sessões permanece pendente. Não habilitar em produção antes de homologar migrações, permissões, interface e recuperação de backup.
+PDV_CAIXA_OBRIGATORIO=true exige sessão para pagamentos do PDV registrados pelo serviço de pagamentos. Por padrão permanece desativado. Pagamentos mistos usam a sessão do dinheiro quando identificável; pagamentos exclusivamente eletrônicos exigem sessão única quando a configuração está ativa. Na finalização com pagamentos do PDV, selecione explicitamente a sessão quando houver várias abertas. A sessão deve pertencer ao operador e à empresa, estar aberta e corresponder à conta dos pagamentos em dinheiro. A repetição com sessão divergente é rejeitada. Não habilitar em produção antes de homologar migrações, permissões, interface e recuperação de backup.
 
 ## Roteiro de aceite
 - Abrir caixa, tentar abertura duplicada e testar operador sem permissão.
@@ -18,4 +18,5 @@ PDV_CAIXA_OBRIGATORIO=true exige sessão para pagamentos do PDV registrados pelo
 - Registrar suprimento e sangria; verificar contrapartida e bloqueio de excesso.
 - Fechar com divergência e conferir demonstrativo.
 - Reabrir, devolver venda anterior e verificar preservação do histórico.
+- Abrir duas sessões, escolher uma para PIX e testar rejeição de sessão encerrada ou incompatível.
 - Verificar isolamento entre empresas e bloqueio de estorno avulso.
