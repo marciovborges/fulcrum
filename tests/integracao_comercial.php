@@ -282,11 +282,17 @@ $serv::salvarIdentificacao($central,1,1,1,$idServico,'000123','HORA');
 $ident=$serv::listar($central,1,1,1)[0];
 conferir($ident['codigo_interno']==='000123'&&$ident['unidade_cobranca']==='HORA','Identificação preservada');
 $nega(fn()=>$serv::salvarIdentificacao($central,1,1,2,$idServico,'OUTRO','HORA'));
+$serv::salvar($central,1,1,1,$idServico,'Instalação','','120.50','30','5',true,true,null,'','HORA');
+conferir($serv::obter($central,1,1,1,$idServico)['codigo_interno']==='000123','Edição preserva código');
+$antes=(int)$db->query('SELECT COUNT(*) FROM estoque_servicos WHERE empresa_id=1')->fetchColumn();
+$nega(fn()=>$serv::salvar($central,1,1,1,0,'Duplicado','','10','0','0',true,true,null,'000123','HORA'));
+conferir((int)$db->query('SELECT COUNT(*) FROM estoque_servicos WHERE empresa_id=1')->fetchColumn()===$antes,'Código duplicado reverte cadastro completo');
 $ic=\Fulcrum\Modulos\Comercial\Servicos\ItensContratuais::class;
 $db->beginTransaction();
 try{
  $composicao=$ic::preparar($db,1,[['servico_id'=>$idServico,'quantidade'=>'2','preco'=>'100','desconto'=>'5']]);
  conferir($composicao['total']==='195.00','Total contratual negociado');
+ $nega(fn()=>$ic::preparar($db,1,[['servico_id'=>$idServico,'quantidade'=>'1.00001']]));
  $ic::inserir($db,1,1,$composicao['itens']);
  conferir((int)$db->query('SELECT COUNT(*) FROM contratos_itens WHERE empresa_id=1 AND contrato_id=1')->fetchColumn()===1,'Persistência de item');
  $nega(fn()=>$ic::preparar($db,2,[['servico_id'=>$idServico,'quantidade'=>'1']]));
