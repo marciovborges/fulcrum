@@ -29,7 +29,8 @@ $r->adicionar('GET','/vendas/caixas',static function():void{
  elseif((int)$x['operador_id']===$u){
  $a=Caixas::conferir($c,$u,$o,$e,$id);
  foreach(['vendas'=>'Recebimentos líquidos','suprimentos'=>'Suprimentos','sangrias'=>'Sangrias','esperado'=>'Saldo esperado'] as $k=>$nome)$h.='<p>'.$nome.': R$ '.number_format($a[$k]/100,2,',','.').'</p>';
- $h.=$form('movimentar',$id).'<input type="hidden" name="chave" value="'.bin2hex(random_bytes(32)).'"><label>Tipo<select name="tipo"><option>SUPRIMENTO</option><option>SANGRIA</option></select></label><label>Valor<input name="valor" type="number" min="0.01" step="0.01" required></label><label>Motivo<input name="motivo" maxlength="200" required></label><button>Registrar movimento</button></form>';
+ $q=$db->prepare('SELECT id,nome FROM contas_financeiras WHERE empresa_id=? AND ativa=1 AND id<>? ORDER BY nome,id');$q->execute([$e,$x['conta_id']]);$op='<option value="">Selecione</option>';foreach($q->fetchAll(PDO::FETCH_ASSOC) as $conta)$op.='<option value="'.(int)$conta['id'].'">'.$esc($conta['nome']).'</option>';
+ $h.=$form('movimentar',$id).'<input type="hidden" name="chave" value="'.bin2hex(random_bytes(32)).'"><label>Tipo<select name="tipo"><option>SUPRIMENTO</option><option>SANGRIA</option></select></label><label>Valor<input name="valor" type="number" min="0.01" step="0.01" required></label><label>Conta de origem (suprimento) ou destino (sangria)<select name="contrapartida" required>'.$op.'</select></label><label>Motivo<input name="motivo" maxlength="200" required></label><button>Registrar movimento</button></form>';
  $h.=$form('fechar',$id).'<label>Dinheiro contado<input name="valor" type="number" min="0" step="0.01" required></label><label><input type="checkbox" name="confirmar" value="1" required> Confirmo o encerramento</label><button>Fechar caixa</button></form>';
  }else $h.='<p>Aberto por outro operador.</p>';
  $h.='</fieldset>';
@@ -48,7 +49,7 @@ $r->adicionar('POST','/vendas/caixas',static function():void{
  $e=$int('empresa');$c=BancoDados::central();$u=(int)$_SESSION['usuario_id'];$o=(int)($_SESSION['organizacao_id']??0);
  switch($str('acao')){
  case 'abrir':Caixas::abrir($c,$u,$o,$e,$int('conta'),$str('valor'));break;
- case 'movimentar':Caixas::movimentar($c,$u,$o,$e,$int('caixa'),$str('tipo'),$str('valor'),$str('motivo'),$str('chave'));break;
+ case 'movimentar':Caixas::movimentar($c,$u,$o,$e,$int('caixa'),$str('tipo'),$str('valor'),$str('motivo'),$str('chave'),$int('contrapartida'));break;
  case 'fechar':if(($_POST['confirmar']??null)!=='1')throw new DomainException('Confirme o encerramento.');Caixas::fechar($c,$u,$o,$e,$int('caixa'),$str('valor'));break;
  default:throw new DomainException('Operação inválida.');
  }
