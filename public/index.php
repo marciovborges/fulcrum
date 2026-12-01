@@ -150,7 +150,7 @@ $r->adicionar('GET','/',static function():void{
             catch(Throwable $x){error_log('[Fulcrum] Falha no dashboard');$painel='<p>Indicadores temporariamente indisponíveis.</p>';}
         }
         pagina('Visão geral',$painel.'<details class="painel" open><summary>Organização e empresas</summary><form method="post" action="/organizacao/selecionar"><input type="hidden" name="csrf" value="'.ProtecaoCsrf::token().'"><label>Organização<select name="organizacao_id">'.$opcoes.'</select></label><button>Selecionar organização</button></form><p>Organização atual: '.htmlspecialchars((string)(array_column($lista,'nome','id')[$atual]??'Nenhuma'),ENT_QUOTES,'UTF-8').'</p>'.$empresas.'</details>');
-    }catch(Throwable $e){error_log('[Fulcrum] Erro no painel: '.$e->getMessage());http_response_code(503);pagina('Serviço indisponível','<p>Falha ao carregar organizações.</p>');}
+    }catch(Throwable $e){\Fulcrum\Nucleo\Incidentes::registrar('painel.organizacoes',$e);http_response_code(503);pagina('Serviço indisponível','<p>Falha ao carregar organizações.</p>');}
 });
 $r->adicionar('POST','/organizacao/selecionar',static function():void{
     if(!Autenticacao::autenticado()){http_response_code(401);return;}
