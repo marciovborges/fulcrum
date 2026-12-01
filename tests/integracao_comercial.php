@@ -97,6 +97,37 @@ try{
  conferir($resultados===['EMITIDA','IGNORADA'],'Resultado concorrente inesperado');
  conferir((int)$db->query("SELECT COUNT(*) FROM contratos_cobrancas WHERE empresa_id=1 AND contrato_id=1 AND competencia='2026-02-01'")->fetchColumn()===1,'Duplicidade concorrente');
 }finally{if($db->inTransaction())$db->rollBack();}
+// Baixas concorrentes: duas tentativas de consumir 70 de um saldo de 100.
+$worker= <<<'PHP'
+ require $argv[1];
+ $db=new PDO('mysql:host=127.0.0.1;port=3306;dbname=fulcrum_ci_organizacao;charset=utf8mb4','root','fulcrum_ci_local',[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_EMULATE_PREPARES=>false]);
+ $db->beginTransaction();
+ try{
+  \Fulcrum\Modulos\Financeiro\Servicos\Baixas::registrarNaTransacao($db,1,1,(int)$argv[2],['data_baixa'=>'2026-01-22','conta_id'=>1,'principal'=>'70.00']);
+  $db->commit();echo 'ACEITA';
+ }catch(DomainException $e){$db->rollBack();if($e->getMessage()!=='Valor de baixa inválido.')throw $e;echo 'RECUSADA';}
+ PHP;
+$processos=[];$resultados=[];
+try{
+ $db->beginTransaction();
+ $db->query('SELECT id FROM empresas WHERE id=1 FOR UPDATE')->fetchColumn();
+ for($i=0;$i<2;$i++){
+  $p=proc_open([PHP_BINARY,'-r',$worker,dirname(__DIR__).'/vendor/autoload.php',(string)$parcela],[0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']],$pipes);
+  if(!is_resource($p))throw new RuntimeException('Falha ao iniciar worker de baixa');
+  fclose($pipes[0]);$processos[]=[$p,$pipes];
+ }
+ usleep(300000);$db->commit();
+ foreach($processos as [$p,$pipes]){
+  $resultados[]=trim(stream_get_contents($pipes[1]));$erro=stream_get_contents($pipes[2]);fclose($pipes[1]);fclose($pipes[2]);
+  conferir(proc_close($p)===0,'Worker baixa: '.$erro);
+ }
+ sort($resultados);conferir($resultados===['ACEITA','RECUSADA'],'Baixa concorrente respeita saldo');
+ $q=$db->prepare('SELECT id FROM baixas_financeiras WHERE empresa_id=1 AND parcela_id=? AND data_baixa=? AND principal=70 AND estorno_de IS NULL');$q->execute([$parcela,'2026-01-22']);$ids=$q->fetchAll(PDO::FETCH_COLUMN);
+ conferir(count($ids)===1,'Uma unica baixa concorrente');
+ $db->beginTransaction();
+ \Fulcrum\Modulos\Financeiro\Servicos\Baixas::registrarNaTransacao($db,1,1,$parcela,['data_baixa'=>'2026-01-22'],(int)$ids[0]);
+ $db->commit();
+}finally{if($db->inTransaction())$db->rollBack();}
 // Contexto real dos serviços, com perfis diferentes por empresa.
 $central=new PDO('mysql:host=127.0.0.1;port=3306;dbname=fulcrum_ci_central;charset=utf8mb4','root','fulcrum_ci_local',[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
 $central->exec("INSERT INTO usuarios(id,nome,email,senha_hash) VALUES(1,'Operador','operador@example.invalid','teste')");
