@@ -437,6 +437,19 @@ conferir($cancelada&&$cancelada['situacao']==='CANCELADA'&&(int)$cancelada['canc
 $nega(fn()=>$cancel::executar($central,1,1,1,$vf,'Repeticao'));
 conferir($saldo(1)==='4.0000','Cancelamento repetido sem nova entrada');
 
+$formas=\Fulcrum\Modulos\Vendas\Servicos\FormasPagamento::class;
+$nega(fn()=>$formas::salvar($central,1,1,1,0,'Dinheiro CI','DINHEIRO',1,true));
+$db->exec("INSERT INTO perfis_permissoes VALUES(1,'cadastros.editar')");
+$forma=$formas::salvar($central,1,1,1,0,'Dinheiro CI','DINHEIRO',1,true);
+conferir($forma>0,'Cadastro de forma de pagamento');
+$nega(fn()=>$formas::salvar($central,1,1,1,0,'Dinheiro CI','DINHEIRO',1,true));
+$nega(fn()=>$formas::salvar($central,1,1,1,0,'PIX sem conta','PIX',null,true));
+$nega(fn()=>$formas::salvar($central,1,1,1,0,'Conta alheia','PIX',90,true));
+$nega(fn()=>$formas::salvar($central,1,1,2,$forma,'Alteracao cruzada','DINHEIRO',1,true));
+conferir(count($formas::listar($central,1,1,1))===1,'Forma ativa disponivel');
+$formas::salvar($central,1,1,1,$forma,'Dinheiro CI','DINHEIRO',1,false);
+conferir(count($formas::listar($central,1,1,1))===0&&count($formas::listar($central,1,1,1,false))===1,'Inativacao preserva cadastro');
+$db->exec("DELETE FROM perfis_permissoes WHERE perfil_id=1 AND permissao='cadastros.editar'");
 echo "Integração vendas OK\n";
 // Perfis e exceções individuais em empresa autorizada.
 $central->exec("INSERT INTO usuarios(id,nome,email,senha_hash) VALUES(98,'Master perfis','master98@example.invalid','teste')");
