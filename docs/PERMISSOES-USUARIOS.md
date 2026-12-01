@@ -14,3 +14,6 @@ A gravação de perfis registra as permissões adicionadas e removidas, preserva
 A consulta em Cadastros > Usuários > Auditoria administrativa é exclusiva do master da organização. Exibe eventos de perfis, exceções e vínculos da base da organização, com filtros por operação, ID do responsável e período, em páginas de até 100 registros. Não consulta a auditoria central da plataforma. O filtro de empresa e usuário alvo ainda não está disponível; esses identificadores podem constar nos detalhes.
 
 A alteração de perfil registra um resumo e um evento por autorização adicionada ou removida, na mesma transação, para respeitar o limite de 500 caracteres da coluna de detalhes. Os testes de integração verificam acesso indevido, organização não autorizada, filtros inválidos, transições e paginação por cursor.
+
+## Revogação de vínculo empresarial
+Revogar o acesso a uma empresa desativa o vínculo e remove os perfis e exceções individuais daquela empresa, na mesma transação. Um novo vínculo exige seleção explícita de perfis e não restaura exceções antigas. A inativação temporária do usuário na organização permanece uma operação distinta. A auditoria registra as quantidades de perfis e exceções removidos.
