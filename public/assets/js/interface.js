@@ -178,6 +178,18 @@ document.querySelectorAll('[data-pagamentos-venda]').forEach(bloco=>{
   const bloquear=!validos||n===0||saldo!==0n||total<=0n;
   if(botao.disabled!==bloquear)botao.disabled=bloquear;
  };
+ bloco.querySelectorAll('[data-pagar-restante]').forEach(b=>b.addEventListener('click',()=>{
+  const alvo=b.closest('tr'),campo=alvo.querySelector('input[name$="[valor]"]');
+  let restante=total;
+  for(const linha of bloco.querySelectorAll('tbody tr')){
+   if(linha===alvo)continue;
+   const valor=linha.querySelector('input[name$="[valor]"]').value;
+   if(!valor)continue;
+   const n=centavos(valor);if(n===null){resumo.textContent='Confira os valores das outras linhas.';return;}restante-=n;
+  }
+  if(restante<=0n){resumo.textContent='Não há saldo positivo para esta linha.';return;}
+  campo.value=String(restante/100n)+'.'+String(restante%100n).padStart(2,'0');atualizar();campo.focus();
+ }));
  form.addEventListener('input',atualizar);form.addEventListener('change',atualizar);atualizar();
 });
 
