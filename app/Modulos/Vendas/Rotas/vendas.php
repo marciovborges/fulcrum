@@ -44,11 +44,11 @@ $r->adicionar('GET','/vendas',static function():void{
  $h.=$form('finalizar').''.$seletor('local','Local de estoque','SELECT id,nome FROM estoque_locais WHERE empresa_id=? AND ativo=1 ORDER BY nome,id',[$e]).$seletor('categoria','Categoria financeira',"SELECT id,nome FROM categorias_financeiras WHERE empresa_id=? AND ativa=1 AND natureza='RECEITA' ORDER BY nome,id",[$e]).'<label>Emissão<input name="emissao" type="date" required value="'.date('Y-m-d').'"></label><label>Vencimento<input name="vencimento" type="date" required></label><button>Finalizar a prazo</button></form>';
  $formas=FormasPagamento::listar($c,$u,$o,$e);
  if($formas){
- $h.=$form('finalizar_pagamentos').'<fieldset data-pagamentos-venda="'.$esc($dados['total']).'"><legend>Finalizar com pagamentos</legend>'.$seletor('local','Local de estoque','SELECT id,nome FROM estoque_locais WHERE empresa_id=? AND ativo=1 ORDER BY nome,id',[$e]).$seletor('categoria','Categoria financeira',"SELECT id,nome FROM categorias_financeiras WHERE empresa_id=? AND ativa=1 AND natureza='RECEITA' ORDER BY nome,id",[$e]).'<label>Emissão<input name="emissao" type="date" required value="'.date('Y-m-d').'"></label><p>Preencha uma ou mais linhas. A soma deve corresponder ao total da venda. Para recebimento imediato, use a data de emissão.</p><table><thead><tr><th>Forma</th><th>Valor</th><th>Vencimento</th></tr></thead><tbody>';
+ $h.=$form('finalizar_pagamentos').'<fieldset data-pagamentos-venda="'.$esc($dados['total']).'"><legend>Finalizar com pagamentos</legend>'.$seletor('local','Local de estoque','SELECT id,nome FROM estoque_locais WHERE empresa_id=? AND ativo=1 ORDER BY nome,id',[$e]).$seletor('categoria','Categoria financeira',"SELECT id,nome FROM categorias_financeiras WHERE empresa_id=? AND ativa=1 AND natureza='RECEITA' ORDER BY nome,id",[$e]).'<label>Emissão<input name="emissao" type="date" required value="'.date('Y-m-d').'"></label><p>Preencha uma ou mais linhas. A soma deve corresponder ao total da venda. Para recebimento imediato, use a data de emissão.</p><table><thead><tr><th>Forma</th><th>Valor</th><th>Vencimento</th><th>Dinheiro entregue</th></tr></thead><tbody>';
  for($j=0;$j<10;$j++){
  $h.='<tr><td><select aria-label="Forma '.($j+1).'" name="pagamentos['.$j.'][forma_id]"><option value="">Selecione</option>';
  foreach($formas as $fp)$h.='<option data-modalidade="'.$esc($fp['modalidade']).'" value="'.(int)$fp['id'].'">'.$esc($fp['nome'].' — '.$fp['modalidade']).'</option>';
- $h.='</select></td><td><input aria-label="Valor '.($j+1).'" name="pagamentos['.$j.'][valor]" type="number" min="0.01" step="0.01"></td><td><input aria-label="Vencimento '.($j+1).'" name="pagamentos['.$j.'][vencimento]" type="date"></td></tr>';
+ $h.='</select></td><td><input aria-label="Valor '.($j+1).'" name="pagamentos['.$j.'][valor]" type="number" min="0.01" step="0.01"></td><td><input aria-label="Vencimento '.($j+1).'" name="pagamentos['.$j.'][vencimento]" type="date"></td><td><input aria-label="Dinheiro entregue '.($j+1).'" name="pagamentos['.$j.'][valor_entregue]" type="number" min="0.01" step="0.01"></td></tr>';
  }
  $h.='</tbody></table><p role="status" aria-live="polite" data-resumo-pagamentos></p><button data-confirmar-pagamentos>Finalizar com pagamentos</button></fieldset></form>';
  }
@@ -82,9 +82,10 @@ $r->adicionar('POST','/vendas',static function():void{
  $linhas=$_POST['pagamentos']??null;if(!is_array($linhas)||count($linhas)>10)throw new DomainException('Pagamentos inválidos.');
  $pg=[];foreach($linhas as $p){
  if(!is_array($p)||!is_string($p['forma_id']??null)||!is_string($p['valor']??null)||!is_string($p['vencimento']??null))throw new DomainException('Pagamento inválido.');
- if($p['forma_id']===''&&$p['valor']===''&&$p['vencimento']==='')continue;
+ if(!is_string($p['valor_entregue']??''))throw new DomainException('Valor entregue inválido.');
+ if($p['forma_id']===''&&$p['valor']===''&&$p['vencimento']===''&&($p['valor_entregue']??'')==='')continue;
  $id=filter_var($p['forma_id'],FILTER_VALIDATE_INT);if(!$id||$id<1)throw new DomainException('Forma inválida.');
- $pg[]=['forma_id'=>$id,'valor'=>$p['valor'],'vencimento'=>$p['vencimento']];
+ $pg[]=['forma_id'=>$id,'valor'=>$p['valor'],'vencimento'=>$p['vencimento'],'valor_entregue'=>$p['valor_entregue']??null];
  }
  Finalizacao::comPagamentos($c,$u,$o,$e,$v,$int('local'),$int('categoria'),$str('emissao'),$pg);break;
  case 'finalizar':Finalizacao::aPrazo($c,$u,$o,$e,$v,$int('local'),$int('categoria'),$str('emissao'),$str('vencimento'));break;
