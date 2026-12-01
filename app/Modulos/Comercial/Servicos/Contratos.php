@@ -30,7 +30,7 @@ final class Contratos {
         $db=self::contexto($central,$u,$org,$empresa,'comercial.editar');$dados=self::dados($d);
         $db->beginTransaction();
         try{
-            if($id!==null&&array_key_exists('itens',$d))throw new DomainException('Alteração de itens exige revisão contratual.');
+            if($id!==null&&(array_key_exists('itens',$d)||isset($d['acrescimo_global'])||isset($d['desconto_global'])))throw new DomainException('Alteração de itens exige revisão contratual.');
             if($id!==null){
                 $s=$db->prepare('SELECT * FROM contratos WHERE empresa_id=? AND id=? FOR UPDATE');$s->execute([$empresa,$id]);$anterior=$s->fetch(PDO::FETCH_ASSOC);
                 if(!$anterior||in_array($anterior['situacao'],['CANCELADO','ENCERRADO'],true))throw new DomainException('Contrato indisponível.');
@@ -43,10 +43,16 @@ final class Contratos {
             if($dados[2]){$s=$db->prepare('SELECT id FROM centros_custo WHERE empresa_id=? AND id=? AND ativo=1 FOR UPDATE');$s->execute([$empresa,$dados[2]]);if(!$s->fetchColumn())throw new DomainException('Centro inválido.');}
             if($id===null){
                 $composicao=array_key_exists('itens',$d)?ItensContratuais::preparar($db,$empresa,$d['itens']):null;
-                $valor=Titulos::centavos($composicao['total']??(string)($d['valor']??''));if($valor<=0)throw new DomainException('Mensalidade inválida.');
+                $acrescimo=$d['acrescimo_global']??'0';$desconto=$d['desconto_global']??'0';
+                if(!is_string($acrescimo)||!is_string($desconto))throw new DomainException('Ajustes inválidos.');
+                if($composicao===null&&(Titulos::centavos($acrescimo)!==0||Titulos::centavos($desconto)!==0))throw new DomainException('Ajustes exigem serviços contratados.');
+                $valor=Titulos::centavos($composicao!==null?ValoresContratuais::ajustar($composicao['total'],$acrescimo,$desconto):(string)($d['valor']??''));if($valor<=0)throw new DomainException('Mensalidade inválida.');
                 $db->prepare('INSERT INTO contratos(empresa_id,pessoa_id,categoria_id,centro_custo_id,numero,descricao,inicio,termino,primeira_competencia,dia_geracao,dia_vencimento,mes_cobranca,proporcional) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)')->execute([$empresa,...$dados]);
                 $id=(int)$db->lastInsertId();
-                if($composicao!==null)ItensContratuais::inserir($db,$empresa,$id,$composicao['itens']);
+                if($composicao!==null){
+                    ItensContratuais::inserir($db,$empresa,$id,$composicao['itens']);
+                    $db->prepare('UPDATE contratos SET acrescimo_original=?,desconto_original=? WHERE empresa_id=? AND id=?')->execute([$acrescimo,$desconto,$empresa,$id]);
+                }
                 $db->prepare('INSERT INTO contratos_valores(empresa_id,contrato_id,competencia,valor) VALUES(?,?,?,?)')->execute([$empresa,$id,$dados[7],Titulos::decimal($valor)]);
             }else{
                 if($anterior['primeira_competencia']!==$dados[7])throw new DomainException('Primeira competência é imutável após cadastro.');
