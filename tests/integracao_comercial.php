@@ -401,6 +401,23 @@ conferir($ras::criar($central,1,1,1,null,'PDV',str_repeat('c',64))===$v,'Criacao
 $nega(fn()=>$ras::criar($central,1,1,1,null,'ERP',str_repeat('c',64)));
 conferir(count($ras::listar($central,1,1,1,'CANCELADA'))===1,'Historico cancelado');
 conferir($ras::listar($central,1,1,1,'RASCUNHO')===[],'Sem rascunhos');
+$final=\Fulcrum\Modulos\Vendas\Servicos\Finalizacao::class;
+$vf=$ras::criar($central,1,1,1,1,'ERP',str_repeat('d',64));
+$ras::incluir($central,1,1,1,$vf,'PRODUTO',1,'1');
+$ras::incluir($central,1,1,1,$vf,'SERVICO',$idServico,'1');
+$antes=$saldo(1);
+$nega(fn()=>$final::aPrazo($central,1,1,1,$vf,1,999999,'2099-01-01','2099-01-10'));
+conferir($saldo(1)===$antes,'Rollback de estoque na falha financeira');
+conferir((int)$db->query('SELECT COUNT(*) FROM vendas_finalizacoes')->fetchColumn()===0,'Sem vinculo apos falha');
+$tituloVenda=$final::aPrazo($central,1,1,1,$vf,1,1,'2099-01-01','2099-01-10');
+conferir($saldo(1)==='3.0000','Baixa de estoque na venda');
+conferir($final::aPrazo($central,1,1,1,$vf,1,1,'2099-01-01','2099-01-10')===$tituloVenda,'Finalizacao idempotente');
+conferir($saldo(1)==='3.0000','Repeticao sem nova baixa');
+$nega(fn()=>$final::aPrazo($central,1,1,1,$vf,1,1,'2099-01-01','2099-01-11'));
+$nega(fn()=>$final::aPrazo($central,1,1,2,$vf,1,1,'2099-01-01','2099-01-10'));
+$s=$db->prepare('SELECT v.situacao,f.total,t.valor FROM vendas v JOIN vendas_finalizacoes f ON f.empresa_id=v.empresa_id AND f.venda_id=v.id JOIN titulos_financeiros t ON t.id=f.titulo_id AND t.empresa_id=f.empresa_id WHERE v.empresa_id=1 AND v.id=?');$s->execute([$vf]);$registro=$s->fetch(PDO::FETCH_ASSOC);
+conferir($registro&&$registro['situacao']==='FINALIZADA'&&$registro['total']==='145.50'&&$registro['valor']==='145.50','Venda e titulo vinculados');
+$nega(fn()=>$ras::cancelar($central,1,1,1,$vf));
 echo "Integração vendas OK\n";
 // Perfis e exceções individuais em empresa autorizada.
 $central->exec("INSERT INTO usuarios(id,nome,email,senha_hash) VALUES(98,'Master perfis','master98@example.invalid','teste')");
