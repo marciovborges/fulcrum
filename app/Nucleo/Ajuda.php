@@ -19,6 +19,7 @@ final class Ajuda {
  '/' => ['Visão geral','Selecione a organização e as empresas em visualização. Os indicadores refletem o contexto autorizado. Use o menu para acessar os módulos.'],
  '/login'=>['Acesso','Informe e-mail e senha. Se disponível, use a recuperação de senha. Nunca compartilhe credenciais.'],
  '/login/mfa'=>['Verificação em duas etapas','Informe o código do autenticador ou um código de recuperação de uso único.'],
+ '/ativar'=>['Primeiro acesso','Informe o token recebido por canal seguro e defina sua senha. O convite expira em 30 minutos e pode ser utilizado uma única vez. Não compartilhe o token.'],
  '/recuperar'=>['Recuperação','Informe o e-mail cadastrado. Se a recuperação estiver habilitada, siga as instruções recebidas.'],
  '/redefinir/formulario'=>['Redefinir senha',[
    ['Nova senha','Informe uma nova senha com no mínimo 12 bytes e repita-a no campo de confirmação. Após a redefinição, entre novamente com a nova senha.'],
