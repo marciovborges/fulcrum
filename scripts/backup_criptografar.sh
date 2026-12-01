@@ -18,7 +18,26 @@ flock -n 7
 gpg --batch --no-tty --with-colons --list-secret-keys > /dev/null
 SECRET=$(gpg --batch --no-tty --with-colons --list-secret-keys)
 if grep -q '^sec:' <<< "$SECRET"; then echo "Chave privada presente; abortando." >&2; exit 1; fi
-(cd "$SRC" && test -s SHA256SUMS && sha256sum -c SHA256SUMS)
+(
+ cd "$SRC"
+ [[ -f SHA256SUMS && ! -L SHA256SUMS && -s SHA256SUMS ]]
+ declare -A vistos=()
+ while IFS= read -r linha; do
+  [[ "$linha" =~ ^[a-f0-9]{64}\ \ (\./)?(central\.sql\.gz|org_[0-9]+\.sql\.gz|arquivos\.tar\.gz|inventario\.txt|data-utc\.txt)$ ]] || exit 1
+  nome="${BASH_REMATCH[2]}"
+  [[ -z "${vistos[$nome]+x}" && -f "$nome" && ! -L "$nome" ]] || exit 1
+  vistos[$nome]=1
+ done < SHA256SUMS
+ for nome in central.sql.gz arquivos.tar.gz inventario.txt data-utc.txt; do
+  [[ -n "${vistos[$nome]+x}" ]] || exit 1
+ done
+ for arquivo in ./* ./.[!.]* ./..?*; do
+  [[ -e "$arquivo" || -L "$arquivo" ]] || continue
+  nome="${arquivo#./}"
+  [[ "$nome" == SHA256SUMS || -n "${vistos[$nome]+x}" ]] || exit 1
+ done
+ sha256sum -c --strict SHA256SUMS
+)
 STAGE=$(mktemp -d "$OUT/.cifra.XXXXXXXX")
 trap 'rm -rf -- "$STAGE"' EXIT
 trap 'exit 1' HUP INT TERM
