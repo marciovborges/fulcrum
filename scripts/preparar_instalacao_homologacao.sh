@@ -12,7 +12,7 @@ mkdir -p -m 700 "$DEST"
 chmod 700 "$DEST"
 STAGE=$(mktemp -d "$DEST/.preparacao.XXXXXX")
 trap 'rm -rf -- "$STAGE"' EXIT
-mkdir "$STAGE/pacote"
+mkdir -m 700 "$STAGE/pacote"
 cp -- "$PACOTE"/{fulcrum.tar.gz,proventus.tar.gz,fulcrum.lista,proventus.lista,commits.txt,SHA256SUMS} "$STAGE/pacote/"
 mkdir "$STAGE/fulcrum_candidatos_teste"
 mv "$STAGE/pacote" "$STAGE/fulcrum_candidatos_teste/pacote"
@@ -28,7 +28,9 @@ for nome in fulcrum proventus; do
  install -m 600 "$origem/.env" "$alvo/.env"
  mkdir -p -m 700 "$alvo/sessoes"
  printf 'homologacao\n' > "$alvo/.manutencao"
- find "$alvo" -type f -name '*.php' -exec php -l {} \; > "$STAGE/$nome.lint"
+ find "$alvo" -type f -name '*.php' -print0 > "$STAGE/$nome.php-lista"
+ while IFS= read -r -d '' arquivo; do php -l "$arquivo"; done < "$STAGE/$nome.php-lista" > "$STAGE/$nome.lint"
+ rm "$STAGE/$nome.php-lista"
  if grep -v '^No syntax errors detected in ' "$STAGE/$nome.lint" | grep -q .; then exit 1; fi
 done
 cp "$COPIA/commits.txt" "$STAGE/commits.txt"
