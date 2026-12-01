@@ -554,6 +554,15 @@ $s=$db->prepare('SELECT saldo_esperado,saldo_informado,demonstrativo_fechamento 
 conferir($hist['saldo_esperado']==='250.50'&&$hist['saldo_informado']==='250.00','Fechamento original preservado');
 conferir(json_decode($hist['demonstrativo_fechamento'],true,512,JSON_THROW_ON_ERROR)===$fech,'Demonstrativo historico preservado');
 $nega(fn()=>$cancel::executar($central,1,1,1,$vc2,'Duplicada',date('Y-m-d')));
+$pix=$formas::salvar($central,1,1,1,0,'PIX caixa CI','PIX',$contra,true);
+$vmix=$ras::criar($central,1,1,1,1,'PDV',hash('sha256','caixa-misto-ci'));
+$ras::incluir($central,1,1,1,$vmix,'SERVICO',$idServico,'1');
+$hoje=date('Y-m-d');
+$final::comPagamentos($central,1,1,1,$vmix,1,1,$hoje,[['forma_id'=>$pix,'valor'=>'100.00','vencimento'=>$hoje],['forma_id'=>$forma,'valor'=>'20.50','vencimento'=>$hoje]]);
+$res=$cx::conferir($central,1,1,1,$novoCaixa);
+conferir($res['modalidades']['PIX']===10000&&$res['modalidades']['DINHEIRO']===2050&&$res['esperado']===3000,'PIX nao integra dinheiro fisico');
+$cancel::executar($central,1,1,1,$vmix,'Cancelamento misto',$hoje);
+conferir($cx::conferir($central,1,1,1,$novoCaixa)['esperado']===950,'Cancelamento misto recompõe saldo');
 echo "Integração vendas OK\n";
 // Perfis e exceções individuais em empresa autorizada.
 $central->exec("INSERT INTO usuarios(id,nome,email,senha_hash) VALUES(98,'Master perfis','master98@example.invalid','teste')");
