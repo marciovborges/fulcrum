@@ -74,7 +74,13 @@ final class UsuariosMaster {
    $db->beginTransaction();
    $q=$db->prepare('UPDATE usuarios_empresas SET ativo=0 WHERE usuario_id=? AND empresa_id=? AND ativo=1');$q->execute([$alvo,$empresa]);
    if($q->rowCount()!==1)throw new DomainException('Vínculo ativo inexistente.');
-   Permissoes::auditar($db,$master,'usuario.operacional.desvincular',json_encode([$alvo,$empresa],JSON_THROW_ON_ERROR));
+   $q=$db->prepare('DELETE FROM usuarios_empresas_perfis WHERE usuario_id=? AND empresa_id=?');$q->execute([$alvo,$empresa]);$perfisRemovidos=$q->rowCount();
+   $q=$db->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='usuarios_empresas_permissoes'");
+   $excecoesRemovidas=0;
+   if((int)$q->fetchColumn()===1){
+    $q=$db->prepare('DELETE FROM usuarios_empresas_permissoes WHERE usuario_id=? AND empresa_id=?');$q->execute([$alvo,$empresa]);$excecoesRemovidas=$q->rowCount();
+   }
+   Permissoes::auditar($db,$master,'usuario.operacional.desvincular',json_encode(['usuario'=>$alvo,'empresa'=>$empresa,'perfis_removidos'=>$perfisRemovidos,'excecoes_removidas'=>$excecoesRemovidas],JSON_THROW_ON_ERROR));
    $db->commit();$central->commit();
   }catch(\Throwable $x){if($db->inTransaction())$db->rollBack();if($central->inTransaction())$central->rollBack();throw $x;}
  }
