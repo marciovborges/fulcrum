@@ -16,10 +16,28 @@ $r->adicionar('GET','/cadastros/usuarios',static function():void{
   foreach($lista as $v){
    $ativo=(bool)$v['ativo']&&(bool)$v['identidade_ativa'];$h.='<tr><td>'.$e($v['nome']).'</td><td>'.$e($v['email']).'</td><td>'.($v['administrador']?'Master':'Operacional').'</td><td>'.($ativo?'Ativo':'Inativo').'</td><td>';
    if(!$v['administrador']&&$v['identidade_ativa'])$h.='<form method="post" action="/cadastros/usuarios"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="acao" value="estado"><input type="hidden" name="id" value="'.(int)$v['id'].'"><input type="hidden" name="ativo" value="'.($ativo?'0':'1').'"><button'.(!$ativo&&$lim['disponiveis']===0?' disabled':'').'>'.($ativo?'Inativar':'Reativar').'</button></form>';
+   if(!$v['administrador']&&$ativo)$h.=' <a href="/cadastros/usuarios?configurar='.(int)$v['id'].'">Empresas e perfis</a>';
    $h.='</td></tr>';
   }
   $h.='</tbody></table></div>';if(count($lista)===100)$h.='<a href="/cadastros/usuarios?apos='.(int)end($lista)['id'].'">Próxima página</a>';
-  pagina('Usuários',$h.'</section>');
+  $h.='</section>';
+  if(isset($_GET['configurar'])){
+   $alvo=filter_var($_GET['configurar'],FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+   $q=$c->prepare('SELECT u.nome FROM usuarios_organizacoes v JOIN usuarios u ON u.id=v.usuario_id WHERE v.organizacao_id=? AND v.usuario_id=? AND v.ativo=1 AND v.administrador=0 AND u.ativo=1');$q->execute([$o,$alvo]);$nome=$q->fetchColumn();if(!$nome)throw new DomainException('Usuário indisponível.');
+   $db=\Fulcrum\Nucleo\ContextoEmpresa::banco($c,$u,$o);
+   $empresas=$db->query('SELECT id,nome FROM empresas WHERE ativa=1 ORDER BY nome')->fetchAll(PDO::FETCH_ASSOC);
+   $perfis=$db->query('SELECT id,nome FROM perfis ORDER BY nome')->fetchAll(PDO::FETCH_ASSOC);
+   $q=$db->prepare('SELECT empresa_id,perfil_id FROM usuarios_empresas_perfis WHERE usuario_id=?');$q->execute([$alvo]);$atuais=[];foreach($q->fetchAll(PDO::FETCH_ASSOC) as $v)$atuais[(int)$v['empresa_id']][]=(int)$v['perfil_id'];
+   $q=$db->prepare('SELECT empresa_id FROM usuarios_empresas WHERE usuario_id=? AND ativo=1');$q->execute([$alvo]);$vinculos=array_map('intval',$q->fetchAll(PDO::FETCH_COLUMN));
+   $h.='<section class="painel"><h2>Empresas e perfis — '.$e($nome).'</h2>';
+   foreach($empresas as $emp){
+    $id=(int)$emp['id'];$h.='<form method="post" action="/cadastros/usuarios"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="acao" value="vincular"><input type="hidden" name="id" value="'.$alvo.'"><input type="hidden" name="empresa" value="'.$id.'"><h3>'.$e($emp['nome']).'</h3><p>'.(in_array($id,$vinculos,true)?'Vinculado':'Sem vínculo ativo').'</p>';
+    foreach($perfis as $p)$h.='<label><input type="checkbox" name="perfis[]" value="'.(int)$p['id'].'"'.(in_array((int)$p['id'],$atuais[$id]??[],true)?' checked':'').'>'.$e($p['nome']).'</label>';
+    $h.='<button>Salvar vínculo e perfis</button></form>';
+   }
+   $h.='</section>';
+  }
+  pagina('Usuários',$h);
  }catch(DomainException $x){http_response_code(403);pagina('Acesso indisponível','<p>'.htmlspecialchars($x->getMessage(),ENT_QUOTES,'UTF-8').'</p>');}catch(Throwable $x){http_response_code(503);pagina('Serviço indisponível','<p>Tente novamente.</p>');}
 });
 $r->adicionar('POST','/cadastros/usuarios',static function():void{
@@ -33,6 +51,12 @@ $r->adicionar('POST','/cadastros/usuarios',static function():void{
   }elseif(($_POST['acao']??null)==='estado'){
    $id=filter_var($_POST['id']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);if(!$id||!in_array($_POST['ativo']??null,['0','1'],true))throw new DomainException('Dados inválidos.');
    UsuariosMaster::alterarEstado($c,$u,$o,$id,$_POST['ativo']==='1');
+  }elseif(($_POST['acao']??null)==='vincular'){
+   $id=filter_var($_POST['id']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);$empresa=filter_var($_POST['empresa']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);$perfis=$_POST['perfis']??[];
+   if(!$id||!$empresa||!is_array($perfis)||count($perfis)>100)throw new DomainException('Dados inválidos.');
+   $ids=[];foreach($perfis as $p){$n=filter_var($p,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);if(!$n)throw new DomainException('Perfil inválido.');$ids[]=$n;}
+   UsuariosMaster::vincularEmpresa($c,$u,$o,$id,$empresa,$ids);
+   $_SESSION['usuarios_mensagem']='Vínculo e perfis atualizados.';ir('/cadastros/usuarios?configurar='.$id);
   }else throw new DomainException('Operação inválida.');
   $_SESSION['usuarios_mensagem']='Operação concluída.';ir('/cadastros/usuarios');
  }catch(DomainException $x){http_response_code(403);pagina('Operação recusada','<p>'.htmlspecialchars($x->getMessage(),ENT_QUOTES,'UTF-8').'</p><a href="/cadastros/usuarios">Voltar</a>');}catch(Throwable $x){http_response_code(409);pagina('Operação não concluída','<a href="/cadastros/usuarios">Voltar</a>');}
