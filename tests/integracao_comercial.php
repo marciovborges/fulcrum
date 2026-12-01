@@ -115,6 +115,20 @@ putenv('DB_ORG_1_NOME=fulcrum_ci_banco_inexistente');
 try{conferir($provisionamento::verificar($central,97,1)['diagnostico']==='CONEXAO_INDISPONIVEL','Banco indisponível');}
 finally{putenv('DB_ORG_1_NOME=fulcrum_ci_organizacao');}
 echo "Integracao provisionamento OK\n";
+ // Master inicial provisionado sem perfil operacional.
+ $central->exec("INSERT INTO usuarios(id,nome,email,senha_hash) VALUES(96,'Master inicial CI','master96@example.invalid','teste')");
+ $central->exec("INSERT INTO usuarios_organizacoes(usuario_id,organizacao_id,administrador) VALUES(96,1,1)");
+ $db->exec("INSERT INTO usuarios_empresas(usuario_id,empresa_id) VALUES(96,1)");
+ $permissaoMaster=\Fulcrum\Nucleo\Permissoes::class;
+ conferir($permissaoMaster::empresa($central,96,1,1,'financeiro.editar'),'Master sem perfil tem acesso vinculado');
+ conferir(!$permissaoMaster::empresa($central,96,1,2,'financeiro.editar'),'Master sem vinculo negado');
+ conferir(!$permissaoMaster::plataforma($central,96),'Master nao e administrador global');
+ $db->exec('UPDATE usuarios_empresas SET ativo=0 WHERE usuario_id=96');
+ conferir(!$permissaoMaster::empresa($central,96,1,1,'financeiro.editar'),'Revogacao do vinculo master');
+ $db->exec('DELETE FROM usuarios_empresas WHERE usuario_id=96');
+ $central->exec('DELETE FROM usuarios_organizacoes WHERE usuario_id=96');
+ $central->exec('DELETE FROM usuarios WHERE id=96');
+
 $_SESSION=['empresas_ids'=>[1,2]];
 $ctx=\Fulcrum\Modulos\Financeiro\Servicos\CadastrosBasicos::class;
 [, $com]=$ctx::contexto($central,1,1,'comercial.consultar');
