@@ -43,6 +43,13 @@ final class Pagamentos {
   $s=$db->prepare('SELECT id,valor,vencimento FROM parcelas_financeiras WHERE empresa_id=? AND titulo_id=? ORDER BY numero FOR UPDATE');$s->execute([$empresa,$titulo]);$parcelas=$s->fetchAll(PDO::FETCH_ASSOC);
   if(!$pagamentos||count($parcelas)!==count($pagamentos))throw new DomainException('Parcelas incompatíveis.');
   $q=$db->prepare('SELECT origem FROM vendas WHERE empresa_id=? AND id=?');$q->execute([$empresa,$venda]);$pdv=$q->fetchColumn()==='PDV';
+  $sessao=null;
+  if($pdv){
+   foreach($pagamentos as $p)if($p['modalidade']==='DINHEIRO'){
+    $q=$db->prepare('SELECT id,operador_id FROM vendas_caixas WHERE empresa_id=? AND conta_aberta=? FOR UPDATE');$q->execute([$empresa,$p['conta_id']]);$cx=$q->fetch(PDO::FETCH_ASSOC);
+    if($cx){if((int)$cx['operador_id']!==$u||($sessao!==null&&$sessao!==(int)$cx['id']))throw new DomainException('Pagamentos em dinheiro devem pertencer à mesma sessão do operador.');$sessao=(int)$cx['id'];}
+   }
+  }
   foreach(array_values($pagamentos) as $i=>$p){
    $par=$parcelas[$i];if((string)$par['valor']!==$p['valor']||$par['vencimento']!==$p['vencimento'])throw new DomainException('Parcela incompatível.');
    $caixa=null;
@@ -51,7 +58,8 @@ final class Pagamentos {
     if(!$cx&&$pdv&&Ambiente::obter('PDV_CAIXA_OBRIGATORIO','false')==='true')throw new DomainException('Abra o caixa antes de receber dinheiro no PDV.');
     if($cx){if((int)$cx['operador_id']!==$u)throw new DomainException('Caixa pertence a outro operador.');$caixa=(int)$cx['id'];}
    }
-   if($pdv&&$p['modalidade']!=='DINHEIRO'){
+   if($pdv&&$p['modalidade']!=='DINHEIRO'&&$sessao!==null)$caixa=$sessao;
+   elseif($pdv&&$p['modalidade']!=='DINHEIRO'){
     $q=$db->prepare('SELECT id FROM vendas_caixas WHERE empresa_id=? AND operador_id=? AND fechado_em IS NULL ORDER BY id FOR UPDATE');$q->execute([$empresa,$u]);$abertos=$q->fetchAll(PDO::FETCH_COLUMN);
     if(count($abertos)===1)$caixa=(int)$abertos[0];
     elseif(Ambiente::obter('PDV_CAIXA_OBRIGATORIO','false')==='true')throw new DomainException('Selecione uma única sessão de caixa para operar o PDV.');
