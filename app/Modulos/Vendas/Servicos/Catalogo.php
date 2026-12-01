@@ -5,6 +5,16 @@ use PDO;
 use DomainException;
 use Fulcrum\Modulos\Financeiro\Servicos\CadastrosBasicos;
 final class Catalogo {
+ public static function porCodigo(PDO $c,int $u,int $o,int $e,string $codigo):int {
+  [$db,$emp]=CadastrosBasicos::contexto($c,$u,$o,'vendas.editar');
+  if(!in_array($e,array_map('intval',array_column($emp,'id')),true))throw new DomainException('Empresa não autorizada.');
+  $codigo=trim($codigo);
+  if($codigo===''||!mb_check_encoding($codigo,'UTF-8')||mb_strlen($codigo)>180)throw new DomainException('Código inválido.');
+  $s=$db->prepare('SELECT p.id FROM estoque_produtos p JOIN estoque_produtos_empresas v ON v.produto_id=p.id WHERE v.empresa_id=? AND p.ativo=1 AND p.comercializavel_pdv=1 AND p.vendido_separadamente=1 AND p.codigo_barras=? LIMIT 2');
+  $s->execute([$e,$codigo]);$ids=$s->fetchAll(PDO::FETCH_COLUMN);
+  if(count($ids)!==1)throw new DomainException(count($ids)?'Código ambíguo.':'Produto não encontrado.');
+  return (int)$ids[0];
+ }
  public static function pesquisar(PDO $c,int $u,int $o,int $e,string $tipo,string $busca='',int $apos=0):array {
   [$db,$emp]=CadastrosBasicos::contexto($c,$u,$o,'vendas.editar');
   if(!in_array($e,array_map('intval',array_column($emp,'id')),true))throw new DomainException('Empresa não autorizada.');
