@@ -277,6 +277,23 @@ $nega(fn()=>$serv::salvar($central,1,1,1,$idServico,'Instalação','','120','30'
 $serv::salvarGrupo($central,1,1,1,$grupoServ,'Manutenção',false);
 $nega(fn()=>$serv::salvar($central,1,1,1,$idServico,'Instalação','','120','30','5',true,true,$grupoServ));
 conferir(count($serv::grupos($central,1,1,1))===1,'Grupo preservado');
+// Identificação de serviços e composição contratual com dados sintéticos.
+$serv::salvarIdentificacao($central,1,1,1,$idServico,'000123','HORA');
+$ident=$serv::listar($central,1,1,1)[0];
+conferir($ident['codigo_interno']==='000123'&&$ident['unidade_cobranca']==='HORA','Identificação preservada');
+$nega(fn()=>$serv::salvarIdentificacao($central,1,1,2,$idServico,'OUTRO','HORA'));
+$ic=\Fulcrum\Modulos\Comercial\Servicos\ItensContratuais::class;
+$db->beginTransaction();
+try{
+ $composicao=$ic::preparar($db,1,[['servico_id'=>$idServico,'quantidade'=>'2','preco'=>'100','desconto'=>'5']]);
+ conferir($composicao['total']==='195.00','Total contratual negociado');
+ $ic::inserir($db,1,1,$composicao['itens']);
+ conferir((int)$db->query('SELECT COUNT(*) FROM contratos_itens WHERE empresa_id=1 AND contrato_id=1')->fetchColumn()===1,'Persistência de item');
+ $nega(fn()=>$ic::preparar($db,2,[['servico_id'=>$idServico,'quantidade'=>'1']]));
+ $nega(fn()=>$ic::inserir($db,2,1,$composicao['itens']));
+}finally{$db->rollBack();}
+conferir((int)$db->query('SELECT COUNT(*) FROM contratos_itens')->fetchColumn()===0,'Rollback de itens');
+echo "Integração itens contratuais OK\n";
 // Pesquisa de produtos: referência, barras, caracteres literais e isolamento.
 $db->exec("UPDATE estoque_produtos SET codigo_referencia='REF-100',codigo_barras='7891234567890' WHERE id=1");
 $prod=\Fulcrum\Modulos\Estoque\Servicos\Produtos::class;
