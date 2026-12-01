@@ -2,7 +2,7 @@
 declare(strict_types=1);
 use Fulcrum\Nucleo\{Autenticacao,BancoDados,ProtecaoCsrf,Ambiente};
 use Fulcrum\Modulos\Financeiro\Servicos\CadastrosBasicos;
-use Fulcrum\Modulos\Vendas\Servicos\{Rascunhos,Catalogo,Finalizacao,Cancelamento,FormasPagamento};
+use Fulcrum\Modulos\Vendas\Servicos\{Rascunhos,Catalogo,Finalizacao,Cancelamento,FormasPagamento,Configuracoes};
 $r->adicionar('GET','/vendas',static function():void{
  if(!Autenticacao::autenticado())ir('/login');
  if(Ambiente::obter('VENDAS_HABILITADAS','false')!=='true'){http_response_code(404);return;}
@@ -28,6 +28,10 @@ $r->adicionar('GET','/vendas',static function():void{
  $buscaCliente=$_GET['cliente_busca']??'';if(!is_string($buscaCliente)||mb_strlen($buscaCliente)>180)throw new DomainException('Pesquisa inválida.');
  $h.='<form method="get"><input type="hidden" name="empresa" value="'.$e.'"><label>Pesquisar cliente<input name="cliente_busca" maxlength="180" value="'.$esc($buscaCliente).'"></label><button>Pesquisar</button></form>';
  $h.=$form('criar').'<input type="hidden" name="chave" value="'.bin2hex(random_bytes(32)).'">'.$seletor('cliente','Cliente','SELECT id,nome FROM pessoas WHERE empresa_id=? AND ativa=1 AND cliente=1 AND (LOCATE(?,nome)>0 OR ?=\'\') ORDER BY nome,id LIMIT 100',[$e,$buscaCliente,$buscaCliente]).'<button>Nova venda a prazo</button></form>';
+ $h.=$form('criar_anonima').'<input type="hidden" name="chave" value="'.bin2hex(random_bytes(32)).'"><button>Nova venda sem identificação</button></form>';
+ if(\Fulcrum\Nucleo\Permissoes::empresa($c,$u,$o,$e,'cadastros.editar')&&\Fulcrum\Nucleo\Permissoes::empresa($c,$u,$o,$e,'financeiro.editar')){
+ $h.=$form('configurar_consumidor').'<fieldset><legend>Referência financeira para consumidor não identificado</legend><p>Selecione um cadastro genérico próprio da empresa, nunca um cliente real.</p>'.$seletor('cliente','Cadastro genérico','SELECT id,nome FROM pessoas WHERE empresa_id=? AND ativa=1 AND cliente=1 ORDER BY nome,id LIMIT 200',[$e]).'<button>Salvar referência</button></fieldset></form>';
+ }
  foreach(['RASCUNHO','FINALIZADA','CANCELADA'] as $situacao){$h.='<h3>'.$situacao.'</h3><ul>';foreach(Rascunhos::listar($c,$u,$o,$e,$situacao) as $x)$h.='<li><a href="/vendas?empresa='.$e.'&amp;venda='.(int)$x['id'].'">Venda '.(int)$x['id'].' — '.$esc($x['cliente']??'Sem cliente').'</a></li>';$h.='</ul>';}
  }else{
  $dados=Rascunhos::consultar($c,$u,$o,$e,$v);$aberta=$dados['venda']['situacao']==='RASCUNHO';
@@ -41,8 +45,9 @@ $r->adicionar('GET','/vendas',static function():void{
  foreach(Catalogo::pesquisar($c,$u,$o,$e,$tipo,$termo) as $i)$h.='<option value="'.(int)$i['id'].'">'.$esc($i['nome']).' — R$ '.$esc($i['preco']).'</option>';
  $h.='</select></label><label>Quantidade<input name="quantidade" type="number" min="0.0001" step="0.0001" value="1" required></label><button>Incluir</button></form>';
  if(\Fulcrum\Nucleo\Permissoes::empresa($c,$u,$o,$e,'financeiro.editar')&&\Fulcrum\Nucleo\Permissoes::empresa($c,$u,$o,$e,'estoque.movimentar')){
- $h.=$form('finalizar').''.$seletor('local','Local de estoque','SELECT id,nome FROM estoque_locais WHERE empresa_id=? AND ativo=1 ORDER BY nome,id',[$e]).$seletor('categoria','Categoria financeira',"SELECT id,nome FROM categorias_financeiras WHERE empresa_id=? AND ativa=1 AND natureza='RECEITA' ORDER BY nome,id",[$e]).'<label>Emissão<input name="emissao" type="date" required value="'.date('Y-m-d').'"></label><label>Vencimento<input name="vencimento" type="date" required></label><button>Finalizar a prazo</button></form>';
+ if($dados['venda']['pessoa_id']!==null)$h.=$form('finalizar').''.$seletor('local','Local de estoque','SELECT id,nome FROM estoque_locais WHERE empresa_id=? AND ativo=1 ORDER BY nome,id',[$e]).$seletor('categoria','Categoria financeira',"SELECT id,nome FROM categorias_financeiras WHERE empresa_id=? AND ativa=1 AND natureza='RECEITA' ORDER BY nome,id",[$e]).'<label>Emissão<input name="emissao" type="date" required value="'.date('Y-m-d').'"></label><label>Vencimento<input name="vencimento" type="date" required></label><button>Finalizar a prazo</button></form>';
  $formas=FormasPagamento::listar($c,$u,$o,$e);
+ if($dados['venda']['pessoa_id']===null)$formas=array_filter($formas,static fn($p)=>in_array($p['modalidade'],['DINHEIRO','PIX','TRANSFERENCIA'],true));
  if($formas){
  $h.=$form('finalizar_pagamentos').'<fieldset data-pagamentos-venda="'.$esc($dados['total']).'"><legend>Finalizar com pagamentos</legend>'.$seletor('local','Local de estoque','SELECT id,nome FROM estoque_locais WHERE empresa_id=? AND ativo=1 ORDER BY nome,id',[$e]).$seletor('categoria','Categoria financeira',"SELECT id,nome FROM categorias_financeiras WHERE empresa_id=? AND ativa=1 AND natureza='RECEITA' ORDER BY nome,id",[$e]).'<label>Emissão<input name="emissao" type="date" required value="'.date('Y-m-d').'"></label><p>Preencha uma ou mais linhas. A soma deve corresponder ao total da venda. Para recebimento imediato, use a data de emissão.</p><table><thead><tr><th>Forma</th><th>Valor</th><th>Vencimento</th><th>Dinheiro entregue</th></tr></thead><tbody>';
  for($j=0;$j<10;$j++){
@@ -81,6 +86,8 @@ $r->adicionar('POST','/vendas',static function():void{
  try{
  $e=$int('empresa');$c=BancoDados::central();$u=(int)$_SESSION['usuario_id'];$o=(int)($_SESSION['organizacao_id']??0);$acao=$str('acao');
  if($acao==='criar')$v=Rascunhos::criar($c,$u,$o,$e,$int('cliente'),'ERP',$str('chave'));
+ elseif($acao==='criar_anonima')$v=Rascunhos::criar($c,$u,$o,$e,null,'ERP',$str('chave'));
+ elseif($acao==='configurar_consumidor')Configuracoes::consumidor($c,$u,$o,$e,$int('cliente'));
  else{$v=$int('venda');switch($acao){
  case 'incluir':Rascunhos::incluir($c,$u,$o,$e,$v,$str('tipo'),$int('item'),$str('quantidade'));break;
  case 'excluir':Rascunhos::excluir($c,$u,$o,$e,$v,$int('item'));break;
