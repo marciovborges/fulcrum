@@ -515,6 +515,23 @@ $nega(fn()=>$cx::movimentar($central,1,1,1,$caixa,'SUPRIMENTO','51.00','Fundo ad
 $nega(fn()=>$cx::movimentar($central,1,1,1,$caixa,'SANGRIA','0','Retirada',str_repeat('b',64)));
 $cx::movimentar($central,1,1,1,$caixa,'SANGRIA','20.00','Retirada',str_repeat('b',64));
 $s=$db->prepare('SELECT COUNT(*) FROM vendas_caixas_movimentos WHERE empresa_id=1 AND caixa_id=?');$s->execute([$caixa]);conferir((int)$s->fetchColumn()===2,'Movimentos operacionais sem duplicacao');
+$vc=$ras::criar($central,1,1,1,1,'PDV',hash('sha256','caixa-ci'));
+$ras::incluir($central,1,1,1,$vc,'PRODUTO',1,'1');
+$pc=[['forma_id'=>$forma,'valor'=>'25.00','vencimento'=>'2099-01-01','valor_entregue'=>'30.00']];
+$final::comPagamentos($central,1,1,1,$vc,1,1,'2099-01-01',$pc);
+conferir($cx::conferir($central,1,1,1,$caixa)['esperado']===15500,'Saldo inclui recebimento liquido sem troco');
+$cancel::executar($central,1,1,1,$vc,'Devolucao','2099-01-02');
+conferir($cx::conferir($central,1,1,1,$caixa)['esperado']===13000,'Cancelamento reduz saldo esperado');
+$vc2=$ras::criar($central,1,1,1,1,'PDV',hash('sha256','caixa-ci-2'));
+$ras::incluir($central,1,1,1,$vc2,'SERVICO',$idServico,'1');
+$final::comPagamentos($central,1,1,1,$vc2,1,1,'2099-01-01',[['forma_id'=>$forma,'valor'=>'120.50','vencimento'=>'2099-01-01']]);
+$fech=$cx::fechar($central,1,1,1,$caixa,'250.00');
+conferir($fech['esperado']===25050&&$fech['divergencia']===-50,'Fechamento registra divergencia');
+$nega(fn()=>$cx::fechar($central,1,1,1,$caixa,'250.00'));
+$nega(fn()=>$cancel::executar($central,1,1,1,$vc2,'Devolucao','2099-01-02'));
+$nega(fn()=>$cx::movimentar($central,1,1,1,$caixa,'SUPRIMENTO','10','Encerrado',hash('sha256','encerrado')));
+$novoCaixa=$cx::abrir($central,1,1,1,1,'0');
+conferir($novoCaixa!==$caixa,'Nova sessao apos encerramento');
 echo "Integração vendas OK\n";
 // Perfis e exceções individuais em empresa autorizada.
 $central->exec("INSERT INTO usuarios(id,nome,email,senha_hash) VALUES(98,'Master perfis','master98@example.invalid','teste')");
