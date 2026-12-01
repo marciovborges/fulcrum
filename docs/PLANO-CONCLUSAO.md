@@ -53,3 +53,7 @@ CI 783 (660652e) confirmou regressão e restauração SQL integral dos bancos ce
 ## Encerramento da revisão principal do bloco D — marco estimado 98%
 
 Referências para homologação: Fulcrum 1f8bc2d2aa095f5396ea79fa010fa84b3ed66e89 (CI 789, execução 46582203944) e Proventus 5c63deadc3c47185a2558d274514959a2fe06a19 (CI 92, execução 46580585802). Confirmadas as etapas de restauração SQL integral e ensaio GPG descartável no Fulcrum. Inicia-se o bloco E com matriz de aceitação, confirmação de configuração, versões e migrações em ambiente isolado. As referências são candidatas técnicas, não autorização de implantação. Permanecem pendentes homologação no navegador, equipamentos PDV, recuperação real na Hostinger, entrega segura do convite e validação operacional conjunta. Sem merge, deploy ou DDL de produção. Percentual é estimativa de planejamento, não medição de cobertura.
+
+### E.1 — Conferência de configuração
+
+Executar `php scripts/diagnostico.php ID` para cada organização no ambiente isolado. Conferir PHP 8.2, extensões, conexão central, identidade operacional e registro de migrações. Comparar localmente a configuração central dos dois aplicativos e a chave MFA sem divulgar valores. Confirmar HTTPS e SESSAO_SEGURA=true, APP_DEBUG=false, APP_URL correto, recuperação e SMTP de teste, PROVENTUS_HABILITADO e permissões individuais conforme cenário. Não habilitar flags nem executar migrações em produção nesta conferência. Registrar resultados e SHA dos dois aplicativos.
