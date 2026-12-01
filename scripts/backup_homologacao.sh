@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 set -euo pipefail
 umask 077
 APP=$(cd "$(dirname "$0")/.." && pwd -P)
