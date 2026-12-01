@@ -11,7 +11,10 @@ try{
  foreach([[$central,'DB_CENTRAL_NOME'],[$db,'DB_ORG_1_NOME']] as [$con,$k]){
   if($con->query('SELECT DATABASE()')->fetchColumn()!==$a($k))throw new RuntimeException('Destino efetivo invalido.');
  }
- if((int)$central->query('SELECT COUNT(*) FROM organizacoes WHERE id=1')->fetchColumn()!==1)throw new RuntimeException('Organizacao ausente.');
+ foreach([$central,$db] as $con){
+  MigracoesHomologacao::validarPermissoes($con->query('SHOW GRANTS')->fetchAll(PDO::FETCH_COLUMN),[$a('DB_CENTRAL_NOME'),$a('DB_ORG_1_NOME')]);
+ }
+ if((int)$central->query('SELECT COUNT(*) FROM organizacoes')->fetchColumn()!==1||(int)$central->query('SELECT COUNT(*) FROM organizacoes WHERE id=1')->fetchColumn()!==1)throw new RuntimeException('Organizacao ausente.');
  IdentidadeBanco::validar($db,1);
  $r=Migracoes::consultar($central,'central');
  if(!$r['controle']||count($r['linhas'])!==9)throw new RuntimeException('Historico central invalido.');
