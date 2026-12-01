@@ -149,3 +149,29 @@ document.querySelectorAll('[data-catalogo-contrato]').forEach(bloco=>{
  botao.addEventListener('click',pesquisar);
  campo.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();if(!botao.disabled)pesquisar();}});
 });
+
+document.querySelectorAll('[data-pagamentos-venda]').forEach(bloco=>{
+ const form=bloco.closest('form'),emissao=form.elements.namedItem('emissao'),resumo=bloco.querySelector('[data-resumo-pagamentos]'),botao=bloco.querySelector('[data-confirmar-pagamentos]');
+ const centavos=v=>{const m=/^([0-9]{1,13})(?:\.([0-9]{1,2}))?$/.exec(v);return m?BigInt(m[1])*100n+BigInt((m[2]||'').padEnd(2,'0')):null;};
+ const moeda=v=>{const a=v<0n?-v:v;return (v<0n?'-':'')+'R$ '+(a/100n).toLocaleString('pt-BR')+','+String(a%100n).padStart(2,'0');};
+ const total=centavos(bloco.dataset.pagamentosVenda);
+ if(total===null)return;
+ const atualizar=()=>{
+  let soma=0n,validos=true,n=0;
+  bloco.querySelectorAll('tbody tr').forEach(linha=>{
+   const forma=linha.querySelector('select'),valor=linha.querySelector('input[name$="[valor]"]'),data=linha.querySelector('input[name$="[vencimento]"]');
+   const imediato=['DINHEIRO','PIX','TRANSFERENCIA'].includes(forma.selectedOptions[0]?.dataset.modalidade);
+   if(imediato)data.value=emissao.value;
+   data.readOnly=imediato;
+   if(!forma.value&&!valor.value&&!data.value)return;
+   n++;const v=centavos(valor.value);
+   if(!forma.value||v===null||v<=0n||!data.value||data.value<emissao.value)validos=false;
+   if(v!==null)soma+=v;
+  });
+  const saldo=total-soma;
+  resumo.textContent='Total informado: '+moeda(soma)+' | '+(saldo<0n?'Excedente: '+moeda(-saldo):'Restante: '+moeda(saldo))+(validos?'':' | Confira os campos.');
+  const bloquear=!validos||n===0||saldo!==0n||total<=0n;
+  if(botao.disabled!==bloquear)botao.disabled=bloquear;
+ };
+ form.addEventListener('input',atualizar);form.addEventListener('change',atualizar);atualizar();
+});
