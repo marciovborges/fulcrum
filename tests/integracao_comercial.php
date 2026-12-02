@@ -428,6 +428,18 @@ foreach(['000123','Instalação'] as $termo){
  $resultado=$serv::pesquisarParaContrato($central,1,1,1,$termo);
  conferir(count($resultado)===1&&(int)$resultado[0]['id']===$idServico,'Pesquisa contratual: '.$termo);
 }
+// Conexão com collation distinta da pesquisa normalizada, inclusive termo vazio.
+$collationAnterior=(string)$db->query('SELECT @@collation_connection')->fetchColumn();
+$db->exec("ALTER TABLE estoque_servicos MODIFY nome VARCHAR(180) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL");
+try{
+ foreach(['','000123','Instalação','instalacao'] as $termo){
+  $resultado=$serv::pesquisarParaContrato($central,1,1,1,$termo);
+  conferir(in_array($idServico,array_map('intval',array_column($resultado,'id')),true),'Catalogo contratual com collation distinta: '.$termo);
+ }
+ conferir($serv::pesquisarParaContrato($central,1,1,1,'sem-correspondencia-xyz')===[],'Pesquisa contratual sem correspondencia');
+}finally{
+ $db->exec("ALTER TABLE estoque_servicos MODIFY nome VARCHAR(180) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL");
+}
 $nega(fn()=>$serv::pesquisarParaContrato($central,1,1,2,'000123'));
 $db->exec("DELETE FROM perfis_permissoes WHERE perfil_id=1 AND permissao='comercial.editar'");
 echo "Fluxo contratual com ajustes OK\n";
