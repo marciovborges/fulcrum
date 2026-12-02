@@ -26,8 +26,6 @@ $r->adicionar('GET','/cadastros/usuarios',static function():void{
   }
   $h.='</tbody></table></div>';if($apos>0)$h.='<p><a href="/cadastros/usuarios">Primeira página</a></p>';if(count($lista)===100)$h.='<a href="/cadastros/usuarios?apos='.(int)end($lista)['id'].'">Próxima página</a>';
   $h.='</section>';
-  $h.='<p><a href="/cadastros/usuarios?modelos=0">Gerenciar modelos de perfis</a></p>';
-  $h.='<p><a href="/cadastros/usuarios?auditoria=1">Auditoria administrativa</a></p>';
   if(isset($_GET['auditoria'])){
    $a=\Fulcrum\Modulos\Administracao\Servicos\AuditoriaAdministrativa::class;
    $acao=$_GET['operacao']??'';$inicio=$_GET['inicio']??'';$fim=$_GET['fim']??'';
@@ -35,7 +33,7 @@ $r->adicionar('GET','/cadastros/usuarios',static function():void{
    $empresaAud=filter_var($_GET['empresa_auditoria']??0,FILTER_VALIDATE_INT);$alvoAud=filter_var($_GET['alvo_auditoria']??0,FILTER_VALIDATE_INT);
    if(!is_string($acao)||!is_string($inicio)||!is_string($fim)||$autor===false||$antes===false||$empresaAud===false||$alvoAud===false)throw new DomainException('Filtro inválido.');
    $registros=$a::consultar($c,$u,$o,$acao,$autor,$inicio,$fim,$antes,$empresaAud,$alvoAud);
-   $h='<div class="ui-cadastro"><p><a href="/cadastros/usuarios">Voltar à listagem</a></p><div class="ui-acoes"><button type="button" class="ui-acao" data-ui-painel aria-controls="auditoria-filtros" aria-expanded="false">Filtrar</button><a class="ui-acao" href="/cadastros/usuarios?auditoria=1">Limpar filtros</a></div><section id="auditoria-filtros" class="ui-painel ui-filtros"><form method="get"><input type="hidden" name="auditoria" value="1"><label>Operação<select name="operacao"><option value="">Todas</option>';
+   $h='<div class="ui-cadastro"><div class="ui-acoes"><button type="button" class="ui-acao" data-ui-painel aria-controls="auditoria-filtros" aria-expanded="false">Filtrar</button><a class="ui-acao" href="/cadastros/usuarios?auditoria=1">Limpar filtros</a></div><section id="auditoria-filtros" class="ui-painel ui-filtros"><form method="get"><input type="hidden" name="auditoria" value="1"><label>Operação<select name="operacao"><option value="">Todas</option>';
    foreach($a::ACOES as $op)$h.='<option value="'.$e($op).'"'.($op===$acao?' selected':'').'>'.$e($op).'</option>';
    $h.='</select></label><label>ID do responsável<input type="number" min="0" name="autor" value="'.$autor.'"></label><label>ID da empresa (0 = todas)<input type="number" min="0" name="empresa_auditoria" value="'.$empresaAud.'"></label><label>ID do usuário afetado (0 = todos)<input type="number" min="0" name="alvo_auditoria" value="'.$alvoAud.'"></label><label>Início<input type="date" name="inicio" value="'.$e($inicio).'"></label><label>Fim<input type="date" name="fim" value="'.$e($fim).'"></label><button>Aplicar filtros</button></form></section><section class="painel"><div class="tabela-rolagem ui-listagem"><table><thead><tr><th>Data</th><th>Responsável</th><th>Operação</th><th>Detalhes</th></tr></thead><tbody>';
    if(!$registros)$h.='<tr><td colspan="4">Nenhum evento encontrado.</td></tr>';
@@ -46,13 +44,17 @@ $r->adicionar('GET','/cadastros/usuarios',static function():void{
   }
   if(isset($_GET['auditoria'])){pagina('Auditoria administrativa',$h.'</div>');return;}
   if(isset($_GET['modelos'])){
+   $h='<div class="ui-cadastro">';
+   if(isset($_SESSION['usuarios_mensagem'])){$h.='<p role="status">'.$e($_SESSION['usuarios_mensagem']).'</p>';unset($_SESSION['usuarios_mensagem']);}
    $id=filter_var($_GET['modelos'],FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);if($id===false)throw new DomainException('Perfil inválido.');
    $perfil=$id?PerfisOperacionais::consultar($c,$u,$o,$id):['nome'=>'','permissoes'=>[]];
-   $h.='<section class="painel"><h2>Modelos de perfis</h2><p><a href="/cadastros/usuarios?modelos=0">Novo perfil</a></p>';
-   foreach(PerfisOperacionais::listar($c,$u,$o) as $p)$h.='<p><a href="/cadastros/usuarios?modelos='.(int)$p['id'].'">'.$e($p['nome']).'</a></p>';
+   $h.='<div class="ui-acoes"><a class="ui-acao ui-novo" href="/cadastros/usuarios?modelos=0&amp;novo=1">+ Novo perfil</a></div><section class="painel"><div class="ui-listagem"><table><thead><tr><th>Perfil</th><th>Ações</th></tr></thead><tbody>';
+   $perfis=PerfisOperacionais::listar($c,$u,$o);foreach($perfis as $p)$h.='<tr><td>'.$e($p['nome']).'</td><td><a href="/cadastros/usuarios?modelos='.(int)$p['id'].'">Editar</a></td></tr>';if(!$perfis)$h.='<tr><td colspan="2">Nenhum perfil encontrado.</td></tr>';$h.='</tbody></table></div></section>';
+   if(!$id&&!isset($_GET['novo'])){pagina('Modelos de perfis',$h.'</div>');return;}
+   $h.='<section class="painel">';
    $h.='<form method="post" action="/cadastros/usuarios"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="acao" value="modelo"><input type="hidden" name="id" value="'.$id.'"><label>Nome do perfil<input name="nome" maxlength="100" required value="'.$e($perfil['nome']).'"></label><p>Alterações afetam todos os usuários que herdam este perfil.</p>';
    foreach(PermissoesIndividuais::CATALOGO as $grupo=>$acoes){$h.='<fieldset><legend>'.$e($grupo).'</legend>';foreach($acoes as $p=>$nome)$h.='<label><input type="checkbox" name="permissoes[]" value="'.$e($p).'"'.(in_array($p,$perfil['permissoes'],true)?' checked':'').'>'.$e($nome).'</label>';$h.='</fieldset>';}
-   $h.='<button>Salvar perfil</button></form></section>';
+   $h.='<button>Salvar perfil</button><a class="ui-acao" href="/cadastros/usuarios?modelos=0">Cancelar</a></form></section>';pagina('Modelos de perfis',$h.'</div>');return;
   }
   if(isset($_GET['editar'])){
    $id=filter_var($_GET['editar'],FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);if(!$id)throw new DomainException('Usuário inválido.');
