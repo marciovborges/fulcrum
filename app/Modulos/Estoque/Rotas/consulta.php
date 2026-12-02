@@ -18,6 +18,9 @@ $r->adicionar('GET','/estoque/consulta',static function():void{
  if(!$emp){http_response_code(403);return;}
  $e=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
  $sec=$_GET['secao']??'posicao';$titulos=['posicao'=>'Posição de estoque','produtos'=>'Produtos','servicos'=>'Serviços','grupos_servicos'=>'Grupos de serviços','grupos'=>'Grupos de produtos','unidades'=>'Unidades de medida','locais'=>'Locais de estoque','tabelas_precos'=>'Tabelas de preços'];
+ $titulosOperacoes=['ajustes'=>'Ajustes de estoque','inventarios'=>'Inventários','movimentacoes'=>'Movimentações','transferencias'=>'Transferências'];
+ $tela=$sec;
+ if(is_string($sec)&&isset($titulosOperacoes[$sec]))$sec='posicao';
  if(!is_string($sec)||!isset($titulos[$sec]))throw new DomainException('Seção inválida.');
  $id=filter_var($_GET['empresa']??$emp[0]['id'],FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
  $apos=filter_var($_GET['apos']??0,FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);
@@ -26,10 +29,10 @@ $r->adicionar('GET','/estoque/consulta',static function():void{
  $filtro=$_GET['filtro']??'';
  $filtros=[''=>'Todos','negativo'=>'Negativo','reposicao'=>'Abaixo do mínimo','excesso'=>'Acima do máximo','zerado'=>'Zerado'];
  if(!$id||$apos===false||!is_string($filtro)||!isset($filtros[$filtro])||!in_array($id,array_map('intval',array_column($emp,'id')),true))throw new DomainException('Consulta inválida.');
- $h='<div class="ui-cadastro"><form method="get"><input type="hidden" name="secao" value="'.$e($sec).'"><label>Empresa<select name="empresa">';
+ $h='<div class="ui-cadastro"><form method="get"><input type="hidden" name="secao" value="'.$e($tela).'"><label>Empresa<select name="empresa">';
  foreach($emp as $x)$h.='<option value="'.(int)$x['id'].'"'.($id===(int)$x['id']?' selected':'').'>'.$e($x['nome']).'</option>';
  $h.='</select></label><button>Consultar</button></form>';
- if(in_array($sec,['posicao','produtos'],true)){
+ if(in_array($tela,['posicao','produtos'],true)){
  $h.='<div class="ui-acoes"><button type="button" class="ui-acao" data-ui-painel aria-controls="estoque-filtros" aria-expanded="false">Filtrar</button><a class="ui-acao" href="/estoque/consulta?secao='.$e($sec).'&amp;empresa='.$id.'">Limpar filtros</a></div><section id="estoque-filtros" class="ui-painel" data-ui-aberto="'.($busca!==''||$filtro!==''?'true':'false').'"><h3>Filtros de consulta</h3><form method="get"><input type="hidden" name="secao" value="'.$e($sec).'"><input type="hidden" name="empresa" value="'.$id.'">';
  if($sec==='posicao'){$h.='<label>Filtro<select name="filtro">';foreach($filtros as $k=>$v)$h.='<option value="'.$e($k).'"'.($k===$filtro?' selected':'').'>'.$e($v).'</option>';$h.='</select></label>';}
  if($sec==='produtos')$h.='<label>Pesquisar produto<input name="busca" maxlength="180" placeholder="Nome, referência ou código de barras" value="'.$e($busca).'"></label>';
@@ -87,15 +90,15 @@ $r->adicionar('GET','/estoque/consulta',static function():void{
  $h.='</datalist>';
  $q='<label>Quantidade<input type="number" name="quantidade" min="0.0001" step="0.0001" required></label>';
  $fim='<label>Motivo<input name="motivo" required maxlength="250"></label><button>Confirmar operação</button></form>';
- $h.='<section class="painel"><h3>Entrada, saída ou ajuste</h3>'.$inicio().'<input type="hidden" name="acao" value="registrar">'.$produto.$local.'<label>Tipo<select name="tipo"><option value="ENTRADA">Entrada</option><option value="SAIDA">Saída</option><option value="AJUSTE_ENTRADA">Ajuste de entrada</option><option value="AJUSTE_SAIDA">Ajuste de saída</option></select></label>'.$q.$fim.'</section>';
+ if(in_array($tela,['ajustes','movimentacoes'],true))$h.='<section class="painel"><h3>'.($tela==='ajustes'?'Ajuste de estoque':'Entrada ou saída').'</h3>'.$inicio().'<input type="hidden" name="acao" value="registrar">'.$produto.$local.'<label>Tipo<select name="tipo">'.($tela==='ajustes'?'<option value="AJUSTE_ENTRADA">Ajuste de entrada</option><option value="AJUSTE_SAIDA">Ajuste de saída</option>':'<option value="ENTRADA">Entrada</option><option value="SAIDA">Saída</option>').'</select></label>'.$q.$fim.'</section>';
  $dest='<label>Empresa de destino<select name="empresa_destino">';
  foreach($movEmp as $a)$dest.='<option value="'.(int)$a['id'].'"'.((int)$a['id']===$id?' selected':'').'>'.$e($a['nome']).'</option>';
  $dest.='</select></label>';
- $h.='<section class="painel"><h3>Transferência</h3>'.$inicio().'<input type="hidden" name="acao" value="transferir">'.$produto.$local.$dest.'<label>Código do local de destino<input type="number" name="destino" min="1" required></label>'.$q.$fim.'</section>';
- $h.='<section class="painel"><h3>Estorno individual</h3>'.$inicio().'<input type="hidden" name="acao" value="estornar"><label>Código do movimento original<input type="number" name="original" min="1" required></label>'.$fim.'</section>';
- $h.='<section class="painel"><h3>Estorno de transferência</h3>'.$inicio().'<input type="hidden" name="acao" value="estornar_transferencia"><label>Código da transferência<input type="number" name="original" min="1" required></label>'.$dest.$fim.'</section>';
- $h.='<section class="painel"><h3>Inventário individual</h3>'.$inicio().'<input type="hidden" name="acao" value="inventariar">'.$produto.$local.'<label>Saldo esperado<input type="number" name="esperado" step="0.0001" required></label><label>Quantidade contada<input type="number" name="contado" min="0" step="0.0001" required></label>'.$fim.'</section>';
- $h.='<section class="painel"><h3>Inventário em lote</h3>'.$inicio().'<input type="hidden" name="acao" value="inventariar_lote"><p>Até 200 itens. Uma linha por produto e local: produto;local;saldo esperado;quantidade contada. Use ponto decimal.</p><label>Itens<textarea name="itens" required maxlength="30000" rows="8" placeholder="12;3;10.0000;9.0000"></textarea></label>'.$fim.'</section>';
+ if($tela==='transferencias')$h.='<section class="painel"><h3>Transferência</h3>'.$inicio().'<input type="hidden" name="acao" value="transferir">'.$produto.$local.$dest.'<label>Código do local de destino<input type="number" name="destino" min="1" required></label>'.$q.$fim.'</section>';
+ if($tela==='movimentacoes')$h.='<section class="painel"><h3>Estorno individual</h3>'.$inicio().'<input type="hidden" name="acao" value="estornar"><label>Código do movimento original<input type="number" name="original" min="1" required></label>'.$fim.'</section>';
+ if($tela==='transferencias')$h.='<section class="painel"><h3>Estorno de transferência</h3>'.$inicio().'<input type="hidden" name="acao" value="estornar_transferencia"><label>Código da transferência<input type="number" name="original" min="1" required></label>'.$dest.$fim.'</section>';
+ if($tela==='inventarios')$h.='<section class="painel"><h3>Inventário individual</h3>'.$inicio().'<input type="hidden" name="acao" value="inventariar">'.$produto.$local.'<label>Saldo esperado<input type="number" name="esperado" step="0.0001" required></label><label>Quantidade contada<input type="number" name="contado" min="0" step="0.0001" required></label>'.$fim.'</section>';
+ if($tela==='inventarios')$h.='<section class="painel"><h3>Inventário em lote</h3>'.$inicio().'<input type="hidden" name="acao" value="inventariar_lote"><p>Até 200 itens. Uma linha por produto e local: produto;local;saldo esperado;quantidade contada. Use ponto decimal.</p><label>Itens<textarea name="itens" required maxlength="30000" rows="8" placeholder="12;3;10.0000;9.0000"></textarea></label>'.$fim.'</section>';
  }
  }
  if($sec==='tabelas_precos'){
@@ -242,7 +245,7 @@ $r->adicionar('GET','/estoque/consulta',static function():void{
  foreach($linhas as $l){$h.='<tr>';foreach($campos as $k=>$rotulo){$v=$l[$k]??'—';if(in_array($k,['ativo','comercializavel_pdv'],true))$v=(int)$v?'Sim':'Não';$h.='<td>'.$e($v).'</td>';}if($editar)$h.='<td><a href="/estoque/consulta?secao='.$e($sec).'&amp;empresa='.$id.'&amp;editar='.(int)$l['id'].'">Editar</a></td>';$h.='</tr>';}
  $h.='</tbody></table></div>';if(!$linhas)$h.='<p>Nenhum registro encontrado.</p>';
  if(count($linhas)===200)$h.='<a href="/estoque/consulta?'.$e(http_build_query(['secao'=>$sec,'empresa'=>$id,'filtro'=>$filtro,'busca'=>$busca,'apos'=>(int)end($linhas)['id']])).'">Próxima página</a>';
- pagina($titulos[$sec],$h.'</div>');
+ pagina($titulosOperacoes[$tela]??$titulos[$sec],$h.'</div>');
  }catch(DomainException $x){http_response_code(400);pagina('Consulta recusada','<p>Revise os filtros e o contexto selecionado.</p>');}
  catch(Throwable $x){error_log('[Fulcrum] Falha na consulta de estoque');http_response_code(503);pagina('Consulta indisponível','<p>Não foi possível consultar os registros.</p>');}
 });
