@@ -148,3 +148,15 @@ dialog.janela-sobreposta::backdrop{background:rgba(15,28,42,.62);}
 .pdv-area td form{margin-block:4px}
 .pdv-area [data-pdv-codigo]{font-size:1.2rem;min-height:42px}
 @media(max-width:1000px){.pdv-area{grid-template-columns:minmax(0,1fr)}.pdv-area>section{grid-column:1;grid-row:auto}}
+
+/* Fulcrum UI 1.0: componentes opt-in, sem alterar o PDV. */
+.ui-cadastro .ui-acoes{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0}
+.ui-cadastro .ui-acao{display:inline-flex;align-items:center;gap:6px;padding:9px 14px;border:1px solid #227b80;border-radius:6px;background:#fff;color:#205e63;text-decoration:none;font:inherit;cursor:pointer;margin:0}
+.ui-cadastro .ui-novo{background:#227b80;color:#fff}
+.ui-cadastro .ui-acao:focus-visible{outline:3px solid #2d506e;outline-offset:2px}
+.ui-cadastro .ui-acao svg{width:18px;height:18px;flex:none}
+.ui-cadastro .ui-painel{border:1px solid #cbd5e1;border-radius:8px;padding:16px;margin:12px 0;background:#fff;min-width:0}
+.ui-cadastro [hidden]{display:none!important}
+.ui-cadastro .ui-listagem{overflow-x:auto;max-width:100%}
+.ui-cadastro .ui-listagem thead th{background:#2d506e;color:#fff}
+@media(max-width:720px){.ui-cadastro .ui-acoes{align-items:stretch}.ui-cadastro .ui-painel{padding:12px}}
