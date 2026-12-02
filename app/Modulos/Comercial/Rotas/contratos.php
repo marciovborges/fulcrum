@@ -114,7 +114,7 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  foreach($emp as $x)$h.='<option value="'.(int)$x['id'].'">'.$esc($x['nome']).'</option>';
  pagina($titulos[$secao],$h.'</select></label><button>Continuar</button></form></section></div>');return;
  }
- $e=filter_var($_GET['empresa']??$emp[0]['id'],FILTER_VALIDATE_INT);if(!$e||!in_array($e,array_map('intval',array_column($emp,'id')),true))throw new DomainException('Empresa inválida.');
+ $e=filter_var($secao==='feriados'&&($_GET['empresa']??'todas')==='todas'?$emp[0]['id']:($_GET['empresa']??$emp[0]['id']),FILTER_VALIDATE_INT);if(!$e||!in_array($e,array_map('intval',array_column($emp,'id')),true))throw new DomainException('Empresa inválida.');
  Contratos::contexto($c,$u,$o,$e,'comercial.consultar');
  $editar=false;try{Contratos::contexto($c,$u,$o,$e,'comercial.editar');$editar=true;}catch(DomainException $x){}
  $cobrar=false;try{Contratos::contexto($c,$u,$o,$e,'comercial.cobrar');Contratos::contexto($c,$u,$o,$e,'financeiro.editar');$cobrar=true;}catch(DomainException $x){}
@@ -160,26 +160,30 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  if($cobrar)$h.='<p><a href="/comercial/contratos?empresa='.$e.'&amp;pendencias=1">Diagnosticar cobranças do mês</a></p>';
  }
  if($secao==='feriados'){
+ $nomes=array_column($emp,'nome','id');$ids=array_map('intval',array_keys($nomes));$empresa=$_GET['empresa']??'todas';
+ if($empresa!=='todas')$ids=[$e];
+ $ed=[];foreach($emp as $x){try{Contratos::contexto($c,$u,$o,(int)$x['id'],'comercial.editar');$ed[]=(int)$x['id'];}catch(DomainException $ex){}}
+ $formFeriado=static fn($acao)=>'<form method="post" action="/comercial/contratos"><input type="hidden" name="csrf" value="'.$esc(ProtecaoCsrf::token()).'"><input type="hidden" name="acao" value="'.$acao.'"><input type="hidden" name="id" value="0">';
  $inicio=$_GET['inicio']??date('Y-01-01');$fim=$_GET['fim']??'';$busca=$_GET['busca']??'';
  foreach([$inicio,$fim] as $dataFiltro)if(!is_string($dataFiltro)||($dataFiltro!==''&&(!preg_match('/^\d{4}-\d{2}-\d{2}$/D',$dataFiltro)||!checkdate((int)substr($dataFiltro,5,2),(int)substr($dataFiltro,8,2),(int)substr($dataFiltro,0,4)))))throw new DomainException('Data de filtro inválida.');
  if(!is_string($busca)||mb_strlen($busca)>150||($inicio!==''&&$fim!==''&&$inicio>$fim))throw new DomainException('Filtro inválido.');
- $sql='SELECT data,descricao FROM feriados_empresas WHERE empresa_id=?';$args=[$e];
+ $sql='SELECT empresa_id,data,descricao FROM feriados_empresas WHERE empresa_id IN ('.implode(',',array_fill(0,count($ids),'?')).')';$args=$ids;
  if($inicio!==''){$sql.=' AND data>=?';$args[]=$inicio;}
  if($fim!==''){$sql.=' AND data<=?';$args[]=$fim;}
  if($busca!==''){$sql.=' AND LOCATE(?,descricao)>0';$args[]=$busca;}
- $q=$db->prepare($sql.' ORDER BY data LIMIT 366');$q->execute($args);
- $h.='<section class="painel ui-cadastro"><h3>Calendário de feriados da empresa</h3><p>Vencimentos são deslocados para o próximo dia útil. A consulta padrão inicia no primeiro dia deste ano.</p>';
+ $q=$db->prepare($sql.' ORDER BY data,empresa_id LIMIT 366');$q->execute($args);
+ $h='<section class="painel ui-cadastro"><h3>Calendário de feriados</h3><p>Vencimentos são deslocados para o próximo dia útil. A consulta padrão inicia no primeiro dia deste ano.</p>';
  $janelas='';
- $h.='<div class="ui-acoes">'.($editar?'<button type="button" class="ui-acao ui-novo" data-ui-painel aria-controls="feriado-novo" aria-expanded="false">+ Novo feriado</button>':'').'<button type="button" class="ui-acao" data-ui-painel aria-controls="feriado-filtros" aria-expanded="false">Filtrar</button><a class="ui-acao" href="/comercial/contratos?secao=feriados&amp;empresa='.$e.'">Limpar filtros</a></div>';
- $h.='<section id="feriado-filtros" class="ui-painel ui-filtros" data-ui-aberto="'.(isset($_GET['inicio'])||isset($_GET['fim'])||isset($_GET['busca'])?'true':'false').'"><h3>Filtros de consulta</h3><form method="get"><input type="hidden" name="secao" value="feriados"><input type="hidden" name="empresa" value="'.$e.'"><label>Data inicial<input type="date" name="inicio" value="'.$esc($inicio).'"></label><label>Data final<input type="date" name="fim" value="'.$esc($fim).'"></label><label>Descrição<input name="busca" maxlength="150" value="'.$esc($busca).'"></label><button>Consultar</button></form></section>';
- if($editar)$h.='<section id="feriado-novo" class="ui-painel"><h3>Novo feriado</h3>'.$form('feriado_salvar').'<label>Data<input type="date" name="data" required></label><label>Descrição<input name="descricao" maxlength="150" required></label><button>Salvar feriado</button><button type="button" class="ui-acao" data-ui-fechar>Cancelar</button></form></section>';
- $h.='<div class="tabela-rolagem ui-listagem"><table><thead><tr><th>Data</th><th>Descrição</th><th>Ações</th></tr></thead><tbody>';
+ $h.='<div class="ui-acoes">'.($ed?'<button type="button" class="ui-acao ui-novo" data-ui-painel aria-controls="feriado-novo" aria-expanded="false">+ Novo feriado</button>':'').'<button type="button" class="ui-acao" data-ui-painel aria-controls="feriado-filtros" aria-expanded="false">Filtrar</button><a class="ui-acao" href="/comercial/contratos?secao=feriados">Limpar filtros</a></div>';
+ $h.='<section id="feriado-filtros" class="ui-painel ui-filtros" data-ui-aberto="'.(isset($_GET['inicio'])||isset($_GET['fim'])||isset($_GET['busca'])?'true':'false').'"><h3>Filtros de consulta</h3><form method="get"><input type="hidden" name="secao" value="feriados">';if(count($nomes)>1){$h.='<label>Empresa<select name="empresa"><option value="todas">Todas as autorizadas</option>';foreach($nomes as $id=>$nome)$h.='<option value="'.(int)$id.'"'.((string)$empresa===(string)$id?' selected':'').'>'.$esc($nome).'</option>';$h.='</select></label>';}$h.='<label>Data inicial<input type="date" name="inicio" value="'.$esc($inicio).'"></label><label>Data final<input type="date" name="fim" value="'.$esc($fim).'"></label><label>Descrição<input name="busca" maxlength="150" value="'.$esc($busca).'"></label><button>Consultar</button></form></section>';
+ if($ed)$h.='<section id="feriado-novo" class="ui-painel"><h3>Novo feriado</h3>'.$formFeriado('feriado_salvar');if($ed){if(count($ed)===1)$h.='<input type="hidden" name="empresa" value="'.$ed[0].'">';else{$h.='<label>Empresa responsável<select name="empresa" required><option value="">Selecione</option>';foreach($ed as $id)$h.='<option value="'.$id.'">'.$esc($nomes[$id]).'</option>';$h.='</select></label>';}$h.='<label>Data<input type="date" name="data" required></label><label>Descrição<input name="descricao" maxlength="150" required></label><button>Salvar feriado</button><button type="button" class="ui-acao" data-ui-fechar>Cancelar</button></form></section>';}
+ $h.='<div class="tabela-rolagem ui-listagem"><table><thead><tr><th>Data</th><th>Descrição</th><th>Empresa</th><th>Ações</th></tr></thead><tbody>';
  foreach($q->fetchAll(PDO::FETCH_ASSOC) as $x){
- $janela='feriado-'.$e.'-'.$esc($x['data']);
- $h.='<tr><td>'.$esc($x['data']).'</td><td>'.$esc($x['descricao']).'</td><td>';
- if($editar){
+ $eid=(int)$x['empresa_id'];$janela='feriado-'.$eid.'-'.$esc($x['data']);
+ $h.='<tr><td>'.$esc($x['data']).'</td><td>'.$esc($x['descricao']).'</td><td>'.$esc($nomes[$eid]).'</td><td>';
+ if(in_array($eid,$ed,true)){
  $h.='<button type="button" class="acao-icone" data-icone="cancelar" data-janela="'.$janela.'" title="Remover feriado" aria-label="Remover feriado" aria-haspopup="dialog">Remover feriado</button>';
- $janelas.='<dialog id="'.$janela.'" class="janela-sobreposta" aria-labelledby="'.$janela.'-titulo"><header class="janela-sobreposta-cabecalho"><h3 id="'.$janela.'-titulo">Remover feriado</h3><button type="button" class="janela-fechar" aria-label="Fechar">×</button></header><section class="janela-sobreposta-corpo"><p>Confirme a remoção de '.$esc($x['data']).' — '.$esc($x['descricao']).'.</p>'.$form('feriado_remover').'<input type="hidden" name="data" value="'.$esc($x['data']).'"><button>Confirmar remoção</button></form></section></dialog>';
+ $janelas.='<dialog id="'.$janela.'" class="janela-sobreposta" aria-labelledby="'.$janela.'-titulo"><header class="janela-sobreposta-cabecalho"><h3 id="'.$janela.'-titulo">Remover feriado</h3><button type="button" class="janela-fechar" aria-label="Fechar">×</button></header><section class="janela-sobreposta-corpo"><p>Confirme a remoção de '.$esc($x['data']).' — '.$esc($x['descricao']).'.</p>'.$formFeriado('feriado_remover').'<input type="hidden" name="empresa" value="'.$eid.'"><input type="hidden" name="data" value="'.$esc($x['data']).'"><button>Confirmar remoção</button></form></section></dialog>';
  }
  $h.='</td></tr>';
  }
