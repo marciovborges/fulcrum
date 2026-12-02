@@ -13,8 +13,10 @@ $r->adicionar('GET','/vendas',static function():void{
  $e=filter_var($_GET['empresa']??$ids[0],FILTER_VALIDATE_INT);if(!in_array($e,$ids,true))throw new DomainException('Empresa não autorizada.');
  $esc=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
  $v=filter_var($_GET['venda']??0,FILTER_VALIDATE_INT);if($v===false||$v<0)throw new DomainException('Venda inválida.');
- $modoPdv=($_GET['secao']??'')==='pdv'&&!$v;
- $h='<form method="get">'.($modoPdv?'<input type="hidden" name="secao" value="pdv">':'').'<label>Empresa<select name="empresa">';
+ $secao=$_GET['secao']??'consulta';
+ if(!in_array($secao,['consulta','pdv','realizadas','rascunhos','canceladas'],true))throw new DomainException('Seção inválida.');
+ $modoPdv=$secao==='pdv'&&!$v;
+ $h='<form method="get">'.'<input type="hidden" name="secao" value="'.$esc($secao).'">'.'<label>Empresa<select name="empresa">';
  foreach($emp as $x)$h.='<option value="'.(int)$x['id'].'"'.((int)$x['id']===$e?' selected':'').'>'.$esc($x['nome']).'</option>';
  $h.='</select></label><button>Selecionar</button></form>';
  $form=static fn($acao)=>'<form method="post" action="/vendas"><input type="hidden" name="csrf" value="'.$esc(ProtecaoCsrf::token()).'"><input type="hidden" name="empresa" value="'.$e.'"><input type="hidden" name="venda" value="'.$v.'"><input type="hidden" name="acao" value="'.$acao.'">';
@@ -29,16 +31,24 @@ $r->adicionar('GET','/vendas',static function():void{
  if(!$v&&$modoPdv){
  $h.='<h3>Fulcrum PDV</h3>'.$form('criar_pdv').'<input type="hidden" name="chave" value="'.bin2hex(random_bytes(32)).'"><button>Nova venda PDV sem identificação</button></form><p><a href="/vendas?empresa='.$e.'">Consultar vendas e configurações</a></p>';
  }elseif(!$v){
+ $h.='<div class="ui-cadastro">';
+ if($secao==='consulta'){
+ $h.='<div class="ui-acoes"><button type="button" class="ui-acao ui-novo" data-ui-painel aria-controls="venda-nova" aria-expanded="false">+ Nova venda</button></div><section id="venda-nova" class="ui-painel" data-ui-aberto="'.(isset($_GET['cliente_busca'])?'true':'false').'">';
  $buscaCliente=$_GET['cliente_busca']??'';if(!is_string($buscaCliente)||mb_strlen($buscaCliente)>180)throw new DomainException('Pesquisa inválida.');
  $h.='<form method="get"><input type="hidden" name="empresa" value="'.$e.'"><label>Pesquisar cliente<input name="cliente_busca" maxlength="180" value="'.$esc($buscaCliente).'"></label><button>Pesquisar</button></form>';
  $h.=$form('criar').'<input type="hidden" name="chave" value="'.bin2hex(random_bytes(32)).'">'.$seletor('cliente','Cliente','SELECT id,nome FROM pessoas WHERE empresa_id=? AND ativa=1 AND cliente=1 AND (LOCATE(?,nome)>0 OR ?=1) ORDER BY nome,id LIMIT 100',[$e,$buscaCliente,(int)($buscaCliente==='')]).'<button>Nova venda a prazo</button></form>';
  $h.=$form('criar_anonima').'<input type="hidden" name="chave" value="'.bin2hex(random_bytes(32)).'"><button>Nova venda sem identificação</button></form>';
  $h.=$form('criar_pdv').'<input type="hidden" name="chave" value="'.bin2hex(random_bytes(32)).'"><button>Nova venda PDV sem identificação</button></form>';
+ $h.='</section>';
  if(\Fulcrum\Nucleo\Permissoes::empresa($c,$u,$o,$e,'cadastros.editar')&&\Fulcrum\Nucleo\Permissoes::empresa($c,$u,$o,$e,'financeiro.editar')){
  if(\Fulcrum\Nucleo\Permissoes::empresa($c,$u,$o,$e,'estoque.movimentar'))$h.=$form('configurar_pdv').'<fieldset><legend>Parâmetros padrão do PDV</legend>'.$seletor('local','Local de estoque','SELECT id,nome FROM estoque_locais WHERE empresa_id=? AND ativo=1 ORDER BY nome,id',[$e],isset($padrao['local_id'])?(int)$padrao['local_id']:null).$seletor('categoria','Categoria financeira',"SELECT id,nome FROM categorias_financeiras WHERE empresa_id=? AND ativa=1 AND natureza='RECEITA' ORDER BY nome,id",[$e],isset($padrao['categoria_id'])?(int)$padrao['categoria_id']:null).'<button>Salvar parâmetros</button></fieldset></form>';
  $h.=$form('configurar_consumidor').'<fieldset><legend>Referência financeira para consumidor não identificado</legend><p>Selecione um cadastro genérico próprio da empresa, nunca um cliente real.</p>'.$seletor('cliente','Cadastro genérico','SELECT id,nome FROM pessoas WHERE empresa_id=? AND ativa=1 AND cliente=1 ORDER BY nome,id LIMIT 200',[$e]).'<button>Salvar referência</button></fieldset></form>';
  }
- foreach(['RASCUNHO','FINALIZADA','CANCELADA'] as $situacao){$h.='<h3>'.$situacao.'</h3><ul>';foreach(Rascunhos::listar($c,$u,$o,$e,$situacao) as $x)$h.='<li><a href="/vendas?empresa='.$e.'&amp;venda='.(int)$x['id'].'">Venda '.(int)$x['id'].' — '.$esc($x['cliente']??'Sem cliente').'</a></li>';$h.='</ul>';}
+ }
+ $situacoes=match($secao){'realizadas'=>['FINALIZADA'],'rascunhos'=>['RASCUNHO'],'canceladas'=>['CANCELADA'],default=>['RASCUNHO','FINALIZADA','CANCELADA']};
+ $h.='<div class="ui-acoes"><button type="button" class="ui-acao" data-ui-painel aria-controls="vendas-filtro" aria-expanded="false">Filtrar</button><button type="button" class="ui-acao" data-ui-limpar aria-controls="vendas-busca">Limpar filtros</button></div><section id="vendas-filtro" class="ui-painel"><label>Pesquisar nesta listagem<input id="vendas-busca" type="search" data-ui-busca aria-controls="vendas-lista"></label></section><div id="vendas-lista" class="ui-listagem"><table><thead><tr><th>Venda</th><th>Cliente</th><th>Situação</th><th>Ações</th></tr></thead><tbody>';
+ foreach($situacoes as $situacao)foreach(Rascunhos::listar($c,$u,$o,$e,$situacao) as $x)$h.='<tr><td>'.(int)$x['id'].'</td><td>'.$esc($x['cliente']??'Sem cliente').'</td><td>'.$esc($situacao).'</td><td><a href="/vendas?empresa='.$e.'&amp;secao='.$esc($secao).'&amp;venda='.(int)$x['id'].'">Consultar</a></td></tr>';
+ $h.='</tbody></table></div></div>';
  }else{
  $dados=Rascunhos::consultar($c,$u,$o,$e,$v);$descontar=\Fulcrum\Nucleo\Permissoes::empresa($c,$u,$o,$e,'vendas.descontar');$aberta=$dados['venda']['situacao']==='RASCUNHO';
  $pdv=$aberta&&$dados['venda']['origem']==='PDV';
