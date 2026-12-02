@@ -34,3 +34,9 @@ if(isset($g['Itens'])||!isset($g['Cadastros']['Produtos'],$g['Cadastros']['Servi
 $g=Menu::grupos(false,false,false,false);
 if(isset($g['Estoque'])||isset($g['Cadastros']['Produtos']))throw new RuntimeException('Estoque sem autorização');
 echo "OK: reorganização de estoque e cadastros\n";
+
+$g=Menu::grupos(false,false,false,false,false,false,false,false,true);
+if(($g['Vendas']['PDV']??null)!=='/vendas?secao=pdv'||isset($g['Vendas']['Gestão de caixa']))throw new RuntimeException('Menu PDV incorreto');
+foreach([[],['secao'=>'pdv']] as $query){$h=Menu::html($g,'/vendas',$query);if(substr_count($h,'aria-current="page"')!==1)throw new RuntimeException('Seleção de vendas ambígua');}
+if(isset(Menu::grupos(false,false,false,false)['Vendas']))throw new RuntimeException('Vendas sem autorização');
+echo "OK: menu PDV e seleção ativa\n";
