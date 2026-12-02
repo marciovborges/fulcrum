@@ -426,7 +426,12 @@ $r->adicionar('POST','/estoque/movimentos',static function():void{
  'inventariar'=>\Fulcrum\Modulos\Estoque\Servicos\Movimentos::inventariar($c,$u,$o,$empresa,$inteiro('produto'),$inteiro('local'),$texto('esperado'),$texto('contado'),$motivo,$chave),
  default=>throw new DomainException('Operação inválida.')};
  $_SESSION['estoque_resultado']=$resultado===null?'Inventário sem divergência.':'Operação registrada: '.json_encode($resultado,JSON_THROW_ON_ERROR);
- ir('/estoque/consulta?secao=posicao&empresa='.$empresa);
+ $retorno=match($acao){
+ 'inventariar','inventariar_lote'=>'inventarios',
+ 'transferir','estornar_transferencia'=>'transferencias',
+ 'registrar'=>in_array($texto('tipo'),['AJUSTE_ENTRADA','AJUSTE_SAIDA'],true)?'ajustes':'movimentacoes',
+ default=>'movimentacoes'};
+ ir('/estoque/consulta?secao='.$retorno.'&empresa='.$empresa);
  }catch(DomainException $x){http_response_code(400);pagina('Operação recusada','<p>'.htmlspecialchars($x->getMessage(),ENT_QUOTES,'UTF-8').'</p><a href="/estoque/consulta">Voltar</a>');}
  catch(Throwable $x){error_log('[Fulcrum] Falha na movimentação de estoque');http_response_code(409);pagina('Operação não concluída','<a href="/estoque/consulta">Voltar</a>');}
 });
