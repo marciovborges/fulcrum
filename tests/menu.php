@@ -48,3 +48,15 @@ foreach(['Ajustes de estoque'=>'ajustes','Inventários'=>'inventarios','Moviment
  if(isset(Menu::grupos(false,false,false,false,false,false,false,true)['Estoque'][$rotulo]))throw new RuntimeException('Operação sem autorização');
 }
 echo "OK: submenus operacionais de estoque\n";
+
+$g=Menu::grupos(true,true,true,true,true,true,true,true,true,true,true,true);
+$normalizar=static fn(string $s):string=>strtr(mb_strtolower($s,'UTF-8'),['á'=>'a','ã'=>'a','â'=>'a','é'=>'e','ê'=>'e','í'=>'i','ó'=>'o','ô'=>'o','õ'=>'o','ú'=>'u','ç'=>'c']);
+foreach(array_merge([array_keys($g)],array_map('array_keys',array_values($g))) as $nomes){
+ $ordenados=$nomes;usort($ordenados,static fn($a,$b)=>strnatcmp($normalizar($a),$normalizar($b))?:strcmp($a,$b));
+ if($nomes!==$ordenados)throw new RuntimeException('Ordem alfabetica incorreta');
+}
+foreach($g as $links)foreach($links as $url){
+ parse_str((string)parse_url($url,PHP_URL_QUERY),$query);
+ if(substr_count(Menu::html($g,(string)parse_url($url,PHP_URL_PATH),$query),'aria-current="page"')!==1)throw new RuntimeException('Selecao ambigua: '.$url);
+}
+echo "OK: ordenacao e selecao exclusiva de todos os menus\n";
