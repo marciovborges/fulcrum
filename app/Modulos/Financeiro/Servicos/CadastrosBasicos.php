@@ -42,7 +42,7 @@ final class CadastrosBasicos {
         if(!$ids)return ['registros'=>[],'total'=>0,'pagina'=>1,'limite'=>50];
         $estado=self::TIPOS[$tipo][1];$campos=implode(',',self::TIPOS[$tipo][2]);
         $where=' WHERE empresa_id IN ('.implode(',',array_fill(0,count($ids),'?')).')';$args=$ids;
-        if(trim($busca)!==''){$where.=' AND LOCATE(?,nome)>0';$args[]=trim($busca);}
+        if(trim($busca)!==''){$where.=' AND LOCATE(CONVERT(? USING utf8mb4) COLLATE utf8mb4_unicode_ci,CONVERT(nome USING utf8mb4) COLLATE utf8mb4_unicode_ci)>0';$args[]=trim($busca);}
         if($situacao!==''){$where.=" AND $estado=?";$args[]=(int)$situacao;}
         $s=$db->prepare("SELECT COUNT(*) FROM $tipo".$where);$s->execute($args);$total=(int)$s->fetchColumn();
         $pagina=min($pagina,max(1,(int)ceil($total/50)));$offset=($pagina-1)*50;
