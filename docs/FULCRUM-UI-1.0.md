@@ -11,6 +11,15 @@
 - Menus e submenus em ordem alfabética, ícones somente no nível principal. Não criar links sem rota funcional.
 - PDV e Dashboard preservam interfaces próprias. Relatórios adaptam o padrão às consultas e exportações.
 
+## Consultas multiempresa
+- Por padrão, listar todas as empresas autorizadas pelo servidor; exibir a coluna Empresa em registros empresariais.
+- Filtro de empresa dentro de Filtrar, dispensado quando há apenas uma empresa autorizada.
+- Inclusão com empresa explícita entre as autorizadas para edição; seleção automática somente quando houver uma única opção válida.
+- Cadastros compartilhados pela organização não devem ser duplicados por empresa.
+- Operações individuais, PDV e caixa mantêm empresa responsável explícita e autorização no servidor.
+- Paginação deve preservar critérios e ordenação estável; a mensagem de filtro aplicado é informativa, não uma confirmação de autorização.
+- Produção não possui implementação nesta branch e não integra a homologação visual das telas existentes.
+
 ## Homologação antes da publicação
 - [ ] CI aprovada no commit candidato.
 - [ ] Conferir navegação e seleção ativa em todos os menus.
