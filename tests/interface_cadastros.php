@@ -87,3 +87,19 @@ exigirInterface(str_contains($h,'busca=Centro&amp;situacao=0')&&str_contains($h,
 exigirInterface(!str_contains($h,'<select name="empresa_id"'),'Empresa única deve ser automática');
 exigirInterface(str_contains(Cadastros::renderizar(['centros_custo'=>[]],$emp,[]),'Nenhum registro encontrado.'),'Tabela vazia sem mensagem');
 echo "Regressao de cadastros paginados OK\n";
+
+$menu=\Fulcrum\Nucleo\Menu::class;
+$g=$menu::grupos(false,true,false,false);
+foreach(['Usuários','Modelos de perfis','Auditoria administrativa'] as $n)exigirInterface(isset($g['Cadastros'][$n]),'Menu administrativo ausente');
+$g=$menu::grupos(false,false,true,false);
+foreach(['Usuários','Modelos de perfis','Auditoria administrativa'] as $n)exigirInterface(!isset($g['Cadastros'][$n]),'Menu administrativo exposto');
+foreach([[],['modelos'=>'5'],['auditoria'=>'1']] as $q){
+ $ativos=0;foreach(['/cadastros/usuarios','/cadastros/usuarios?modelos=0','/cadastros/usuarios?auditoria=1'] as $url)if($menu::ativo($url,'/cadastros/usuarios',$q))$ativos++;
+ exigirInterface($ativos===1,'Seleção administrativa ambígua');
+}
+exigirInterface(str_contains($entrada,'id="contexto-empresarial"')&&str_contains($entrada,'data-janela="contexto-empresarial"'),'Seletor empresarial ausente');
+exigirInterface(!str_contains($entrada,'<summary>Organização e empresas</summary>'),'Painel empresarial duplicado');
+$d=['data'=>'2026-12-02','empresas'=>[['nome'=>'A & B']],'saldos'=>[['saldo'=>null]],'abertos'=>['RECEITA'=>['aberto'=>10,'vencido'=>5]],'real'=>[],'previsao'=>['RECEITA'=>0,'DESPESA'=>0],'meses'=>[]];
+$h=\Fulcrum\Modulos\Financeiro\Visoes\Painel::renderizar($d);
+exigirInterface(str_contains($h,'Alertas financeiros')&&str_contains($h,'Recebíveis vencidos: R$ 5,00')&&str_contains($h,'A &amp; B'),'Alertas financeiros incorretos');
+echo "Regressao de menus, contexto e alertas OK\n";
