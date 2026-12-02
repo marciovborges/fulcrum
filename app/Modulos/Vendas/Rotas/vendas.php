@@ -10,15 +10,51 @@ $r->adicionar('GET','/vendas',static function():void{
  $c=BancoDados::central();$u=(int)$_SESSION['usuario_id'];$o=(int)($_SESSION['organizacao_id']??0);
  [$db,$emp]=CadastrosBasicos::contexto($c,$u,$o,'vendas.editar');
  $ids=array_map('intval',array_column($emp,'id'));if(!$ids)throw new DomainException('Sem empresa autorizada.');
- $e=filter_var($_GET['empresa']??$ids[0],FILTER_VALIDATE_INT);if(!in_array($e,$ids,true))throw new DomainException('Empresa não autorizada.');
+ $e=filter_var((($_GET['empresa']??'todas')==='todas'?$ids[0]:$_GET['empresa']),FILTER_VALIDATE_INT);if(!in_array($e,$ids,true))throw new DomainException('Empresa não autorizada.');
  $esc=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
  $v=filter_var($_GET['venda']??0,FILTER_VALIDATE_INT);if($v===false||$v<0)throw new DomainException('Venda inválida.');
  $secao=$_GET['secao']??'consulta';
  if(!in_array($secao,['consulta','pdv','realizadas','rascunhos','canceladas'],true))throw new DomainException('Seção inválida.');
  $modoPdv=$secao==='pdv'&&!$v;
+ if(!$v&&!$modoPdv&&!isset($_GET['novo'],$_GET['empresa'])&&!isset($_GET['cliente_busca'])&&!isset($_GET['configurar'])){
+ $empresa=$_GET['empresa']??'todas';$nomes=array_column($emp,'nome','id');
+ $busca=$_GET['busca']??'';if(!is_string($busca)||mb_strlen($busca)>180)throw new DomainException('Pesquisa inválida.');
+ $antes=filter_var($_GET['antes']??0,FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);if($antes===false)throw new DomainException('Cursor inválido.');
+ $selecionadas=$empresa==='todas'?$ids:[$e];
+ $situacoes=match($secao){'realizadas'=>['FINALIZADA'],'rascunhos'=>['RASCUNHO'],'canceladas'=>['CANCELADA'],default=>['RASCUNHO','FINALIZADA','CANCELADA']};
+ $base='/vendas?secao='.$secao;
+ $h='<div class="ui-cadastro"><div class="ui-acoes">';
+ if($secao==='consulta'||$secao==='rascunhos'){
+ if(count($ids)===1)$h.='<a class="ui-acao ui-novo" href="/vendas?novo=1&amp;empresa='.$ids[0].'">+ Nova venda</a>';
+ else $h.='<button type="button" class="ui-acao ui-novo" data-ui-painel aria-controls="vendas-empresa-nova" aria-expanded="false">+ Nova venda</button>';
+ }
+ $h.='<button type="button" class="ui-acao" data-ui-painel aria-controls="vendas-filtro" aria-expanded="false">Filtrar</button><a class="ui-acao" href="'.$base.'">Limpar filtros</a></div>';
+ if(count($ids)>1&&in_array($secao,['consulta','rascunhos'],true)){
+ $h.='<section id="vendas-empresa-nova" class="ui-painel"><form method="get"><input type="hidden" name="novo" value="1"><label>Empresa responsável<select name="empresa" required><option value="">Selecione</option>';
+ foreach($nomes as $id=>$nome)$h.='<option value="'.(int)$id.'">'.$esc($nome).'</option>';
+ $h.='</select></label><button>Continuar</button></form></section>';
+ }
+ if(isset($_SESSION['mensagem_vendas'])){$h.='<p role="status">'.$esc($_SESSION['mensagem_vendas']).'</p>';unset($_SESSION['mensagem_vendas']);}
+ $h.='<section id="vendas-filtro" class="ui-painel ui-filtros"><form method="get"><input type="hidden" name="secao" value="'.$secao.'">';
+ if(count($ids)>1){$h.='<label>Empresa<select name="empresa"><option value="todas">Todas as autorizadas</option>';foreach($nomes as $id=>$nome)$h.='<option value="'.(int)$id.'"'.((string)$id===(string)$empresa?' selected':'').'>'.$esc($nome).'</option>';$h.='</select></label>';}
+ $h.='<label>Pesquisar<input name="busca" maxlength="180" value="'.$esc($busca).'"></label><button>Aplicar filtros</button></form></section>';
+ $sql='SELECT v.id,v.empresa_id,v.situacao,p.nome AS cliente FROM vendas v LEFT JOIN pessoas p ON p.id=v.pessoa_id AND p.empresa_id=v.empresa_id WHERE v.empresa_id IN ('.implode(',',array_fill(0,count($selecionadas),'?')).') AND v.situacao IN ('.implode(',',array_fill(0,count($situacoes),'?')).')';
+ $args=array_merge($selecionadas,$situacoes);
+ if($busca!==''){$sql.=' AND (LOCATE(?,p.nome)>0 OR CAST(v.id AS CHAR)=?)';array_push($args,$busca,$busca);}
+ if($antes){$sql.=' AND v.id<?';$args[]=$antes;}
+ $q=$db->prepare($sql.' ORDER BY v.id DESC LIMIT 51');$q->execute($args);$rows=$q->fetchAll(PDO::FETCH_ASSOC);
+ $h.='<div class="ui-listagem"><table><thead><tr><th>Venda</th><th>Cliente</th><th>Empresa</th><th>Situação</th><th>Ações</th></tr></thead><tbody>';
+ foreach(array_slice($rows,0,50) as $x)$h.='<tr><td>'.(int)$x['id'].'</td><td>'.$esc($x['cliente']??'Sem cliente').'</td><td>'.$esc($nomes[$x['empresa_id']]).'</td><td>'.$esc($x['situacao']).'</td><td><a href="'.$base.'&amp;empresa='.(int)$x['empresa_id'].'&amp;venda='.(int)$x['id'].'">Consultar</a></td></tr>';
+ if(!$rows)$h.='<tr><td colspan="5">Nenhuma venda encontrada.</td></tr>';
+ $h.='</tbody></table></div>';
+ if(count($rows)>50)$h.='<a href="'.$base.'&amp;'.$esc(http_build_query(['empresa'=>$empresa,'busca'=>$busca,'antes'=>$rows[49]['id'],'_ui_filtro'=>$_GET['_ui_filtro']??''])).'">Próxima página</a>';
+ if($secao==='consulta')foreach($emp as $x)if(\Fulcrum\Nucleo\Permissoes::empresa($c,$u,$o,(int)$x['id'],'cadastros.editar')&&\Fulcrum\Nucleo\Permissoes::empresa($c,$u,$o,(int)$x['id'],'financeiro.editar'))$h.='<p><a href="/vendas?configurar=1&amp;empresa='.(int)$x['id'].'">Configurações — '.$esc($x['nome']).'</a></p>';
+ pagina('Vendas',$h.'</div>');return;
+ }
+
  $h='<form method="get">'.'<input type="hidden" name="secao" value="'.$esc($secao).'">'.'<label>Empresa<select name="empresa">';
  foreach($emp as $x)$h.='<option value="'.(int)$x['id'].'"'.((int)$x['id']===$e?' selected':'').'>'.$esc($x['nome']).'</option>';
- $h.='</select></label><button>Selecionar</button></form>';
+ $h.='</select></label><button>Selecionar</button></form>';if(count($ids)===1||$v)$h='';
  $form=static fn($acao)=>'<form method="post" action="/vendas"><input type="hidden" name="csrf" value="'.$esc(ProtecaoCsrf::token()).'"><input type="hidden" name="empresa" value="'.$e.'"><input type="hidden" name="venda" value="'.$v.'"><input type="hidden" name="acao" value="'.$acao.'">';
  if(isset($_SESSION['mensagem_vendas'])){$h.='<p>'.$esc($_SESSION['mensagem_vendas']).'</p>';unset($_SESSION['mensagem_vendas']);}
  $q=$db->prepare('SELECT local_id,categoria_id FROM vendas_pdv_parametros WHERE empresa_id=?');$q->execute([$e]);$padrao=$q->fetch(PDO::FETCH_ASSOC)?:[];
@@ -33,7 +69,7 @@ $r->adicionar('GET','/vendas',static function():void{
  }elseif(!$v){
  $h.='<div class="ui-cadastro"><div class="ui-acoes">'.($secao==='consulta'?'<button type="button" class="ui-acao ui-novo" data-ui-painel aria-controls="venda-nova" aria-expanded="false">+ Nova venda</button>':'').'<button type="button" class="ui-acao" data-ui-painel aria-controls="vendas-filtro" aria-expanded="false">Filtrar</button><button type="button" class="ui-acao" data-ui-limpar aria-controls="vendas-busca">Limpar filtros</button></div>';
  if($secao==='consulta'){
- $h.='<section id="venda-nova" class="ui-painel" data-ui-aberto="'.(isset($_GET['cliente_busca'])?'true':'false').'">';
+ $h.='<section id="venda-nova" class="ui-painel" data-ui-aberto="'.((isset($_GET['cliente_busca'])||isset($_GET['novo']))?'true':'false').'">';
  $buscaCliente=$_GET['cliente_busca']??'';if(!is_string($buscaCliente)||mb_strlen($buscaCliente)>180)throw new DomainException('Pesquisa inválida.');
  $h.='<form method="get"><input type="hidden" name="empresa" value="'.$e.'"><label>Pesquisar cliente<input name="cliente_busca" maxlength="180" value="'.$esc($buscaCliente).'"></label><button>Pesquisar</button></form>';
  $h.=$form('criar').'<input type="hidden" name="chave" value="'.bin2hex(random_bytes(32)).'">'.$seletor('cliente','Cliente','SELECT id,nome FROM pessoas WHERE empresa_id=? AND ativa=1 AND cliente=1 AND (LOCATE(?,nome)>0 OR ?=1) ORDER BY nome,id LIMIT 100',[$e,$buscaCliente,(int)($buscaCliente==='')]).'<button>Nova venda a prazo</button></form>';
