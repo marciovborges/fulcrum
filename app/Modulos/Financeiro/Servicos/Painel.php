@@ -3,6 +3,28 @@ declare(strict_types=1);
 namespace Fulcrum\Modulos\Financeiro\Servicos;
 use PDO;
 final class Painel {
+ public static function operacionais(PDO $c,int $u,int $o):array {
+  $blocos=[];$hoje=date('Y-m-d');
+  foreach(['comercial.consultar','estoque.consultar','vendas.editar'] as $permissao){
+   try{
+    if($permissao==='estoque.consultar'&&\Fulcrum\Nucleo\Ambiente::obter('ESTOQUE_HABILITADO','false')!=='true')continue;
+    if($permissao==='vendas.editar'&&\Fulcrum\Nucleo\Ambiente::obter('VENDAS_HABILITADAS','false')!=='true')continue;
+    [$db,$emp]=CadastrosBasicos::contexto($c,$u,$o,$permissao);$ids=array_map('intval',array_column($emp,'id'));if(!$ids)continue;
+    $m=implode(',',array_fill(0,count($ids),'?'));
+    if($permissao==='comercial.consultar'){
+     $d=\Fulcrum\Modulos\Comercial\Servicos\Indicadores::consultar($db,$ids,$hoje);
+     $blocos[]=['titulo'=>'Contratos','url'=>'/comercial/contratos?secao=comerciais','dados'=>array_intersect_key($d,array_flip(['Ativos e vigentes','Término nos próximos 30 dias','MRR nominal']))];
+    }elseif($permissao==='estoque.consultar'){
+     $s=$db->prepare("SELECT COUNT(*) FROM estoque_produtos_empresas pe JOIN estoque_produtos p ON p.id=pe.produto_id LEFT JOIN (SELECT empresa_id,produto_id,SUM(quantidade) saldo FROM estoque_saldos WHERE empresa_id IN ($m) GROUP BY empresa_id,produto_id) x ON x.empresa_id=pe.empresa_id AND x.produto_id=pe.produto_id WHERE pe.empresa_id IN ($m) AND p.ativo=1 AND p.movimenta_estoque=1 AND COALESCE(x.saldo,0)<pe.estoque_minimo");$s->execute([...$ids,...$ids]);
+     $blocos[]=['titulo'=>'Estoque','url'=>'/estoque/consulta?secao=posicao&filtro=reposicao','dados'=>['Itens por empresa abaixo do mínimo'=>(string)$s->fetchColumn()]];
+    }else{
+     $s=$db->prepare("SELECT COUNT(*) quantidade,COALESCE(SUM(f.total),0) total FROM vendas_finalizacoes f JOIN vendas v ON v.empresa_id=f.empresa_id AND v.id=f.venda_id WHERE f.empresa_id IN ($m) AND v.situacao='FINALIZADA' AND f.emissao BETWEEN ? AND ?");$s->execute([...$ids,date('Y-m-01'),$hoje]);$d=$s->fetch(PDO::FETCH_ASSOC);
+     $blocos[]=['titulo'=>'Vendas no mês','url'=>'/vendas?secao=realizadas','dados'=>['Vendas finalizadas'=>(string)$d['quantidade'],'Valor bruto das vendas finalizadas'=>\Fulcrum\Modulos\Comercial\Servicos\Indicadores::moeda((string)$d['total'])]];
+    }
+   }catch(\Throwable $e){\Fulcrum\Nucleo\Incidentes::registrar('painel.operacional.'.$permissao,$e);}
+  }
+  return $blocos;
+ }
  public static function consultar(PDO $c,int $u,int $o):array {
   [$db,$emp]=CadastrosBasicos::contexto($c,$u,$o,'financeiro.consultar');
   if(!$emp)return [];
