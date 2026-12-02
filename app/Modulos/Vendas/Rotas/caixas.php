@@ -37,7 +37,7 @@ $r->adicionar('GET','/vendas/caixas',static function():void{
  pagina('Gestão de caixa',$h.'</div>');return;
  }
  if(!isset($_GET['empresa'])||$_GET['empresa']==='todas')throw new DomainException('Selecione a empresa responsável.');
- $operar=filter_var($_GET['operar']??0,FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);if($operar===false)throw new DomainException('Caixa inválido.');
+ $operar=filter_var($_GET['operar']??0,FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);if($operar===false||(!isset($_GET['novo'])&&$operar<1)||isset($_GET['novo'],$_GET['operar']))throw new DomainException('Caixa ou operação inválida.');
  $form=static fn($acao,$id=0)=>'<form method="post"><input type="hidden" name="csrf" value="'.$esc(ProtecaoCsrf::token()).'"><input type="hidden" name="empresa" value="'.$e.'"><input type="hidden" name="acao" value="'.$esc($acao).'"><input type="hidden" name="caixa" value="'.$id.'">';
  $h='<p><a href="/vendas/caixas">Voltar à listagem</a></p><p>Empresa: '.$esc(array_column($emp,'nome','id')[$e]).'</p>';
  if(isset($_SESSION['mensagem_caixa'])){$h.='<p>'.$esc($_SESSION['mensagem_caixa']).'</p>';unset($_SESSION['mensagem_caixa']);}
@@ -48,7 +48,8 @@ $r->adicionar('GET','/vendas/caixas',static function():void{
  $h.='</select></label><label>Saldo inicial<input name="valor" type="number" min="0" step="0.01" required></label><button>Abrir</button></form>';
  pagina('Abrir caixa',$h);return;}
  $s=$db->prepare('SELECT c.*,f.nome FROM vendas_caixas c JOIN contas_financeiras f ON f.empresa_id=c.empresa_id AND f.id=c.conta_id WHERE c.empresa_id=? AND c.id=?');$s->execute([$e,$operar]);
- foreach($s->fetchAll(PDO::FETCH_ASSOC) as $x){
+ $registros=$s->fetchAll(PDO::FETCH_ASSOC);if(!$registros)throw new DomainException('Caixa indisponível.');
+ foreach($registros as $x){
  $id=(int)$x['id'];$h.='<fieldset><legend>Caixa '.$id.' — '.$esc($x['nome']).'</legend><p>Operador: '.(int)$x['operador_id'].' | Abertura: '.$esc($x['aberto_em']).' | Saldo inicial: '.$esc($x['saldo_inicial']).'</p>';
  if($x['fechado_em']!==null){$h.='<p>Encerrado: '.$esc($x['fechado_em']).' | Esperado: '.$esc($x['saldo_esperado']).' | Informado: ' .$esc($x['saldo_informado']).'</p>';if($x['demonstrativo_fechamento']!==null){$hist=json_decode($x['demonstrativo_fechamento'],true,512,JSON_THROW_ON_ERROR);$h.='<h4>Demonstrativo no fechamento</h4>';foreach(['suprimentos'=>'Suprimentos','sangrias'=>'Sangrias','devolucoes'=>'Devoluções','divergencia'=>'Divergência'] as $k=>$nome)$h.='<p>'.$nome.': R$ '.number_format($hist[$k]/100,2,',','.').'</p>';foreach($hist['modalidades'] as $mod=>$valor)$h.='<p>'.$esc($mod).': R$ '.number_format($valor/100,2,',','.').'</p>';}else $h.='<p>Demonstrativo detalhado não registrado nesta sessão antiga.</p>';}
  elseif((int)$x['operador_id']===$u){
