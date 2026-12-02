@@ -46,7 +46,7 @@ $r->adicionar('GET','/vendas',static function():void{
  }
  }
  $situacoes=match($secao){'realizadas'=>['FINALIZADA'],'rascunhos'=>['RASCUNHO'],'canceladas'=>['CANCELADA'],default=>['RASCUNHO','FINALIZADA','CANCELADA']};
- $h.='<section id="vendas-filtro" class="ui-painel"><label>Pesquisar nesta listagem<input id="vendas-busca" type="search" data-ui-busca aria-controls="vendas-lista"></label></section><div id="vendas-lista" class="ui-listagem"><table><thead><tr><th>Venda</th><th>Cliente</th><th>Situação</th><th>Ações</th></tr></thead><tbody>';
+ $h.='<section id="vendas-filtro" class="ui-painel ui-filtros"><label>Pesquisar nesta listagem<input id="vendas-busca" type="search" data-ui-busca aria-controls="vendas-lista"></label></section><div id="vendas-lista" class="ui-listagem"><table><thead><tr><th>Venda</th><th>Cliente</th><th>Situação</th><th>Ações</th></tr></thead><tbody>';
  foreach($situacoes as $situacao)foreach(Rascunhos::listar($c,$u,$o,$e,$situacao) as $x)$h.='<tr><td>'.(int)$x['id'].'</td><td>'.$esc($x['cliente']??'Sem cliente').'</td><td>'.$esc($situacao).'</td><td><a href="/vendas?empresa='.$e.'&amp;secao='.$esc($secao).'&amp;venda='.(int)$x['id'].'">Consultar</a></td></tr>';
  $h.='</tbody></table></div></div>';
  }else{
