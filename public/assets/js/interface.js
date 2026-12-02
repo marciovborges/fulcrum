@@ -231,3 +231,28 @@ document.querySelectorAll('[data-imprimir-venda]').forEach(botao=>{
   janela.focus();janela.print();
  });
 });
+
+// Fulcrum UI 1.0: painéis explicitamente associados aos seus controles.
+document.querySelectorAll('.ui-cadastro').forEach(bloco=>{
+ const controles=Array.from(bloco.querySelectorAll('button[data-ui-painel]'));
+ const painel=b=>document.getElementById(b.getAttribute('aria-controls'));
+ const atualizar=(p,aberto)=>{
+  p.hidden=!aberto;
+  controles.filter(b=>painel(b)===p).forEach(b=>b.setAttribute('aria-expanded',String(aberto)));
+ };
+ controles.forEach(b=>{
+  const p=painel(b);if(!p||!bloco.contains(p))return;
+  atualizar(p,p.dataset.uiAberto==='true');
+  b.addEventListener('click',()=>{
+   const abrir=p.hidden;atualizar(p,abrir);
+   if(abrir)p.querySelector('input:not([type="hidden"]):not([disabled]),select:not([disabled]),textarea:not([disabled])')?.focus();
+  });
+ });
+ bloco.querySelectorAll('[data-ui-fechar]').forEach(b=>b.addEventListener('click',()=>{
+  const p=b.closest('.ui-painel');if(!p)return;
+  atualizar(p,false);controles.find(c=>painel(c)===p)?.focus();
+ }));
+ bloco.querySelectorAll('form[data-ui-confirmar]').forEach(f=>f.addEventListener('submit',e=>{
+  if(!window.confirm(f.dataset.uiConfirmar||'Confirma esta operação?'))e.preventDefault();
+ }));
+});
