@@ -139,9 +139,9 @@ document.querySelectorAll('[data-catalogo-contrato]').forEach(bloco=>{
    bloco.querySelectorAll('select[name$="[servico_id]"]').forEach(select=>{
     const escolhido=select.value,anterior=select.selectedOptions[0];
     const opcoes=[new Option('Não utilizar','')];
-    for(const item of itens)opcoes.push(new Option([item.codigo,item.nome,item.unidade].filter(Boolean).join(' / ')+' — R$ '+item.preco,String(item.id)));
-    if(escolhido&&!opcoes.some(o=>o.value===escolhido))opcoes.push(new Option(anterior.textContent,escolhido));
-    select.replaceChildren(...opcoes);select.value=escolhido;
+    for(const item of itens){const opcao=new Option([item.codigo,item.nome,item.unidade].filter(Boolean).join(' / ')+' — R$ '+item.preco,String(item.id));opcao.dataset.preco=String(item.preco);opcoes.push(opcao);}
+    if(escolhido&&!opcoes.some(o=>o.value===escolhido)){const opcao=new Option(anterior.textContent,escolhido);opcao.dataset.preco=anterior.dataset.preco||'';opcoes.push(opcao);}
+    select.replaceChildren(...opcoes);select.value=escolhido;select.dispatchEvent(new Event('change',{bubbles:true}));
    });
    estado.textContent=itens.length+' serviço(s) encontrado(s).'+(itens.length===100?' Refine a pesquisa para outros resultados.':'');
   }catch(e){estado.textContent=e.message;}finally{botao.disabled=false;}
@@ -346,4 +346,43 @@ document.querySelectorAll('.contrato-formulario [data-catalogo-contrato]').forEa
   mostrar(linha,true);atualizar();linha.querySelector('select').focus();
  });
  atualizar();
+});
+
+/* Prévia contratual em centavos; o servidor permanece autoritativo. */
+document.querySelectorAll('.contrato-formulario form').forEach(form=>{
+ const saida=form.querySelector('[data-contrato-total]');if(!saida)return;
+ const campo=n=>form.elements.namedItem(n);
+ const numero=(v,casas,max)=>{const m=new RegExp('^([0-9]{1,'+max+'})(?:\\.([0-9]{1,'+casas+'}))?$').exec(v);if(!m)throw Error('Confira os valores');return BigInt(m[1])*10n**BigInt(casas)+BigInt((m[2]||'').padEnd(casas,'0'));};
+ const centavos=v=>numero(v,2,13),limite=999999999999999n;
+ const moeda=v=>'R$ '+(v/100n).toLocaleString('pt-BR')+','+String(v%100n).padStart(2,'0');
+ const modos=[];
+ for(const tipo of ['acrescimo','desconto']){
+  const reais=campo(tipo+'_global'),percentual=campo(tipo+'_percentual');if(!reais||!percentual)continue;
+  const modo=document.createElement('select');modo.setAttribute('aria-label','Unidade de '+tipo);modo.add(new Option('R$','reais'));modo.add(new Option('%','percentual'));
+  const rotulo=document.createElement('label');rotulo.textContent=tipo==='acrescimo'?'Tipo de acréscimo':'Tipo de desconto';rotulo.append(modo);reais.closest('label').before(rotulo);
+  modos.push({modo,reais,percentual});
+ }
+ const atualizar=()=>{
+  try{
+   let subtotal=0n,n=0;
+   for(const linha of form.querySelectorAll('[data-contrato-item]')){
+    const servico=linha.querySelector('select');if(linha.hidden||!servico.value)continue;n++;
+    const q=numero(linha.querySelector('[name$="[quantidade]"]').value,4,14);
+    const p=centavos(linha.querySelector('[name$="[preco]"]').value||servico.selectedOptions[0].dataset.preco||'');
+    const d=centavos(linha.querySelector('[name$="[desconto]"]').value);
+    const bruto=(q*p+5000n)/10000n;if(q<=0n||d>bruto||bruto>limite)throw Error('Confira os itens');subtotal+=bruto-d;
+   }
+   for(const {modo,reais,percentual} of modos){
+    modo.disabled=!n;reais.disabled=!n||modo.value!=='reais';percentual.disabled=!n||modo.value!=='percentual';
+    reais.closest('label').hidden=modo.value!=='reais';percentual.closest('label').hidden=modo.value!=='percentual';
+   }
+   const fixo=campo('valor');fixo.disabled=!!n;
+   const ajuste=tipo=>{const m=modos.find(x=>x.reais.name===tipo+'_global');if(!m)return 0n;if(m.modo.value==='reais')return centavos(m.reais.value||'0');const taxa=centavos(m.percentual.value||'0');if(taxa>10000n)throw Error('Percentual inválido');return (subtotal*taxa+5000n)/10000n;};
+   const bruto=n?subtotal+ajuste('acrescimo'):centavos(fixo.value);
+   const total=bruto-(n?ajuste('desconto'):0n);
+   if(total<=0n||bruto>limite)throw Error('Informe uma mensalidade válida');
+   saida.textContent=moeda(total);
+  }catch(e){saida.textContent='Confira os valores informados';}
+ };
+ form.addEventListener('input',atualizar);form.addEventListener('change',atualizar);form.addEventListener('click',e=>{if(e.target.closest('[data-contrato-remover],[data-contrato-adicionar]'))atualizar();});atualizar();
 });
