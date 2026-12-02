@@ -10,7 +10,7 @@ final class Tabelas {
             $html.='<section class="painel ui-cadastro"><h3>'.self::e($titulo).'</h3>';
             if(!$linhas){$html.='<p>Nenhum registro.</p></section>';continue;}
             $base='admin-ui-'.(++$indice);
-            $html.='<div class="ui-acoes"><button type="button" class="ui-acao" data-ui-painel aria-controls="'.$base.'-filtro" aria-expanded="false">Filtrar</button><button type="button" class="ui-acao" data-ui-limpar aria-controls="'.$base.'-busca">Limpar filtros</button></div><section class="ui-painel" id="'.$base.'-filtro"><label>Filtrar nesta lista<input type="search" id="'.$base.'-busca" data-ui-busca aria-controls="'.$base.'-lista"></label></section><div id="'.$base.'-lista" class="tabela-rolagem ui-listagem"><table><thead><tr>';
+            $html.='<div class="ui-acoes"><button type="button" class="ui-acao" data-ui-painel aria-controls="'.$base.'-filtro" aria-expanded="false">Filtrar</button><button type="button" class="ui-acao" data-ui-limpar aria-controls="'.$base.'-busca">Limpar filtros</button></div><section class="ui-painel ui-filtros" id="'.$base.'-filtro"><label>Filtrar nesta lista<input type="search" id="'.$base.'-busca" data-ui-busca aria-controls="'.$base.'-lista"></label></section><div id="'.$base.'-lista" class="tabela-rolagem ui-listagem"><table><thead><tr>';
             foreach(array_keys($linhas[0]) as $campo)$html.='<th scope="col">'.self::e(str_replace('_',' ',$campo)).'</th>';
             $acao=['Usuários'=>'editar_usuario','Organizações'=>'editar_organizacao','Empresas'=>'editar_empresa','Perfis'=>'editar_perfil'][$titulo]??'';
             $editar=isset($formas[$acao]);
