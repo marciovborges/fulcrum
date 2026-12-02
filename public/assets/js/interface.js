@@ -265,3 +265,12 @@ document.querySelectorAll('.ui-cadastro [data-ui-busca]').forEach(campo=>{
  const filtrar=()=>{const termo=normalizar(campo.value.trim());lista.querySelectorAll('tbody tr').forEach(linha=>{linha.hidden=!normalizar(linha.textContent).includes(termo);});};
  campo.addEventListener('input',filtrar);filtrar();
 });
+
+// Limpeza local sem perder o contexto multiempresa.
+document.querySelectorAll('.ui-cadastro [data-ui-limpar]').forEach(botao=>{
+ botao.addEventListener('click',()=>{
+  const campo=document.getElementById(botao.getAttribute('aria-controls'));
+  if(!campo||!botao.closest('.ui-cadastro').contains(campo))return;
+  campo.value='';campo.dispatchEvent(new Event('input',{bubbles:true}));
+ });
+});
