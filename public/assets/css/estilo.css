@@ -168,3 +168,11 @@ dialog.janela-sobreposta::backdrop{background:rgba(15,28,42,.62);}
 .conteudo .ui-titulo-pagina .ajuda-abrir{margin:0}
 .ui-cadastro .ui-listagem-info{font-size:.875rem;color:#475569;margin:8px 0}
 .ui-cadastro .rodape-financeiro{font-size:.875rem;margin:10px 0}
+
+/* Ações compactas também em telas estreitas e na impressão. */
+.ui-cadastro .ui-acoes{min-width:0}
+.ui-cadastro .ui-acao{box-sizing:border-box;overflow-wrap:anywhere;text-align:center}
+.ui-cadastro .ui-listagem{max-width:100%;min-width:0;overflow-x:auto}
+.conteudo .ui-titulo-pagina .ajuda-abrir{width:2rem;min-width:2rem;flex:none}
+@media(max-width:480px){.ui-cadastro .ui-acoes{gap:6px}.ui-cadastro .ui-acao{padding:8px 10px}.conteudo .ui-titulo-pagina{gap:8px}}
+@media print{.ui-cadastro .ui-acoes,.ui-cadastro .ui-painel[hidden]{display:none!important}}
