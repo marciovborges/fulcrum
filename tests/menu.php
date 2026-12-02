@@ -9,7 +9,7 @@ echo "OK: navegação hierárquica\n";
 $g=Menu::grupos(false,false,false,true,true,false,false);
 if(isset($g['Comercial'])||isset($g['Contratos']['Novo contrato'])||isset($g['Contratos']['Indicadores financeiros'])||!isset($g['Cadastros']['Feriados']))throw new RuntimeException('Permissões do menu de contratos');
 $g=Menu::grupos(false,false,false,true,true,true,true);
-if(!isset($g['Contratos']['Novo contrato'],$g['Contratos']['Indicadores financeiros'])||!Menu::ativo('/comercial/contratos?secao=consulta','/comercial/contratos',[]))throw new RuntimeException('Navegação de contratos');
+if(isset($g['Contratos']['Novo contrato'])||!isset($g['Contratos']['Indicadores financeiros'])||!Menu::ativo('/comercial/contratos?secao=consulta','/comercial/contratos',[]))throw new RuntimeException('Navegação de contratos');
 echo "OK: menu de contratos e permissões\n";
 
 putenv('PROVENTUS_HABILITADO=false');
