@@ -35,7 +35,7 @@ final class Menu {
    if($comercialFinanceiro)$g['Contratos']['Indicadores financeiros']='/comercial/contratos?secao=financeiros';
   }
   if($formas)$g['Cadastros']['Formas de pagamento']='/cadastros/formas-pagamento';
-  if($vendas)$g['Vendas']=['Consultar e criar vendas'=>'/vendas?secao=consulta','PDV'=>'/vendas?secao=pdv'];
+  if($vendas)$g['Vendas']=['Consultar e criar vendas'=>'/vendas?secao=consulta','PDV'=>'/vendas?secao=pdv','Vendas realizadas'=>'/vendas?secao=realizadas','Vendas em andamento'=>'/vendas?secao=rascunhos','Vendas canceladas'=>'/vendas?secao=canceladas'];
   if($vendas&&$caixas)$g['Vendas']['Gestão de caixa']='/vendas/caixas';
   if($estoque){
    foreach(['Produtos'=>'produtos','Serviços'=>'servicos','Grupos de produtos'=>'grupos','Grupos de serviços'=>'grupos_servicos','Unidades de medida'=>'unidades','Tabelas de preços'=>'tabelas_precos'] as $rotulo=>$secao)$g['Cadastros'][$rotulo]='/estoque/consulta?secao='.$secao;
