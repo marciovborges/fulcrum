@@ -27,10 +27,10 @@ exigirInterface(count($titulos[1])===2&&array_unique($titulos[1])===['Fulcrum'],
 exigirInterface(substr_count($entrada,'rel="icon"')===2&&is_file(dirname(__DIR__).'/public/assets/favicon.svg'),'Favicon ausente');
 
 $h=Cadastros::renderizar($cad,$emp,$emp);
-foreach(['ui-cadastro','data-ui-painel','data-ui-limpar','data-ui-busca','ui-listagem','id="cad-ui-centros_custo-novo"'] as $marca)exigirInterface(str_contains($h,$marca),'Componente ausente: '.$marca);
+foreach(['ui-cadastro','data-ui-painel','Limpar filtros','name="busca"','ui-listagem','id="cad-ui-centros_custo-novo"'] as $marca)exigirInterface(str_contains($h,$marca),'Componente ausente: '.$marca);
 $somenteLeitura=Cadastros::renderizar($cad,$emp,[]);
 exigirInterface(!str_contains($somenteLeitura,'ui-novo')&&!str_contains($somenteLeitura,'id="cad-ui-centros_custo-novo"'),'Inclusão exposta sem autorização');
-exigirInterface(str_contains($somenteLeitura,'data-ui-busca'),'Pesquisa indisponível em leitura');
+exigirInterface(str_contains($somenteLeitura,'name="busca"'),'Pesquisa indisponível em leitura');
 $h=Tabelas::renderizar($lista);
 exigirInterface(str_contains($h,'data-ui-limpar')&&str_contains($h,'ui-listagem'),'Padrão administrativo ausente');
 echo "Componentes Fulcrum UI 1.0 OK\n";
@@ -79,3 +79,11 @@ exigirInterface(str_contains($consultaFinanceira,'in_array($empresa,$ids,true)')
 exigirInterface(str_contains($financeiro,'name="empresa"')&&str_contains($financeiro,"count(\$empresas)>1"),'Filtro empresarial financeiro ausente');
 exigirInterface(str_contains($entrada,'::parcelas($c,$u,$o,$n,$pg,$anexos,$empresa)'),'Filtro empresarial nao encaminhado ao servico');
 echo "Regressao estrutural filtro financeiro OK\n";
+
+$p=['centros_custo'=>['total'=>151,'pagina'=>2,'limite'=>50]];
+$h=Cadastros::renderizar($cad,$emp,$emp,$p,['busca'=>'Centro','situacao'=>'0']);
+exigirInterface(str_contains($h,'Exibindo 51–51 de 151 registros'),'Contagem paginada ausente');
+exigirInterface(str_contains($h,'busca=Centro&amp;situacao=0')&&str_contains($h,'pagina=3'),'Filtros não preservados');
+exigirInterface(!str_contains($h,'<select name="empresa_id"'),'Empresa única deve ser automática');
+exigirInterface(str_contains(Cadastros::renderizar(['centros_custo'=>[]],$emp,[]),'Nenhum registro encontrado.'),'Tabela vazia sem mensagem');
+echo "Regressao de cadastros paginados OK\n";
