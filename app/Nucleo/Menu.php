@@ -19,7 +19,7 @@ final class Menu {
  public static function secaoSaas(string $acao): string {
   return match($acao){'plano','estado_plano'=>'planos','assinatura','estado_assinatura'=>'assinaturas','estado_organizacao','personalizar_organizacao'=>'organizacoes',default=>''};
  }
- public static function grupos(bool $plataforma,bool $admin,bool $cad,bool $fin,bool $comercial=false,bool $comercialEditar=false,bool $comercialFinanceiro=false,bool $estoque=false,bool $vendas=false,bool $formas=false,bool $caixas=false): array {
+ public static function grupos(bool $plataforma,bool $admin,bool $cad,bool $fin,bool $comercial=false,bool $comercialEditar=false,bool $comercialFinanceiro=false,bool $estoque=false,bool $vendas=false,bool $formas=false,bool $caixas=false,bool $movimentar=false): array {
   $g=[];
   if(Ambiente::obter('PROVENTUS_HABILITADO','false')!=='true')foreach(self::ADMIN as $k=>$v)if(in_array($k,['usuarios','organizacoes','vinculos_organizacoes'],true)?$plataforma:$admin)$g['Administração'][$v[0]]='/administracao?secao='.$k;
   if($admin)$g['Cadastros']['Usuários']='/cadastros/usuarios';
@@ -40,6 +40,7 @@ final class Menu {
   if($estoque){
    foreach(['Produtos'=>'produtos','Serviços'=>'servicos','Grupos de produtos'=>'grupos','Grupos de serviços'=>'grupos_servicos','Unidades de medida'=>'unidades','Tabelas de preços'=>'tabelas_precos'] as $rotulo=>$secao)$g['Cadastros'][$rotulo]='/estoque/consulta?secao='.$secao;
    $g['Estoque']=['Locais de estoque'=>'/estoque/consulta?secao=locais','Posição de estoque'=>'/estoque/consulta?secao=posicao'];
+   if($movimentar)foreach(['Ajustes de estoque'=>'ajustes','Inventários'=>'inventarios','Movimentações'=>'movimentacoes','Transferências'=>'transferencias'] as $rotulo=>$secao)$g['Estoque'][$rotulo]='/estoque/consulta?secao='.$secao;
   }
   if($plataforma&&!PlataformaExterna::habilitada()){
    foreach(self::SAAS as $k=>$v)$g['Plataforma SaaS'][$v]='/plataforma?secao='.$k;
@@ -76,14 +77,14 @@ final class Menu {
   return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'.$path.'</svg>';
  }
  public static function renderizar(): string {
-  $p=$a=$c=$f=$com=$ce=$cf=$est=$ven=$formas=$caixas=false;$comIds=$finIds=[];
+  $p=$a=$c=$f=$com=$ce=$cf=$est=$ven=$formas=$caixas=$movimentar=false;$comIds=$finIds=[];
   try{
    $db=BancoDados::central();$u=(int)$_SESSION['usuario_id'];$o=(int)($_SESSION['organizacao_id']??0);
    $p=Permissoes::plataforma($db,$u);$a=Permissoes::organizacao($db,$u,$o);
    if($o){
     if(Ambiente::obter('VENDAS_HABILITADAS','false')==='true')try{[, $emp]=CadastrosBasicos::contexto($db,$u,$o,'vendas.editar');$ven=(bool)$emp;foreach($emp as $x)if(Permissoes::empresa($db,$u,$o,(int)$x['id'],'financeiro.editar')){$caixas=true;break;}}catch(\Throwable $e){}
     if(Ambiente::obter('VENDAS_HABILITADAS','false')==='true')try{[, $emp]=CadastrosBasicos::contexto($db,$u,$o,'cadastros.editar');foreach($emp as $x)if(Permissoes::empresa($db,$u,$o,(int)$x['id'],'financeiro.editar')){$formas=true;break;}}catch(\Throwable $e){}
-    if(Ambiente::obter('ESTOQUE_HABILITADO','false')==='true')try{[, $emp]=CadastrosBasicos::contexto($db,$u,$o,'estoque.consultar');$est=(bool)$emp;}catch(\Throwable $e){}
+    if(Ambiente::obter('ESTOQUE_HABILITADO','false')==='true')try{[, $emp]=CadastrosBasicos::contexto($db,$u,$o,'estoque.consultar');$est=(bool)$emp;foreach($emp as $x)if(Permissoes::empresa($db,$u,$o,(int)$x['id'],'estoque.movimentar')||$a){$movimentar=true;break;}}catch(\Throwable $e){}
     try{[, $emp]=CadastrosBasicos::contexto($db,$u,$o,'comercial.consultar');$com=(bool)$emp;$comIds=array_column($emp,'id');}catch(\Throwable $e){}
     try{[, $emp]=CadastrosBasicos::contexto($db,$u,$o,'cadastros.consultar');$c=(bool)$emp;}catch(\Throwable $e){}
     try{[, $emp]=CadastrosBasicos::contexto($db,$u,$o,'financeiro.consultar');$f=(bool)$emp;$finIds=array_column($emp,'id');}catch(\Throwable $e){}
@@ -93,7 +94,7 @@ final class Menu {
   }catch(\Throwable $e){error_log('[Fulcrum] Falha ao montar menu');}
   $path=(string)parse_url($_SERVER['REQUEST_URI']??'/',PHP_URL_PATH);
   $esc=static fn($s)=>htmlspecialchars($s,ENT_QUOTES,'UTF-8');
-  return self::html(self::grupos($p,$a,$c,$f,$com,$ce,$cf,$est,$ven,$formas,$caixas),$path,$_GET);
+  return self::html(self::grupos($p,$a,$c,$f,$com,$ce,$cf,$est,$ven,$formas,$caixas,$movimentar),$path,$_GET);
  }
  public static function html(array $grupos,string $path,array $query): string {
   $esc=static fn($s)=>htmlspecialchars($s,ENT_QUOTES,'UTF-8');
