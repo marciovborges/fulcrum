@@ -23,7 +23,7 @@ $r->adicionar('GET','/cadastros/formas-pagamento',static function():void{
  if($pg===false||!is_string($busca)||!mb_check_encoding($busca,'UTF-8')||mb_strlen($busca)>120||!in_array($estado,['','0','1'],true))throw new DomainException('Filtro inválido.');
  $sel=$empresa===''?$ids:[(int)$empresa];$args=$sel;
  $where=' WHERE empresa_id IN ('.implode(',',array_fill(0,count($sel),'?')).')';
- if(trim($busca)!==''){$where.=' AND LOCATE(?,nome)>0';$args[]=trim($busca);}
+ if(trim($busca)!==''){$where.=' AND LOCATE(CONVERT(? USING utf8mb4) COLLATE utf8mb4_unicode_ci,CONVERT(nome USING utf8mb4) COLLATE utf8mb4_unicode_ci)>0';$args[]=trim($busca);}
  if($estado!==''){$where.=' AND ativo=?';$args[]=(int)$estado;}
  $q=$db->prepare('SELECT COUNT(*) FROM vendas_formas_pagamento'.$where);$q->execute($args);$total=(int)$q->fetchColumn();
  $ultima=max(1,(int)ceil($total/50));$pg=min($pg,$ultima);
