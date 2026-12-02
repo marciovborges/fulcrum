@@ -305,7 +305,7 @@ $r->adicionar('GET','/financeiro/extrato',static function():void{
  $empresa=$int('empresa',0);$conta=$int('conta',0);$p=$int('pagina',1);
  $res=\Fulcrum\Modulos\Financeiro\Servicos\Extrato::consultar(BancoDados::central(),(int)$_SESSION['usuario_id'],(int)($_SESSION['organizacao_id']??0),$i,$f,$empresa,$conta,$p);
  $e=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');$nomes=array_column($res['empresas'],'nome','id');
- $h='<form method="get"><label>Início<input type="date" name="inicio" value="'.$e($i).'" required></label><label>Fim<input type="date" name="fim" value="'.$e($f).'" required></label><label>Empresa<select name="empresa"><option value="0">Todas selecionadas</option>';
+ $h='<div class="ui-cadastro"><div class="ui-acoes"><button type="button" class="ui-acao" data-ui-painel aria-controls="fluxo-filtros" aria-expanded="false">Filtrar</button><a class="ui-acao" href="/financeiro/fluxo">Limpar filtros</a></div><section id="fluxo-filtros" class="ui-painel" data-ui-aberto="'.(isset($_GET['inicio'])||isset($_GET['fim'])?'true':'false').'"><form method="get"><label>Início<input type="date" name="inicio" value="'.$e($i).'" required></label><label>Fim<input type="date" name="fim" value="'.$e($f).'" required></label><label>Empresa<select name="empresa"><option value="0">Todas selecionadas</option>';
  foreach($res['empresas'] as $a)$h.='<option value="'.(int)$a['id'].'" '.((int)$a['id']===$empresa?'selected':'').'>'.$e($a['nome']).'</option>';
  $h.='</select></label><label>Conta<select name="conta"><option value="0">Todas</option>';
  foreach($res['contas'] as $a)$h.='<option value="'.(int)$a['id'].'" '.((int)$a['id']===$conta?'selected':'').'>'.$e(($nomes[$a['empresa_id']]??'').' — '.$a['nome']).'</option>';
@@ -359,11 +359,11 @@ $r->adicionar('GET','/financeiro/fluxo',static function():void{
  if(!is_string($i)||!is_string($f))throw new DomainException('Período inválido.');
  $ls=\Fulcrum\Modulos\Financeiro\Servicos\FluxoCaixa::consultar(BancoDados::central(),(int)$_SESSION['usuario_id'],(int)($_SESSION['organizacao_id']??0),$i,$f);
  $e=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
- $h='<form method="get"><label>Início<input type="date" name="inicio" value="'.$e($i).'" required></label><label>Fim<input type="date" name="fim" value="'.$e($f).'" required></label><button>Consultar</button></form><p>Empresas autorizadas selecionadas. Transferências internas excluídas. Projeção baseada no saldo em aberto atual, por vencimento, inclusive atrasados no período.</p>';
- foreach($ls as $tipo=>$linhas){$h.='<section class="painel"><h3>'.ucfirst($tipo).'</h3><table><thead><tr><th>Data</th><th>Natureza</th><th>Valor líquido (R$)</th></tr></thead><tbody>';
+ $h='<form method="get"><label>Início<input type="date" name="inicio" value="'.$e($i).'" required></label><label>Fim<input type="date" name="fim" value="'.$e($f).'" required></label><button>Consultar</button></form></section><p>Empresas autorizadas selecionadas. Transferências internas excluídas. Projeção baseada no saldo em aberto atual, por vencimento, inclusive atrasados no período.</p>';
+ foreach($ls as $tipo=>$linhas){$h.='<section class="painel"><h3>'.ucfirst($tipo).'</h3><div class="ui-listagem"><table><thead><tr><th>Data</th><th>Natureza</th><th>Valor líquido (R$)</th></tr></thead><tbody>';
  foreach($linhas as $l)$h.='<tr><td>'.$e($l['dia']).'</td><td>'.$e($l['natureza']).'</td><td>'.$e($l['valor']).'</td></tr>';
- $h.='</tbody></table></section>';}
- pagina('Fluxo de caixa',$h);
+ $h.='</tbody></table></div></section>';}
+ pagina('Fluxo de caixa',$h.'</div>');
  }catch(DomainException $e){http_response_code(400);pagina('Consulta recusada','<a href="/financeiro">Voltar</a>');}
  catch(Throwable $e){error_log('[Fulcrum] Falha no fluxo de caixa');http_response_code(503);pagina('Serviço indisponível','<a href="/financeiro">Voltar</a>');}
 });
@@ -376,21 +376,21 @@ $r->adicionar('GET','/financeiro/conciliacao',static function():void{
  if(!$emp)throw new DomainException('Sem empresa autorizada.');
  $e=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
  $a=filter_var($_GET['conta']??0,FILTER_VALIDATE_INT);if($a===false||$a<0)throw new DomainException('Conta inválida.');
- $h='<form method="get"><label>Conta<select name="conta" required><option value="">Selecione</option>';
+ $h='<div class="ui-cadastro"><div class="ui-acoes"><button type="button" class="ui-acao" data-ui-painel aria-controls="conc-filtros" aria-expanded="false">Filtrar</button><a class="ui-acao" href="/financeiro/conciliacao">Limpar filtros</a></div><section id="conc-filtros" class="ui-painel" data-ui-aberto="'.($a?'false':'true').'"><form method="get"><label>Conta<select name="conta" required><option value="">Selecione</option>';
  $es=0;$ativa=false;
  foreach($emp as $x){$s=$db->prepare('SELECT id,nome,ativa FROM contas_financeiras WHERE empresa_id=? ORDER BY nome');$s->execute([$x['id']]);foreach($s->fetchAll(PDO::FETCH_ASSOC) as $l){$id=(int)$l['id'];$h.='<option value="'.$id.'" '.($a===$id?'selected':'').'>'.$e($x['nome'].' — '.$l['nome']).'</option>';if($a===$id){$es=(int)$x['id'];$ativa=(bool)$l['ativa'];}}}
- $h.='</select></label><button>Consultar</button></form>';
+ $h.='</select></label><button>Consultar</button></form></section>';
  if($a&&!$es)throw new DomainException('Conta não autorizada.');
  if($es){
  $edit=in_array($es,array_map('intval',array_column($ed,'id')),true);
  $form=static fn($acao,$multi=false)=>'<form method="post" action="/financeiro/conciliacao" '.($multi?'enctype="multipart/form-data"':'').'><input type="hidden" name="csrf" value="'.htmlspecialchars(ProtecaoCsrf::token(),ENT_QUOTES,'UTF-8').'"><input type="hidden" name="acao" value="'.$acao.'"><input type="hidden" name="empresa" value="'.$es.'"><input type="hidden" name="conta" value="'.$a.'">';
- if($edit&&$ativa)$h.=$form('importar',true).'<p>Confirme que o arquivo pertence à conta selecionada. CSV UTF-8: data,valor,descricao,id; data ISO e decimal com ponto.</p><label>Formato<select name="tipo"><option>OFX</option><option>CSV</option></select></label><label>Separador CSV<select name="sep"><option value=";">Ponto e vírgula</option><option value=",">Vírgula</option><option value="tab">Tabulação</option></select></label><label>Arquivo<input type="file" name="arquivo" accept=".ofx,.csv" required></label><button>Importar</button></form>';
+ if($edit&&$ativa)$h.='<div class="ui-acoes"><button type="button" class="ui-acao ui-novo" data-ui-painel aria-controls="conc-importar" aria-expanded="false">+ Importar extrato</button></div><section id="conc-importar" class="ui-painel">'.$form('importar',true).'<p>Confirme que o arquivo pertence à conta selecionada. CSV UTF-8: data,valor,descricao,id; data ISO e decimal com ponto.</p><label>Formato<select name="tipo"><option>OFX</option><option>CSV</option></select></label><label>Separador CSV<select name="sep"><option value=";">Ponto e vírgula</option><option value=",">Vírgula</option><option value="tab">Tabulação</option></select></label><label>Arquivo<input type="file" name="arquivo" accept=".ofx,.csv" required></label><button>Importar</button></form></section>';
  $janelas='';
  $acaoJanela=static function(string $id,string $rotulo,string $icone,string $corpo)use(&$janelas,$e):string{
  $janelas.='<dialog id="'.$id.'" class="janela-sobreposta" aria-labelledby="'.$id.'-titulo"><header class="janela-sobreposta-cabecalho"><h3 id="'.$id.'-titulo">'.$e($rotulo).'</h3><button type="button" class="janela-fechar" aria-label="Fechar">×</button></header><section class="janela-sobreposta-corpo">'.$corpo.'</section></dialog>';
  return '<button type="button" class="acao-icone" data-icone="'.$icone.'" data-janela="'.$id.'" title="'.$e($rotulo).'" aria-label="'.$e($rotulo).'" aria-haspopup="dialog">'.$e($rotulo).'</button>';
  };
- $h.='<h3>Pendentes (até 50)</h3><div class="tabela-rolagem"><table><thead><tr><th>Data</th><th>Descrição do extrato</th><th>Valor (R$)</th><th>Correspondência</th><th>Ações</th></tr></thead><tbody>';
+ $h.='<h3>Pendentes (até 50)</h3><div class="tabela-rolagem ui-listagem"><table><thead><tr><th>Data</th><th>Descrição do extrato</th><th>Valor (R$)</th><th>Correspondência</th><th>Ações</th></tr></thead><tbody>';
  foreach(\Fulcrum\Modulos\Financeiro\Servicos\Conciliacao::pendentes($c,$u,$o,$es,$a) as $l){
  $candidatos=$l['candidatos']?:[null];
  foreach($candidatos as $i=>$m){
@@ -398,7 +398,7 @@ $r->adicionar('GET','/financeiro/conciliacao',static function():void{
  if($edit&&$m)$h.=$acaoJanela('conciliar-'.(int)$l['id'].'-'.(int)$i,'Confirmar correspondência','baixa','<p>'.$e($l['descricao'].' — R$ '.$l['valor'].' → '.$m['descricao']).'</p>'.$form('confirmar').'<input type="hidden" name="extrato" value="'.(int)$l['id'].'"><input type="hidden" name="tipo" value="'.$e($m['tipo']).'"><input type="hidden" name="movimento" value="'.(int)$m['movimento_id'].'"><button>Confirmar correspondência</button></form>');
  $h.='</td></tr>';
  }}
- $h.='</tbody></table></div><h3>Conciliados (últimos 50)</h3><div class="tabela-rolagem"><table><thead><tr><th>Data</th><th>Descrição</th><th>Valor (R$)</th><th>Movimento</th><th>Ações</th></tr></thead><tbody>';
+ $h.='</tbody></table></div><h3>Conciliados (últimos 50)</h3><div class="tabela-rolagem ui-listagem"><table><thead><tr><th>Data</th><th>Descrição</th><th>Valor (R$)</th><th>Movimento</th><th>Ações</th></tr></thead><tbody>';
  foreach(\Fulcrum\Modulos\Financeiro\Servicos\Conciliacao::conciliados($c,$u,$o,$es,$a) as $l){
  $h.='<tr><td>'.$e($l['data_movimento']).'</td><td>'.$e($l['descricao']).'</td><td class="valor-tabela">'.$e($l['valor']).'</td><td>'.$e($l['tipo'].' #'.$l['movimento_id']).'</td><td>';
  if($edit)$h.=$acaoJanela('desconciliar-'.(int)$l['id'],'Desfazer conciliação','estorno','<p>Confirme a remoção do vínculo de '.$e($l['descricao']).'.</p>'.$form('desfazer').'<input type="hidden" name="extrato" value="'.(int)$l['id'].'"><button>Desfazer conciliação</button></form>');
@@ -406,7 +406,7 @@ $r->adicionar('GET','/financeiro/conciliacao',static function():void{
  }
  $h.='</tbody></table></div>'.$janelas;
  }
- pagina('Conciliação bancária',$h);
+ pagina('Conciliação bancária',$h.'</div>');
  }catch(DomainException $x){http_response_code(400);pagina('Consulta recusada','<a href="/financeiro/conciliacao">Voltar</a>');}
  catch(Throwable $x){error_log('[Fulcrum] Falha na conciliação');http_response_code(503);pagina('Serviço indisponível','<a href="/financeiro">Voltar</a>');}
 });
