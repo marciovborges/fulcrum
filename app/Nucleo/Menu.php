@@ -35,7 +35,7 @@ final class Menu {
    if($comercialFinanceiro)$g['Contratos']['Indicadores financeiros']='/comercial/contratos?secao=financeiros';
   }
   if($formas)$g['Cadastros']['Formas de pagamento']='/cadastros/formas-pagamento';
-  if($vendas)$g['Vendas']=['Consultar e criar vendas'=>'/vendas'];
+  if($vendas)$g['Vendas']=['Consultar e criar vendas'=>'/vendas?secao=consulta','PDV'=>'/vendas?secao=pdv'];
   if($vendas&&$caixas)$g['Vendas']['Gestão de caixa']='/vendas/caixas';
   if($estoque){
    foreach(['Produtos'=>'produtos','Serviços'=>'servicos','Grupos de produtos'=>'grupos','Grupos de serviços'=>'grupos_servicos','Unidades de medida'=>'unidades','Tabelas de preços'=>'tabelas_precos'] as $rotulo=>$secao)$g['Cadastros'][$rotulo]='/estoque/consulta?secao='.$secao;
@@ -60,7 +60,7 @@ final class Menu {
  public static function ativo(string $url,string $path,array $query): bool {
   if(parse_url($url,PHP_URL_PATH)!==$path)return false;
   parse_str((string)parse_url($url,PHP_URL_QUERY),$q);
-  foreach($q as $k=>$v)if(($query[$k]??($k==='natureza'?'DESPESA':($k==='secao'&&$path==='/comercial/contratos'?'consulta':null)))!==$v)return false;
+  foreach($q as $k=>$v)if(($query[$k]??($k==='natureza'?'DESPESA':($k==='secao'&&in_array($path,['/comercial/contratos','/vendas'],true)?'consulta':null)))!==$v)return false;
   return true;
  }
  private static function icone(string $nome): string {
