@@ -30,7 +30,7 @@ $r->adicionar('GET','/estoque/consulta',static function():void{
  $filtros=[''=>'Todos','negativo'=>'Negativo','reposicao'=>'Abaixo do mínimo','excesso'=>'Acima do máximo','zerado'=>'Zerado'];
  if(!$id||$apos===false||!is_string($filtro)||!isset($filtros[$filtro])||!in_array($id,array_map('intval',array_column($emp,'id')),true))throw new DomainException('Consulta inválida.');
  // Consulta consolidada, com cursor composto para produtos compartilhados entre empresas.
- if(in_array($tela,['posicao','produtos','servicos'],true)&&!array_intersect(['editar','historico','fornecedores','valores','novo','editar_fornecedor'],array_keys($_GET))){
+ if(in_array($tela,['posicao','produtos','servicos','grupos_servicos','locais','tabelas_precos'],true)&&!array_intersect(['editar','historico','fornecedores','valores','novo','editar_fornecedor'],array_keys($_GET))){
  $empresaFiltro=$_GET['empresa']??'todas';$nomes=array_column($emp,'nome','id');$ids=array_map('intval',array_keys($nomes));
  if($empresaFiltro!=='todas'&&!in_array(filter_var($empresaFiltro,FILTER_VALIDATE_INT),$ids,true))throw new DomainException('Empresa inválida.');
  $cursorEmpresa=filter_var($_GET['cursor_empresa']??0,FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);
@@ -39,11 +39,11 @@ $r->adicionar('GET','/estoque/consulta',static function():void{
  foreach($ids as $eid){
  if($empresaFiltro!=='todas'&&(int)$empresaFiltro!==$eid)continue;
  $inicio=max(0,$apos-1);
- $ls=match($sec){'posicao'=>Consultas::posicao($c,$u,$o,$eid,$filtro,$inicio),'produtos'=>Produtos::listar($c,$u,$o,$eid,$inicio,$busca),default=>Servicos::listar($c,$u,$o,$eid,$inicio)};
+ $ls=match($sec){'posicao'=>Consultas::posicao($c,$u,$o,$eid,$filtro,$inicio),'produtos'=>Produtos::listar($c,$u,$o,$eid,$inicio,$busca),'servicos'=>Servicos::listar($c,$u,$o,$eid,$inicio),'grupos_servicos'=>Servicos::grupos($c,$u,$o,$eid,$inicio),'tabelas_precos'=>TabelasPrecos::listar($c,$u,$o,$eid,$inicio),default=>Auxiliares::listar($c,$u,$o,$eid,$sec,$inicio)};
  foreach($ls as $l){if((int)$l['id']<$apos||((int)$l['id']===$apos&&$eid<=$cursorEmpresa))continue;$l['empresa_id']=$eid;$rows[]=$l;}
  }
  usort($rows,static fn($a,$b)=>[(int)$a['id'],(int)$a['empresa_id']]<=>[(int)$b['id'],(int)$b['empresa_id']]);
- $cols=match($sec){'posicao'=>['nome'=>'Produto','saldo'=>'Saldo','estoque_minimo'=>'Mínimo','estoque_maximo'=>'Máximo'],'produtos'=>['nome'=>'Produto','preco_varejo'=>'Preço (R$)'],default=>['codigo_interno'=>'Código interno','nome'=>'Serviço','preco'=>'Preço (R$)']};
+ $cols=match($sec){'posicao'=>['nome'=>'Produto','saldo'=>'Saldo','estoque_minimo'=>'Mínimo','estoque_maximo'=>'Máximo'],'produtos'=>['nome'=>'Produto','preco_varejo'=>'Preço (R$)'],'servicos'=>['codigo_interno'=>'Código interno','nome'=>'Serviço','unidade_cobranca'=>'Unidade','preco'=>'Preço (R$)','comercializavel_pdv'=>'PDV'],default=>['nome'=>'Nome']};
  $base='/estoque/consulta?secao='.$sec;
  $empEd=[];try{[, $empEd]=CadastrosBasicos::contexto($c,$u,$o,'estoque.editar');}catch(DomainException $ex){}
  $empEd=array_values(array_filter($empEd,static fn($x)=>in_array((int)$x['id'],$ids,true)));
@@ -73,7 +73,7 @@ $r->adicionar('GET','/estoque/consulta',static function():void{
  }
  $h='<div class="ui-cadastro"><form method="get"><input type="hidden" name="secao" value="'.$e($tela).'"><label>Empresa<select name="empresa">';
  foreach($emp as $x)$h.='<option value="'.(int)$x['id'].'"'.($id===(int)$x['id']?' selected':'').'>'.$e($x['nome']).'</option>';
- $h.='</select></label><button>Consultar</button></form><!--ui-acoes-estoque-->';
+ $h.='</select></label><button>Consultar</button></form>'; if(count($emp)===1||in_array($sec,['grupos','unidades'],true))$h='<div class="ui-cadastro">'; $h.='<!--ui-acoes-estoque-->';
  $acoesEstoque=''; $novoEstoque='';
  if(in_array($tela,['posicao','produtos'],true)){
  $acoesEstoque='<button type="button" class="ui-acao" data-ui-painel aria-controls="estoque-filtros" aria-expanded="false">Filtrar</button><a class="ui-acao" href="/estoque/consulta?secao='.$e($sec).'&amp;empresa='.$id.'">Limpar filtros</a>';
