@@ -30,7 +30,7 @@ $r->adicionar('GET','/estoque/consulta',static function():void{
  $filtros=[''=>'Todos','negativo'=>'Negativo','reposicao'=>'Abaixo do mínimo','excesso'=>'Acima do máximo','zerado'=>'Zerado'];
  if(!$id||$apos===false||!is_string($filtro)||!isset($filtros[$filtro])||!in_array($id,array_map('intval',array_column($emp,'id')),true))throw new DomainException('Consulta inválida.');
  // Consulta consolidada, com cursor composto para produtos compartilhados entre empresas.
- if(in_array($tela,['posicao','produtos','servicos','grupos_servicos','locais','tabelas_precos'],true)&&!array_intersect(['editar','historico','fornecedores','valores','novo','editar_fornecedor'],array_keys($_GET))){
+ if(in_array($tela,['posicao','produtos','servicos','grupos_servicos','locais','tabelas_precos'],true)&&!array_intersect(['editar','historico','fornecedores','valores','novo','editar_fornecedor','produto'],array_keys($_GET))){
  $empresaFiltro=$_GET['empresa']??'todas';$nomes=array_column($emp,'nome','id');$ids=array_map('intval',array_keys($nomes));
  if($empresaFiltro!=='todas'&&!in_array(filter_var($empresaFiltro,FILTER_VALIDATE_INT),$ids,true))throw new DomainException('Empresa inválida.');
  $cursorEmpresa=filter_var($_GET['cursor_empresa']??0,FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);
@@ -59,12 +59,12 @@ $r->adicionar('GET','/estoque/consulta',static function():void{
  if($sec==='produtos')$h.='<label>Pesquisar<input name="busca" maxlength="180" value="'.$e($busca).'"></label>';
  if($sec==='posicao'){$h.='<label>Situação<select name="filtro">';foreach($filtros as $k=>$v)$h.='<option value="'.$e($k).'"'.($k===$filtro?' selected':'').'>'.$e($v).'</option>';$h.='</select></label>';}
  $h.='<button>Aplicar filtros</button></form></section>';
- if($sec!=='posicao'&&count($empEd)>1){$h.='<section id="estoque-escolher-empresa" class="ui-painel ui-filtros" data-ui-aberto="false"><form method="get"><input type="hidden" name="secao" value="'.$sec.'"><input type="hidden" name="novo" value="1"><label>Empresa responsável<select name="empresa" required><option value="">Selecione</option>';foreach($empEd as $x)$h.='<option value="'.(int)$x['id'].'">'.$e($x['nome']).'</option>';$h.='</select></label><button>Continuar</button></form></section>';}
+ if($sec!=='posicao'&&count($empEd)>1){$h.='<section id="estoque-escolher-empresa" class="ui-painel" data-ui-aberto="false"><form method="get"><input type="hidden" name="secao" value="'.$sec.'"><input type="hidden" name="novo" value="1"><label>Empresa responsável<select name="empresa" required><option value="">Selecione</option>';foreach($empEd as $x)$h.='<option value="'.(int)$x['id'].'">'.$e($x['nome']).'</option>';$h.='</select></label><button>Continuar</button></form></section>';}
  $h.='<div class="tabela-rolagem ui-listagem"><table><thead><tr><th>Código</th>';
  foreach($cols as $v)$h.='<th>'.$e($v).'</th>';
  $h.='<th>Empresa</th><th>Ativo</th><th>Ações</th></tr></thead><tbody>';
  $pagina=array_slice($rows,0,50);
- foreach($pagina as $l){$eid=(int)$l['empresa_id'];$h.='<tr><td>'.(int)$l['id'].'</td>';foreach($cols as $k=>$v)$h.='<td>'.$e($l[$k]??'—').'</td>';$h.='<td>'.$e($nomes[$eid]).'</td><td>'.($l['ativo']?'Sim':'Não').'</td><td><a href="'.$base.'&amp;empresa='.$eid.'&amp;'.($sec==='posicao'?'historico':'editar').'='.(int)$l['id'].'">Detalhes</a></td></tr>';}
+ foreach($pagina as $l){$eid=(int)$l['empresa_id'];$h.='<tr><td>'.(int)$l['id'].'</td>';foreach($cols as $k=>$v)$h.='<td>'.$e($k==='comercializavel_pdv'?(!empty($l[$k])?'Sim':'Não'):($l[$k]??'—')).'</td>';$h.='<td>'.$e($nomes[$eid]).'</td><td>'.($l['ativo']?'Sim':'Não').'</td><td><a href="'.$base.'&amp;empresa='.$eid.'&amp;'.($sec==='posicao'?'historico':'editar').'='.(int)$l['id'].'">Detalhes</a></td></tr>';}
  if(!$pagina)$h.='<tr><td colspan="'.(count($cols)+4).'">Nenhum registro encontrado.</td></tr>';
  $h.='</tbody></table></div>';
  if(count($rows)>50){$ultimo=end($pagina);$h.='<a href="'.$base.'&amp;'.$e(http_build_query(['empresa'=>$empresaFiltro,'apos'=>$ultimo['id'],'cursor_empresa'=>$ultimo['empresa_id'],'busca'=>$busca,'filtro'=>$filtro,'_ui_filtro'=>$_GET['_ui_filtro']??''])).'">Próxima página</a>';}
@@ -72,7 +72,7 @@ $r->adicionar('GET','/estoque/consulta',static function():void{
  pagina($titulos[$sec],$h.'</div>');return;
  }
  if(count($emp)>1&&!in_array($sec,['grupos','unidades'],true)&&(!isset($_GET['empresa'])||$_GET['empresa']==='todas')){
- if(array_intersect(['editar','historico','fornecedores','valores','novo','editar_fornecedor'],array_keys($_GET)))throw new DomainException('Informe a empresa responsável pelo registro.');
+ if(array_intersect(['editar','historico','fornecedores','valores','novo','editar_fornecedor','produto'],array_keys($_GET)))throw new DomainException('Informe a empresa responsável pelo registro.');
  $permitidas=[];try{[, $permitidas]=CadastrosBasicos::contexto($c,$u,$o,'estoque.movimentar');}catch(DomainException $ex){}
  $permitidas=array_intersect(array_map('intval',array_column($emp,'id')),array_map('intval',array_column($permitidas,'id')));
  if(!$permitidas)throw new DomainException('Sem empresa autorizada para movimentação.');
