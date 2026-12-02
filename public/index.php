@@ -266,8 +266,9 @@ $r->adicionar('GET','/financeiro',static function():void{
         if(!$emp)throw new DomainException('Sem empresa autorizada.');
         $pg=filter_var($_GET['pagina']??1,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>100000]]);if($pg===false)throw new DomainException('Página inválida.');
         $anexos=$_GET['anexos']??'todos';if(!is_string($anexos)||!in_array($anexos,['todos','com','sem'],true))throw new DomainException('Filtro inválido.');
-        $p=\Fulcrum\Modulos\Financeiro\Servicos\ConsultasFinanceiras::parcelas($c,$u,$o,$n,$pg,$anexos);$mais=count($p)>50;$p=array_slice($p,0,50);
-        pagina($n==='RECEITA'?'Contas a receber':'Contas a pagar',\Fulcrum\Modulos\Financeiro\Visoes\Financeiro::renderizar($db,$emp,$ed,$p,$n,$pg,$mais,$anexos));
+        $empresa=null;if(($_GET['empresa']??'todas')!=='todas'){$empresa=filter_var($_GET['empresa'],FILTER_VALIDATE_INT);if(!$empresa||!in_array($empresa,array_map('intval',array_column($emp,'id')),true))throw new DomainException('Empresa inválida.');}
+        $p=\Fulcrum\Modulos\Financeiro\Servicos\ConsultasFinanceiras::parcelas($c,$u,$o,$n,$pg,$anexos,$empresa);$mais=count($p)>50;$p=array_slice($p,0,50);
+        pagina($n==='RECEITA'?'Contas a receber':'Contas a pagar',\Fulcrum\Modulos\Financeiro\Visoes\Financeiro::renderizar($db,$emp,$ed,$p,$n,$pg,$mais,$anexos,$empresa));
     }catch(DomainException $e){http_response_code(403);pagina('Acesso negado','<a href="/">Voltar</a>');}
     catch(Throwable $e){error_log('[Fulcrum] Falha financeira');http_response_code(503);pagina('Serviço indisponível','<a href="/">Voltar</a>');}
 });
