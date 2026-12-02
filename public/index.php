@@ -74,11 +74,20 @@ function pagina(string $titulo,string $conteudo): void {
     $usuario = htmlspecialchars((string)($_SESSION['usuario_nome'] ?? ''), ENT_QUOTES, 'UTF-8');
     $barra = Autenticacao::autenticado() ? '<span class="breadcrumb"> - Início / '.htmlspecialchars($titulo,ENT_QUOTES,'UTF-8').'</span>' : '';
     $logado=Autenticacao::autenticado();
-    $nomeOrg='';
-    if($logado&&!empty($_SESSION['organizacao_id'])){
-        try{foreach(GerenciadorOrganizacoes::listar(BancoDados::central(),(int)$_SESSION['usuario_id']) as $o){if((int)$o['id']===(int)$_SESSION['organizacao_id']){$nomeOrg=htmlspecialchars($o['nome'],ENT_QUOTES,'UTF-8');break;}}}catch(Throwable $e){error_log('[Fulcrum] Falha ao consultar identificação da organização');}
-    }
-    $menu=$logado?'<aside class="lateral" id="menu-lateral"><a class="marca" href="/" aria-label="Fulcrum"><span class="marca-completa">FULCRUM</span><span class="marca-curta" aria-hidden="true">F</span></a><nav>'.\Fulcrum\Nucleo\Menu::renderizar().'<div class="menu-rodape"><a href="/minha-conta" class="menu-usuario" title="'.$usuario.'" aria-label="Usuário conectado: '.$usuario.'"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="9" r="3"/><path d="M5 19a7 7 0 0114 0"/></svg><span class="menu-usuario-nome">'.$usuario.'</span></a><small>'.($nomeOrg!==''?$nomeOrg:'GESTÃO EMPRESARIAL').'</small></div><form class="menu-sair" method="post" action="/sair"><input type="hidden" name="csrf" value="'.ProtecaoCsrf::token().'"><button type="submit" title="Sair" aria-label="Sair"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 17l5-5-5-5m5 5H3m11-9h6v18h-6"/></svg><span class="menu-texto">Sair</span></button></form></nav></aside>':'';
+    $contexto='';
+    if($logado)try{
+        $central=BancoDados::central();$uid=(int)$_SESSION['usuario_id'];$orgs=GerenciadorOrganizacoes::listar($central,$uid);
+        $org=(int)($_SESSION['organizacao_id']??0);$nomes=array_column($orgs,'nome','id');$esc=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
+        $csrf=$esc(ProtecaoCsrf::token());$emp=[];$sel=[];
+        if(isset($nomes[$org])){$db=ContextoEmpresa::banco($central,$uid,$org);$emp=ContextoEmpresa::listar($db,$uid);$sel=ContextoEmpresa::atuais($db,$uid);}
+        $contexto='<button type="button" class="menu-contexto" data-janela="contexto-empresarial" aria-haspopup="dialog">'.$esc($nomes[$org]??'Selecionar organização').'<small>'.count($sel).' empresa(s) selecionada(s)</small></button><dialog id="contexto-empresarial" class="janela-sobreposta" aria-labelledby="contexto-titulo"><header class="janela-sobreposta-cabecalho"><h3 id="contexto-titulo">Contexto empresarial</h3><button type="button" class="janela-fechar" aria-label="Fechar">×</button></header><section class="janela-sobreposta-corpo">';
+        if(count($orgs)>1||!isset($nomes[$org])){$contexto.='<form method="post" action="/organizacao/selecionar"><input type="hidden" name="csrf" value="'.$csrf.'"><label>Organização<select name="organizacao_id" required><option value="">Selecione</option>';foreach($orgs as $x)$contexto.='<option value="'.(int)$x['id'].'"'.((int)$x['id']===$org?' selected':'').'>'.$esc($x['nome']).'</option>';$contexto.='</select></label><button>Selecionar organização</button></form>';}
+        else $contexto.='<p>'.$esc($nomes[$org]).'</p>';
+        if($emp){$contexto.='<form id="selecao-empresas" method="post" action="/empresas/selecionar"><input type="hidden" name="csrf" value="'.$csrf.'">';foreach($emp as $x){$id=(int)$x['id'];$contexto.='<label class="empresa"><input type="checkbox" name="empresas[]" value="'.$id.'"'.(in_array($id,$sel,true)?' checked':'').'> '.$esc($x['nome']).'</label>';}$contexto.='<div class="acoes-selecao"><button type="button" id="selecionar-todas">Marcar todas</button><button type="button" id="limpar-selecao">Limpar</button></div><button>Aplicar seleção</button></form>';}
+        else $contexto.='<p>Nenhuma empresa autorizada no contexto atual.</p>';
+        $contexto.='</section></dialog>';
+    }catch(Throwable $e){\Fulcrum\Nucleo\Incidentes::registrar('menu.contexto',$e);}
+    $menu=$logado?'<aside class="lateral" id="menu-lateral"><a class="marca" href="/" aria-label="Fulcrum"><span class="marca-completa">FULCRUM</span><span class="marca-curta" aria-hidden="true">F</span></a><nav>'.\Fulcrum\Nucleo\Menu::renderizar().'<div class="menu-rodape"><a href="/minha-conta" class="menu-usuario" title="'.$usuario.'" aria-label="Usuário conectado: '.$usuario.'"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="9" r="3"/><path d="M5 19a7 7 0 0114 0"/></svg><span class="menu-usuario-nome">'.$usuario.'</span></a>'.$contexto.'</div><form class="menu-sair" method="post" action="/sair"><input type="hidden" name="csrf" value="'.ProtecaoCsrf::token().'"><button type="submit" title="Sair" aria-label="Sair"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 17l5-5-5-5m5 5H3m11-9h6v18h-6"/></svg><span class="menu-texto">Sair</span></button></form></nav></aside>':'';
     echo '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fulcrum</title><link rel="icon" type="image/svg+xml" href="'.recurso('/assets/favicon.svg').'"><link rel="stylesheet" href="'.recurso('/assets/css/estilo.css').'"></head><body class="'.($logado?'aplicacao':'acesso').'">'.$menu.($logado?'<button type="button" id="alternar-menu" class="alternar-menu" aria-controls="menu-lateral" aria-expanded="true" aria-label="Recolher menu" title="Recolher menu"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>':'').'<main class="'.($logado?'conteudo':'cartao').'">'.'<header><h1>FULCRUM</h1><p class="subtitulo">ERP SaaS · Gestão empresarial'.$barra.'</p></header><div class="ui-titulo-pagina"><h2>'.
     htmlspecialchars($titulo,ENT_QUOTES,'UTF-8').'</h2>'.\Fulcrum\Nucleo\Ajuda::renderizar($titulo).'</div>'.$conteudo.'</main><script src="'.recurso('/assets/js/interface.js').'" defer></script></body></html>';
 }
@@ -127,29 +136,16 @@ $r->adicionar('GET','/',static function():void{
     if(!Autenticacao::autenticado())ir('/login');
     try{
         $lista=GerenciadorOrganizacoes::listar(BancoDados::central(),(int)$_SESSION['usuario_id']);
-        $opcoes='<option value="" disabled>Selecione uma organização</option>';
-        $ids=array_map('intval',array_column($lista,'id'));
-        $atual=(int)($_SESSION['organizacao_id']??0);
+        $ids=array_map('intval',array_column($lista,'id'));$atual=(int)($_SESSION['organizacao_id']??0);$selecionadas=[];
         if(!in_array($atual,$ids,true)){unset($_SESSION['organizacao_id'],$_SESSION['empresas_ids']);$atual=0;}
-        if(!$atual && count($ids)===1){GerenciadorOrganizacoes::selecionar(BancoDados::central(),(int)$_SESSION['usuario_id'],$ids[0]);$atual=$ids[0];}
-        $empresas='';
-        if($atual){
-            $banco=ContextoEmpresa::banco(BancoDados::central(),(int)$_SESSION['usuario_id'],$atual);
-            $permitidas=ContextoEmpresa::listar($banco,(int)$_SESSION['usuario_id']);
-            $selecionadas=ContextoEmpresa::atuais($banco,(int)$_SESSION['usuario_id']);
-            if(!$selecionadas && count($permitidas)===1){ContextoEmpresa::selecionar($banco,(int)$_SESSION['usuario_id'],[$permitidas[0]['id']]);$selecionadas=[(int)$permitidas[0]['id']];}
-            $empresas='<h2>Empresas em visualização</h2><form id="selecao-empresas" method="post" action="/empresas/selecionar"><input type="hidden" name="csrf" value="'.ProtecaoCsrf::token().'">';
-            foreach($permitidas as $e){$id=(int)$e['id'];$empresas.='<label class="empresa"><input type="checkbox" name="empresas[]" value="'.$id.'" '.(in_array($id,$selecionadas,true)?'checked':'').'> '.htmlspecialchars($e['nome'],ENT_QUOTES,'UTF-8').'</label>';}
-            $empresas.=$permitidas?'<div class="acoes-selecao"><button type="button" id="selecionar-todas">Marcar todas</button><button type="button" id="limpar-selecao">Limpar</button></div><button>Aplicar seleção</button></form>':'<p>Nenhuma empresa autorizada.</p></form>';
-            $empresas.='<p>Empresas selecionadas: '.count($selecionadas).'</p>';
-        }
-        foreach($lista as $org){$opcoes.='<option value="'.(int)$org['id'].'" '.((int)$org['id']===$atual?'selected':'').'>'.htmlspecialchars($org['nome'],ENT_QUOTES,'UTF-8').'</option>';}
+        if(!$atual&&count($ids)===1){GerenciadorOrganizacoes::selecionar(BancoDados::central(),(int)$_SESSION['usuario_id'],$ids[0]);$atual=$ids[0];}
+        if($atual){$banco=ContextoEmpresa::banco(BancoDados::central(),(int)$_SESSION['usuario_id'],$atual);$permitidas=ContextoEmpresa::listar($banco,(int)$_SESSION['usuario_id']);$selecionadas=ContextoEmpresa::atuais($banco,(int)$_SESSION['usuario_id']);if(!$selecionadas&&count($permitidas)===1){ContextoEmpresa::selecionar($banco,(int)$_SESSION['usuario_id'],[$permitidas[0]['id']]);$selecionadas=[(int)$permitidas[0]['id']];}}
         $painel='';
         if($atual&&$selecionadas){
             try{$painel=\Fulcrum\Modulos\Financeiro\Visoes\Painel::renderizar(\Fulcrum\Modulos\Financeiro\Servicos\Painel::consultar(BancoDados::central(),(int)$_SESSION['usuario_id'],$atual));}
             catch(Throwable $x){error_log('[Fulcrum] Falha no dashboard');$painel='<p>Indicadores temporariamente indisponíveis.</p>';}
         }
-        pagina('Visão geral',$painel.'<details class="painel" open><summary>Organização e empresas</summary><form method="post" action="/organizacao/selecionar"><input type="hidden" name="csrf" value="'.ProtecaoCsrf::token().'"><label>Organização<select name="organizacao_id">'.$opcoes.'</select></label><button>Selecionar organização</button></form><p>Organização atual: '.htmlspecialchars((string)(array_column($lista,'nome','id')[$atual]??'Nenhuma'),ENT_QUOTES,'UTF-8').'</p>'.$empresas.'</details>');
+        pagina('Visão geral',$painel?:'<p>Selecione a organização e as empresas no menu lateral para consultar os indicadores.</p>');
     }catch(Throwable $e){\Fulcrum\Nucleo\Incidentes::registrar('painel.organizacoes',$e);http_response_code(503);pagina('Serviço indisponível','<p>Falha ao carregar organizações.</p>');}
 });
 $r->adicionar('POST','/organizacao/selecionar',static function():void{
