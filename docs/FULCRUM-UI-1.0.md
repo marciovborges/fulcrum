@@ -20,6 +20,18 @@
 - Paginação deve preservar critérios e ordenação estável; a mensagem de filtro aplicado é informativa, não uma confirmação de autorização.
 - Produção não possui implementação nesta branch e não integra a homologação visual das telas existentes.
 
+## Regras complementares de navegação e consultas
+- Listagens operacionais devem pesquisar no banco de dados, com paginação e contagem total quando aplicável. Não usar LIMIT fixo como teto de registros acessíveis. Consultas auxiliares e agregações podem ter limites justificados.
+- Adotar 50 registros por página como padrão de referência, com ordenação determinística e preservação dos filtros. Exibir mensagem de ausência de registros dentro da tabela.
+- Evitar atalhos redundantes para funcionalidades já presentes no menu lateral. Inclusões devem partir da listagem, não de submenus próprios.
+- Transferências financeiras possuem consulta própria; não representam receita ou despesa.
+- Usuários, Modelos de perfis e Auditoria administrativa possuem acessos distintos, condicionados à autorização administrativa.
+- Relatórios devem reunir filtros, limpeza, exportação e impressão em barra compacta. Exportações devem respeitar os mesmos critérios e permissões da consulta.
+- O contexto global de organização e empresas fica no menu lateral. Filtros locais não alteram esse contexto.
+- A Visão geral apresenta indicadores financeiros e operacionais conforme permissões específicas. Não exibir dados de empresas fora do contexto autorizado; registrar falhas de módulos sem revelar detalhes internos.
+- Indicadores de vendas usam vendas finalizadas no período de emissão; contratos próximos do término usam horizonte de 30 dias. Estoque mínimo considera saldo agregado por produto e empresa.
+- Incidentes devem registrar referência, classe, arquivo, linha e códigos de banco quando disponíveis, sem mensagens SQL, credenciais ou dados pessoais.
+
 ## Homologação antes da publicação
 - [ ] CI aprovada no commit candidato.
 - [ ] Conferir navegação e seleção ativa em todos os menus.
