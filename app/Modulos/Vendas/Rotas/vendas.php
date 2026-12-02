@@ -31,9 +31,9 @@ $r->adicionar('GET','/vendas',static function():void{
  if(!$v&&$modoPdv){
  $h.='<h3>Fulcrum PDV</h3>'.$form('criar_pdv').'<input type="hidden" name="chave" value="'.bin2hex(random_bytes(32)).'"><button>Nova venda PDV sem identificação</button></form><p><a href="/vendas?empresa='.$e.'">Consultar vendas e configurações</a></p>';
  }elseif(!$v){
- $h.='<div class="ui-cadastro">';
+ $h.='<div class="ui-cadastro"><div class="ui-acoes">'.($secao==='consulta'?'<button type="button" class="ui-acao ui-novo" data-ui-painel aria-controls="venda-nova" aria-expanded="false">+ Nova venda</button>':'').'<button type="button" class="ui-acao" data-ui-painel aria-controls="vendas-filtro" aria-expanded="false">Filtrar</button><button type="button" class="ui-acao" data-ui-limpar aria-controls="vendas-busca">Limpar filtros</button></div>';
  if($secao==='consulta'){
- $h.='<div class="ui-acoes"><button type="button" class="ui-acao ui-novo" data-ui-painel aria-controls="venda-nova" aria-expanded="false">+ Nova venda</button></div><section id="venda-nova" class="ui-painel" data-ui-aberto="'.(isset($_GET['cliente_busca'])?'true':'false').'">';
+ $h.='<section id="venda-nova" class="ui-painel" data-ui-aberto="'.(isset($_GET['cliente_busca'])?'true':'false').'">';
  $buscaCliente=$_GET['cliente_busca']??'';if(!is_string($buscaCliente)||mb_strlen($buscaCliente)>180)throw new DomainException('Pesquisa inválida.');
  $h.='<form method="get"><input type="hidden" name="empresa" value="'.$e.'"><label>Pesquisar cliente<input name="cliente_busca" maxlength="180" value="'.$esc($buscaCliente).'"></label><button>Pesquisar</button></form>';
  $h.=$form('criar').'<input type="hidden" name="chave" value="'.bin2hex(random_bytes(32)).'">'.$seletor('cliente','Cliente','SELECT id,nome FROM pessoas WHERE empresa_id=? AND ativa=1 AND cliente=1 AND (LOCATE(?,nome)>0 OR ?=1) ORDER BY nome,id LIMIT 100',[$e,$buscaCliente,(int)($buscaCliente==='')]).'<button>Nova venda a prazo</button></form>';
@@ -46,7 +46,7 @@ $r->adicionar('GET','/vendas',static function():void{
  }
  }
  $situacoes=match($secao){'realizadas'=>['FINALIZADA'],'rascunhos'=>['RASCUNHO'],'canceladas'=>['CANCELADA'],default=>['RASCUNHO','FINALIZADA','CANCELADA']};
- $h.='<div class="ui-acoes"><button type="button" class="ui-acao" data-ui-painel aria-controls="vendas-filtro" aria-expanded="false">Filtrar</button><button type="button" class="ui-acao" data-ui-limpar aria-controls="vendas-busca">Limpar filtros</button></div><section id="vendas-filtro" class="ui-painel"><label>Pesquisar nesta listagem<input id="vendas-busca" type="search" data-ui-busca aria-controls="vendas-lista"></label></section><div id="vendas-lista" class="ui-listagem"><table><thead><tr><th>Venda</th><th>Cliente</th><th>Situação</th><th>Ações</th></tr></thead><tbody>';
+ $h.='<section id="vendas-filtro" class="ui-painel"><label>Pesquisar nesta listagem<input id="vendas-busca" type="search" data-ui-busca aria-controls="vendas-lista"></label></section><div id="vendas-lista" class="ui-listagem"><table><thead><tr><th>Venda</th><th>Cliente</th><th>Situação</th><th>Ações</th></tr></thead><tbody>';
  foreach($situacoes as $situacao)foreach(Rascunhos::listar($c,$u,$o,$e,$situacao) as $x)$h.='<tr><td>'.(int)$x['id'].'</td><td>'.$esc($x['cliente']??'Sem cliente').'</td><td>'.$esc($situacao).'</td><td><a href="/vendas?empresa='.$e.'&amp;secao='.$esc($secao).'&amp;venda='.(int)$x['id'].'">Consultar</a></td></tr>';
  $h.='</tbody></table></div></div>';
  }else{
