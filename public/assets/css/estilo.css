@@ -176,3 +176,11 @@ dialog.janela-sobreposta::backdrop{background:rgba(15,28,42,.62);}
 .conteudo .ui-titulo-pagina .ajuda-abrir{display:grid;place-items:center;width:2rem;min-width:2rem;height:2rem;padding:0;line-height:1;flex:none}
 @media(max-width:480px){.ui-cadastro .ui-acoes{gap:6px}.ui-cadastro .ui-acao{padding:8px 10px}.conteudo .ui-titulo-pagina{gap:8px}}
 @media print{.ui-cadastro .ui-acoes,.ui-cadastro .ui-painel[hidden]{display:none!important}}
+
+/* Filtros compactos: adesão explícita, sem afetar formulários de cadastro. */
+.ui-cadastro .ui-filtros{padding:10px 12px;font-size:.875rem}
+.ui-cadastro .ui-filtros form{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;max-width:none;margin:0}
+.ui-cadastro .ui-filtros label{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0;font-size:inherit;font-weight:500;min-width:0}
+.ui-cadastro .ui-filtros select,.ui-cadastro .ui-filtros input:not([type=hidden]){width:auto;max-width:100%;min-height:36px;margin:0;padding:7px 10px;font:inherit;border-radius:6px}
+.ui-cadastro .ui-filtros .ui-acao{min-height:36px;padding:7px 12px;font:inherit}
+@media(max-width:480px){.ui-cadastro .ui-filtros label{max-width:100%}.ui-cadastro .ui-filtros select{min-width:0}}
