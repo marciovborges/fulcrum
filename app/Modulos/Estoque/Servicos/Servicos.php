@@ -21,8 +21,16 @@ final class Servicos {
         $db=self::contexto($central,$u,$org,$empresa,'comercial.editar');
         $termo=trim($termo);
         if($apos<0||!mb_check_encoding($termo,'UTF-8')||mb_strlen($termo)>180)throw new DomainException('Pesquisa inválida.');
-        $s=$db->prepare("SELECT id,nome,descricao,preco,grupo_id,codigo_interno,unidade_cobranca FROM estoque_servicos WHERE empresa_id=? AND ativo=1 AND id>? AND (LOCATE(?,nome)>0 OR LOCATE(?,codigo_interno)>0 OR ?='') ORDER BY id LIMIT 100");
-        $s->execute([$empresa,$apos,$termo,$termo,$termo]);
+        $sql="SELECT id,nome,descricao,preco,grupo_id,codigo_interno,unidade_cobranca FROM estoque_servicos WHERE empresa_id=? AND ativo=1 AND id>?";
+        $args=[$empresa,$apos];
+        // Pesquisa vazia não precisa de comparações textuais. Para pesquisa
+        // preenchida, normalizar ambos os operandos evita conflito de collation.
+        if($termo!==''){
+            $sql.=" AND (LOCATE(CONVERT(? USING utf8mb4) COLLATE utf8mb4_unicode_ci,CONVERT(nome USING utf8mb4) COLLATE utf8mb4_unicode_ci)>0 OR LOCATE(CONVERT(? USING utf8mb4) COLLATE utf8mb4_unicode_ci,CONVERT(codigo_interno USING utf8mb4) COLLATE utf8mb4_unicode_ci)>0)";
+            $args[]=$termo;$args[]=$termo;
+        }
+        $s=$db->prepare($sql." ORDER BY id LIMIT 100");
+        $s->execute($args);
         return $s->fetchAll(PDO::FETCH_ASSOC);
     }
     public static function obter(PDO $central,int $u,int $org,int $empresa,int $id): array {
