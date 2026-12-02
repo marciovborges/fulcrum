@@ -451,7 +451,8 @@ $r->adicionar('GET','/relatorios',static function():void{
  if(!Autenticacao::autenticado())ir('/login');
  try{
   $inicio=is_string($_GET['inicio']??null)?$_GET['inicio']:date('Y-m-01');$fim=is_string($_GET['fim']??null)?$_GET['fim']:date('Y-m-d');
-  $d=\Fulcrum\Modulos\Financeiro\Servicos\Relatorios::competencia(BancoDados::central(),(int)$_SESSION['usuario_id'],(int)($_SESSION['organizacao_id']??0),$inicio,$fim);
+  $filtro=$_GET['empresa']??'';if(!is_string($filtro))throw new DomainException('Empresa inválida.');$empresa=$filtro===''?null:filter_var($filtro,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);if($empresa===false)throw new DomainException('Empresa inválida.');
+  $d=\Fulcrum\Modulos\Financeiro\Servicos\Relatorios::competencia(BancoDados::central(),(int)$_SESSION['usuario_id'],(int)($_SESSION['organizacao_id']??0),$inicio,$fim,$empresa);
   if(($_GET['formato']??null)==='csv'){\Fulcrum\Modulos\Financeiro\Visoes\Relatorios::csv($d);return;}
   pagina('Resultado gerencial por competência',\Fulcrum\Modulos\Financeiro\Visoes\Relatorios::renderizar($d,$inicio,$fim));
  }catch(DomainException $e){http_response_code(400);pagina('Relatórios','<p>'.htmlspecialchars($e->getMessage(),ENT_QUOTES,'UTF-8').'</p><a href="/">Voltar</a>');}
