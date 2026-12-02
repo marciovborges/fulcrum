@@ -863,6 +863,27 @@ echo "Integracao comercial: OK\n";
  }finally{$central->prepare('DELETE FROM usuarios_organizacoes WHERE usuario_id=? AND organizacao_id=1')->execute([$operador]);}
  $nega(fn()=>$master::editar($central,99,2,99,'Master indevido','indevido@example.invalid'));
  $nega(fn()=>$master::listar($central,$operador,2));
+ $nega(fn()=>$master::paginar($central,$operador,2));
+ $nega(fn()=>$master::paginar($central,99,2,'','invalido'));
+ $p=$master::paginar($central,99,2,'operacional99@example.invalid','1',99);
+ conferir($p['total']===1&&$p['pagina']===1&&(int)$p['registros'][0]['id']===$operador,'Pesquisa global de usuario e ajuste de pagina');
+ conferir($master::paginar($central,99,2,'operacional99@example.invalid','0')['total']===0,'Filtro de usuario inativo');
+ conferir($master::paginar($central,99,2,'sem-correspondencia-xyz')['registros']===[],'Pesquisa vazia');
+ $db->beginTransaction();
+ try{
+  $ins=$db->prepare("INSERT INTO centros_custo(empresa_id,nome) VALUES(?,?)");
+  for($i=1;$i<=55;$i++)$ins->execute([1,sprintf('Paginacao CI %03d',$i)]);
+  $ins->execute([2,'Paginacao CI externa']);
+  $svc=\Fulcrum\Modulos\Financeiro\Servicos\CadastrosBasicos::class;
+  $empresas=[['id'=>1,'nome'=>'A']];
+  $p=$svc::paginar($db,'centros_custo',$empresas,['busca'=>'Paginacao CI','pagina'=>1]);
+  conferir($p['total']===55&&count($p['registros'])===50,'Paginacao sem teto e isolamento');
+  $p=$svc::paginar($db,'centros_custo',$empresas,['busca'=>'Paginacao CI','pagina'=>2]);
+  conferir($p['total']===55&&count($p['registros'])===5&&$p['registros'][0]['nome']==='Paginacao CI 051','Segunda pagina estavel');
+  $nega(fn()=>$svc::paginar($db,'centros_custo',$empresas,['empresa'=>'2']));
+ }finally{$db->rollBack();}
+ echo "Integracao de consultas paginadas OK\n";
+
  conferir(!$central->inTransaction(),'Sem transacao residual apos negativas');
 
  $master::alterarEstado($central,99,2,$operador,false);
