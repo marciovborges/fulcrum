@@ -152,40 +152,42 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
 
  pagina($titulos[$secao],$h);return;}
  $campos=static function(array $v)use($db,$e,$esc):string{
- $h='';
+ $h='';$camposHtml=[];
  foreach(['pessoa_id'=>['Cliente','pessoas','ativa=1 AND cliente=1'],'categoria_id'=>['Categoria de receita','categorias_financeiras',"ativa=1 AND natureza='RECEITA'"],'centro_custo_id'=>['Centro de custo','centros_custo','ativo=1']] as $k=>[$label,$tab,$where]){
  $q=$db->prepare("SELECT id,nome FROM $tab WHERE empresa_id=? AND (($where) OR id=?) ORDER BY nome");$q->execute([$e,(int)($v[$k]??0)]);
- $h.='<label>'.$label.'<select name="'.$k.'"'.($k==='centro_custo_id'?'':' required').'><option value="">Selecione</option>';
+ $h='<label>'.$label.'<select name="'.$k.'"'.($k==='centro_custo_id'?'':' required').'><option value="">Selecione</option>';
  foreach($q->fetchAll(PDO::FETCH_ASSOC) as $x)$h.='<option value="'.(int)$x['id'].'"'.((int)$x['id']===(int)($v[$k]??0)?' selected':'').'>'.$esc($x['nome']).'</option>';
- $h.='</select></label>';
+ $h.='</select></label>';$camposHtml[$k]=$h;
  }
  foreach(['numero'=>['Número','text',80],'descricao'=>['Descrição','text',180],'inicio'=>['Início','date',0],'termino'=>['Término (opcional)','date',0],'primeira_competencia'=>['Primeira competência (dia 01)','date',0],'dia_geracao'=>['Dia de geração','number',0],'dia_vencimento'=>['Dia de vencimento','number',0]] as $k=>[$label,$tipo,$max]){
- $h.='<label>'.$label.'<input name="'.$k.'" type="'.$tipo.'" value="'.$esc($v[$k]??'').'"'.($max?' maxlength="'.$max.'"':'').($tipo==='number'?' min="1" max="31"':'').($k==='termino'?'':' required').(isset($v['id'])&&in_array($k,['termino','primeira_competencia'],true)?' readonly':'').'></label>';
+ $camposHtml[$k]='<label>'.$label.'<input name="'.$k.'" type="'.$tipo.'" value="'.$esc($v[$k]??'').'"'.($max?' maxlength="'.$max.'"':'').($tipo==='number'?' min="1" max="31"':'').($k==='termino'?'':' required').(isset($v['id'])&&in_array($k,['termino','primeira_competencia'],true)?' readonly':'').'></label>';
  }
- $h.='<label>Mês de cobrança<select name="mes_cobranca" required>';
+ $h='<label>Mês de cobrança<select name="mes_cobranca" required>';
  foreach(['PROPRIO'=>'Próprio mês','SEGUINTE'=>'Mês seguinte'] as $k=>$l)$h.='<option value="'.$k.'"'.(($v['mes_cobranca']??'PROPRIO')===$k?' selected':'').'>'.$l.'</option>';
- return $h.'</select></label><label><input type="checkbox" name="proporcional" value="1"'.(!empty($v['proporcional'])?' checked':'').'> Cobrança proporcional</label>';
+ $camposHtml['mes_cobranca']=$h.'</select></label>';
+ $camposHtml['proporcional']='<label><input type="checkbox" name="proporcional" value="1"'.(!empty($v['proporcional'])?' checked':'').'> Cobrança proporcional</label>';
+ return '<fieldset class="contrato-secao"><legend>1. Identificação do contrato</legend><div class="contrato-grade">'.$camposHtml['pessoa_id'].$camposHtml['numero'].$camposHtml['descricao'].$camposHtml['inicio'].$camposHtml['termino'].$camposHtml['primeira_competencia'].'</div></fieldset><fieldset class="contrato-secao"><legend>2. Configuração financeira</legend><div class="contrato-grade">'.$camposHtml['categoria_id'].$camposHtml['centro_custo_id'].$camposHtml['mes_cobranca'].$camposHtml['dia_geracao'].$camposHtml['dia_vencimento'].$camposHtml['proporcional'].'</div></fieldset>';
  };
- $anexo='<fieldset><legend>Documento opcional</legend><label>Tipo<select name="anexo_tipo" required>';
+ $anexo='<fieldset class="contrato-secao"><legend>4. Documentação (opcional)</legend><div class="contrato-grade"><label>Tipo<select name="anexo_tipo" required>';
  foreach(['CONTRATO'=>'Contrato','ADITIVO'=>'Aditivo','PROPOSTA'=>'Proposta','RENOVACAO'=>'Renovação','DISTRATO'=>'Distrato','OUTRO'=>'Outro'] as $k=>$l)$anexo.='<option value="'.$k.'">'.$l.'</option>';
- $anexo.='</select></label><label>Descrição<input name="anexo_descricao" maxlength="180"></label><label>Arquivo PDF/JPEG/PNG até 10 MiB<input type="file" name="arquivo" accept=".pdf,.jpg,.jpeg,.png"></label></fieldset>';
+ $anexo.='</select></label><label>Descrição<input name="anexo_descricao" maxlength="180"></label><label>Arquivo PDF/JPEG/PNG até 10 MiB<input type="file" name="arquivo" accept=".pdf,.jpg,.jpeg,.png"></label></div></fieldset>';
  if($secao==='novo'){
  $itensHtml='';
  if($editar&&\Fulcrum\Nucleo\Ambiente::obter('ESTOQUE_HABILITADO','false')==='true'){
  $termoServico=$_GET['busca_servico']??'';
  if(!is_string($termoServico))throw new DomainException('Pesquisa inválida.');
  $catalogo=\Fulcrum\Modulos\Estoque\Servicos\Servicos::pesquisarParaContrato($c,$u,$o,$e,$termoServico);
- $h.='<form method="get"><input type="hidden" name="secao" value="novo"><input type="hidden" name="empresa" value="'.$e.'"><label>Pesquisar catálogo antes de preencher o contrato<input name="busca_servico" maxlength="180" value="'.$esc($termoServico).'"></label><button>Pesquisar serviços</button><p>Até 100 resultados. Refine a pesquisa pelo nome ou código interno. A pesquisa recarrega o formulário.</p></form>';
- $itensHtml='<fieldset data-catalogo-contrato="'.$e.'"><legend>Serviços contratados (opcional)</legend><label>Pesquisar sem recarregar<input type="search" class="busca-catalogo-contrato" maxlength="180"></label><button type="button" class="pesquisar-catalogo-contrato">Pesquisar</button><p class="estado-catalogo-contrato" role="status"></p><p>Selecione os serviços e informe os valores negociados. Quando houver itens, a mensalidade será calculada pelo servidor.</p>';
+
+ $itensHtml='<fieldset class="contrato-secao" data-catalogo-contrato="'.$e.'"><legend>Serviços contratados (opcional)</legend><label>Pesquisar serviço por nome ou código<input type="search" class="busca-catalogo-contrato" maxlength="180"></label><button type="button" class="pesquisar-catalogo-contrato">Pesquisar</button><p class="estado-catalogo-contrato" role="status"></p><p>Selecione os serviços e informe os valores negociados. Quando houver itens, a mensalidade será calculada pelo servidor.</p>';
  for($n=0;$n<10;$n++){
  $prefixo='linhas_servicos['.$n.']';
- $itensHtml.='<div><label>Serviço '.($n+1).'<select name="'.$prefixo.'[servico_id]"><option value="">Não utilizar</option>';
+ $itensHtml.='<div class="contrato-item"><label>Serviço '.($n+1).'<select name="'.$prefixo.'[servico_id]"><option value="">Não utilizar</option>';
  foreach($catalogo as $servico)$itensHtml.='<option value="'.(int)$servico['id'].'">'.$esc(($servico['codigo_interno']??'').' '.$servico['nome'].' / '.$servico['unidade_cobranca']).' — R$ '.$esc($servico['preco']).'</option>';
  $itensHtml.='</select></label><label>Quantidade<input type="number" min="0.0001" step="0.0001" name="'.$prefixo.'[quantidade]" value="1"></label><label>Preço negociado (vazio: catálogo)<input type="number" min="0" step="0.01" name="'.$prefixo.'[preco]"></label><label>Desconto<input type="number" min="0" step="0.01" name="'.$prefixo.'[desconto]" value="0"></label></div>';
  }
  $itensHtml.='<label>Acréscimo global (R$)<input name="acrescimo_global" type="number" min="0" step="0.01" value="0"></label><label>Acréscimo percentual (%) — alternativo<input name="acrescimo_percentual" type="number" min="0" max="100" step="0.01"></label><label>Desconto global (R$)<input name="desconto_global" type="number" min="0" step="0.01" value="0"></label><label>Desconto percentual (%) — alternativo<input name="desconto_percentual" type="number" min="0" max="100" step="0.01"></label><p>Para cada ajuste, informe valor em reais ou percentual sobre o subtotal, não ambos.</p></fieldset>';
  }
- if($editar)$h.='<details open class="painel"><summary>Novo contrato</summary>'.$form('salvar').$campos(['dia_geracao'=>1,'dia_vencimento'=>10]).'<label>Mensalidade fixa (quando não houver serviços)<input name="valor" type="number" min="0.01" step="0.01"></label>'.$itensHtml.$anexo.'<button>Salvar contrato</button></form></details>';
+ if($editar)$h.='<div class="ui-cadastro contrato-formulario">'.$form('salvar').$campos(['dia_geracao'=>1,'dia_vencimento'=>10]).'<fieldset class="contrato-secao"><legend>3. Serviços e valores</legend><label>Mensalidade fixa (quando não houver serviços)<input name="valor" type="number" min="0.01" step="0.01"></label>'.$itensHtml.'</fieldset>'.$anexo.'<div class="ui-acoes contrato-acoes"><a class="ui-acao" href="/comercial/contratos?secao=consulta">Cancelar</a><button class="ui-acao ui-novo">Salvar contrato</button></div></form></div>';
  else $h.='<p>Sem autorização para cadastrar contratos nesta empresa.</p>';
  pagina($titulos[$secao],$h);return;}
  $pagina=filter_var($_GET['pagina']??1,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>100000]]);
