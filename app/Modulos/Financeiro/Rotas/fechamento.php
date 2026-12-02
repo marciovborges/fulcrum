@@ -25,7 +25,7 @@ $r->adicionar('GET','/financeiro/fechamento',static function():void{
  fclose($f);exit;
  }
  $esc=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
- $h='<div class="ui-cadastro"><div class="ui-acoes"><button type="button" class="ui-acao" data-ui-painel aria-controls="fech-filtros" aria-expanded="false">Filtrar</button><a class="ui-acao" href="/financeiro/fechamento?empresa='.$e.'">Limpar filtros</a></div><section id="fech-filtros" class="ui-painel" data-ui-aberto="true"><form method="get"><label>Empresa<select name="empresa">';
+ $h='<div class="ui-cadastro"><div class="ui-acoes"><button type="button" class="ui-acao" data-ui-painel aria-controls="fech-filtros" aria-expanded="false">Filtrar</button><a class="ui-acao" href="/financeiro/fechamento?empresa='.$e.'">Limpar filtros</a></div><section id="fech-filtros" class="ui-painel ui-filtros" data-ui-aberto="true"><form method="get"><label>Empresa<select name="empresa">';
  foreach($emp as $x)$h.='<option value="'.(int)$x['id'].'"'.((int)$x['id']===$e?' selected':'').'>'.$esc($x['nome']).'</option>';
  $h.='</select></label><label>Competência<input type="month" name="mes" value="'.$esc($mes).'" required></label><button>Consultar</button></form></section>';
  $h.='<div class="painel"><p>Títulos: '.count($d['linhas']).' | Total: R$ '.$esc($d['total']).' | Sem anexos: '.$d['sem'].' | Sem nota fiscal identificada: '.$d['fiscal'].' | Baixas sem comprovante específico: '.$d['baixas'].'</p><p>Indicadores de revisão, não certificação contábil.</p><a href="/financeiro/fechamento?empresa='.$e.'&amp;mes='.$esc($mes).'&amp;formato=csv">Exportar CSV</a> | <a href="/financeiro/fechamento?empresa='.$e.'&amp;mes='.$esc($mes).'&amp;formato=zip">Baixar pacote ZIP</a></div>';
