@@ -11,10 +11,11 @@ $r->adicionar('GET','/cadastros/usuarios',static function():void{
   $lista=UsuariosMaster::listar($c,$u,$o,$apos);$lim=LimitesUsuarios::consultar($c,$o);
   $e=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
   $csrf=$e(\Fulcrum\Nucleo\ProtecaoCsrf::token());
-  $h='<section class="painel"><h2>Plano '.$e($lim['plano']).'</h2><p>Usuários utilizados: '.$lim['utilizados'].' de '.$lim['limite'].' — vagas disponíveis: '.$lim['disponiveis'].'</p></section>';
+  $h='<div class="ui-cadastro"><section class="painel"><h2>Plano '.$e($lim['plano']).'</h2><p>Usuários utilizados: '.$lim['utilizados'].' de '.$lim['limite'].' — vagas disponíveis: '.$lim['disponiveis'].'</p></section>';
   if(isset($_SESSION['usuarios_mensagem'])){$h.='<p role="status">'.$e($_SESSION['usuarios_mensagem']).'</p>';unset($_SESSION['usuarios_mensagem']);}
-  if($lim['disponiveis']>0)$h.='<section class="painel"><h2>Novo usuário</h2><form method="post" action="/cadastros/usuarios"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="acao" value="criar"><label>Nome<input name="nome" required maxlength="180"></label><label>E-mail<input name="email" type="email" required maxlength="190"></label><label>Senha inicial<input name="senha" type="password" required minlength="12" maxlength="72" autocomplete="new-password"></label><button>Cadastrar</button></form></section>';
-  $h.='<section class="painel"><h2>Usuários da organização</h2><div class="tabela-rolagem"><table><thead><tr><th>Nome</th><th>E-mail</th><th>Tipo</th><th>Situação</th><th>Ações</th></tr></thead><tbody>';
+  $h.='<div class="ui-acoes">'.($lim['disponiveis']>0?'<button type="button" class="ui-acao ui-novo" data-ui-painel aria-controls="usuario-novo" aria-expanded="false">+ Novo usuário</button>':'').'<button type="button" class="ui-acao" data-ui-painel aria-controls="usuario-filtros" aria-expanded="false">Filtrar</button><a class="ui-acao" href="/cadastros/usuarios">Limpar filtros</a></div><section id="usuario-filtros" class="ui-painel"><label>Pesquisar nesta página<input data-ui-busca aria-controls="usuario-lista"></label></section>';
+  if($lim['disponiveis']>0)$h.='<section id="usuario-novo" class="ui-painel"><h2>Novo usuário</h2><form method="post" action="/cadastros/usuarios"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="acao" value="criar"><label>Nome<input name="nome" required maxlength="180"></label><label>E-mail<input name="email" type="email" required maxlength="190"></label><label>Senha inicial<input name="senha" type="password" required minlength="12" maxlength="72" autocomplete="new-password"></label><button>Cadastrar</button><button type="button" class="ui-acao" data-ui-fechar>Cancelar</button></form></section>';
+  $h.='<section class="painel"><h2>Usuários da organização</h2><div id="usuario-lista" class="tabela-rolagem ui-listagem"><table><thead><tr><th>Nome</th><th>E-mail</th><th>Tipo</th><th>Situação</th><th>Ações</th></tr></thead><tbody>';
   foreach($lista as $v){
    $ativo=(bool)$v['ativo']&&(bool)$v['identidade_ativa'];$h.='<tr><td>'.$e($v['nome']).'</td><td>'.$e($v['email']).'</td><td>'.($v['administrador']?'Master':'Operacional').'</td><td>'.($ativo?'Ativo':'Inativo').'</td><td>';
    if(!$v['administrador']&&$v['identidade_ativa'])$h.='<form method="post" action="/cadastros/usuarios"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="acao" value="estado"><input type="hidden" name="id" value="'.(int)$v['id'].'"><input type="hidden" name="ativo" value="'.($ativo?'0':'1').'"><button'.(!$ativo&&$lim['disponiveis']===0?' disabled':'').'>'.($ativo?'Inativar':'Reativar').'</button></form>';
@@ -90,7 +91,7 @@ $r->adicionar('GET','/cadastros/usuarios',static function():void{
    }
    $h.='<button name="modo" value="individual">Salvar permissões</button><button name="modo" value="PERMITIR">Liberar todas</button><button name="modo" value="NEGAR">Bloquear todas</button><button name="modo" value="HERDAR">Restaurar perfil</button></form></section>';
   }
-  pagina('Usuários',$h);
+  pagina('Usuários',$h.'</div>');
  }catch(DomainException $x){http_response_code(403);pagina('Acesso indisponível','<p>'.htmlspecialchars($x->getMessage(),ENT_QUOTES,'UTF-8').'</p>');}catch(Throwable $x){http_response_code(503);pagina('Serviço indisponível','<p>Tente novamente.</p>');}
 });
 $r->adicionar('POST','/cadastros/usuarios',static function():void{
