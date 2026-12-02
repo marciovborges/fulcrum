@@ -68,8 +68,17 @@ $r->adicionar('GET','/estoque/consulta',static function():void{
  if(!$pagina)$h.='<tr><td colspan="'.(count($cols)+4).'">Nenhum registro encontrado.</td></tr>';
  $h.='</tbody></table></div>';
  if(count($rows)>50){$ultimo=end($pagina);$h.='<a href="'.$base.'&amp;'.$e(http_build_query(['empresa'=>$empresaFiltro,'apos'=>$ultimo['id'],'cursor_empresa'=>$ultimo['empresa_id'],'busca'=>$busca,'filtro'=>$filtro,'_ui_filtro'=>$_GET['_ui_filtro']??''])).'">Próxima página</a>';}
- if($sec==='posicao')foreach($emp as $x)$h.='<p><a href="'.$base.'&amp;empresa='.(int)$x['id'].'&amp;novo=1">Operações — '.$e($x['nome']).'</a></p>';
+ if($sec==='posicao')foreach($emp as $x)if(\Fulcrum\Nucleo\Permissoes::empresa($c,$u,$o,(int)$x['id'],'estoque.movimentar')||\Fulcrum\Nucleo\Permissoes::empresa($c,$u,$o,(int)$x['id'],'estoque.configurar'))$h.='<p><a href="'.$base.'&amp;empresa='.(int)$x['id'].'&amp;novo=1">Operações — '.$e($x['nome']).'</a></p>';
  pagina($titulos[$sec],$h.'</div>');return;
+ }
+ if(count($emp)>1&&!in_array($sec,['grupos','unidades'],true)&&(!isset($_GET['empresa'])||$_GET['empresa']==='todas')){
+ if(array_intersect(['editar','historico','fornecedores','valores','novo','editar_fornecedor'],array_keys($_GET)))throw new DomainException('Informe a empresa responsável pelo registro.');
+ $permitidas=[];try{[, $permitidas]=CadastrosBasicos::contexto($c,$u,$o,'estoque.movimentar');}catch(DomainException $ex){}
+ $permitidas=array_intersect(array_map('intval',array_column($emp,'id')),array_map('intval',array_column($permitidas,'id')));
+ if(!$permitidas)throw new DomainException('Sem empresa autorizada para movimentação.');
+ $h='<div class="ui-cadastro"><section class="ui-painel" data-ui-aberto="true"><form method="get"><input type="hidden" name="secao" value="'.$e($tela).'"><label>Empresa responsável<select name="empresa" required><option value="">Selecione</option>';
+ foreach($emp as $x)if(in_array((int)$x['id'],$permitidas,true))$h.='<option value="'.(int)$x['id'].'">'.$e($x['nome']).'</option>';
+ pagina($titulosOperacoes[$tela]??$titulos[$sec],$h.'</select></label><button>Continuar</button></form></section></div>');return;
  }
  $h='<div class="ui-cadastro"><form method="get"><input type="hidden" name="secao" value="'.$e($tela).'"><label>Empresa<select name="empresa">';
  foreach($emp as $x)$h.='<option value="'.(int)$x['id'].'"'.($id===(int)$x['id']?' selected':'').'>'.$e($x['nome']).'</option>';
