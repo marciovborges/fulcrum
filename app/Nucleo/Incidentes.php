@@ -22,6 +22,15 @@ final class Incidentes {
  public static function registrar(string $evento,?\Throwable $e=null):void {
   if(self::$id==='')self::$id=bin2hex(random_bytes(12));
   $dados=['utc'=>gmdate('c'),'referencia'=>self::$id,'evento'=>$evento,'classe'=>$e?get_class($e):null];
+  if($e!==null){
+   $dados['arquivo']=basename($e->getFile());
+   $dados['linha']=$e->getLine();
+   if($e instanceof \PDOException){
+    $estado=(string)$e->getCode();
+    if(preg_match('/^[A-Z0-9]{5}$/D',$estado))$dados['sqlstate']=$estado;
+    if(isset($e->errorInfo[1])&&is_numeric($e->errorInfo[1]))$dados['codigo_driver']=(int)$e->errorInfo[1];
+   }
+  }
   error_log('[Fulcrum] '.json_encode($dados,JSON_UNESCAPED_SLASHES|JSON_INVALID_UTF8_SUBSTITUTE));
  }
 }
