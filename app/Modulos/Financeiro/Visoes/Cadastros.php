@@ -6,17 +6,28 @@ use Fulcrum\Nucleo\ProtecaoCsrf;
 final class Cadastros {
     private static function e($v):string{return htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');}
     private static function oculto(string $n,$v):string{return '<input type="hidden" name="'.self::e($n).'" value="'.self::e($v).'">';}
-    public static function renderizar(array $listas,array $empresas,array $editaveis):string {
-        $html='<p>Cadastros das empresas selecionadas. Até 200 registros por categoria.</p>';
+    public static function renderizar(array $listas,array $empresas,array $editaveis,array $paginacao=[],array $filtros=[]):string {
+        $html='';
         $janelas='';$nomes=array_column($empresas,'nome','id');$ed=array_map('intval',array_column($editaveis,'id'));
         foreach(CadastrosBasicos::TIPOS as $tipo=>[$titulo,$estado,$campos]){
             if(!array_key_exists($tipo,$listas))continue;
             $baseUi='cad-ui-'.$tipo;
-            $html.='<section class="painel ui-cadastro"><h3>'.self::e($titulo).'</h3><div class="ui-acoes">';
+            $html.='<section class="painel ui-cadastro"><div class="ui-acoes">';
             if($editaveis)$html.='<button type="button" class="ui-acao ui-novo" data-ui-painel aria-controls="'.$baseUi.'-novo" aria-expanded="false">+ Novo registro</button>';
-            $html.='<button type="button" class="ui-acao" data-ui-painel aria-controls="'.$baseUi.'-filtro" aria-expanded="false">Filtrar</button><button type="button" class="ui-acao" data-ui-limpar aria-controls="'.$baseUi.'-busca">Limpar filtros</button></div>';
+            $html.='<button type="button" class="ui-acao" data-ui-painel aria-controls="'.$baseUi.'-filtro" aria-expanded="false">Filtrar</button><a class="ui-acao" href="/cadastros?tipo='.self::e($tipo).'">Limpar filtros</a></div>';
             if($editaveis)$html.='<section id="'.$baseUi.'-novo" class="ui-painel"><h3>Novo registro</h3>'.self::formulario($tipo,$campos,$editaveis,[]).'<button type="button" class="ui-acao" data-ui-fechar>Cancelar</button></section>';
-            $html.='<section id="'.$baseUi.'-filtro" class="ui-painel ui-filtros"><label>Pesquisar nesta listagem<input id="'.$baseUi.'-busca" type="search" data-ui-busca aria-controls="'.$baseUi.'-lista"></label></section><div id="'.$baseUi.'-lista" class="tabela-rolagem ui-listagem"><table><thead><tr><th>Empresa</th><th>Nome</th>'.($tipo==='pessoas'?'<th>Funcionário</th>':'').'<th>Situação</th><th>Ações</th></tr></thead><tbody>';
+            $html.='<section id="'.$baseUi.'-filtro" class="ui-painel ui-filtros"><form method="get" action="/cadastros">'.self::oculto('tipo',$tipo).'<label>Nome<input type="search" name="busca" maxlength="180" value="'.self::e($filtros['busca']??'').'"></label>';
+            if(count($empresas)>1){
+                $html.='<label>Empresa<select name="empresa"><option value="">Todas</option>';
+                foreach($empresas as $e)$html.='<option value="'.(int)$e['id'].'"'.((string)$e['id']===($filtros['empresa']??'')?' selected':'').'>'.self::e($e['nome']).'</option>';
+                $html.='</select></label>';
+            }
+            $html.='<label>Situação<select name="situacao">';
+            foreach([''=>'Todas','1'=>'Ativo','0'=>'Inativo'] as $v=>$l)$html.='<option value="'.$v.'"'.((string)$v===($filtros['situacao']??'')?' selected':'').'>'.$l.'</option>';
+            $html.='</select></label><button>Aplicar filtros</button></form></section>';
+            $p=$paginacao[$tipo]??null;
+            if($p){$inicio=$p['total']?($p['pagina']-1)*$p['limite']+1:0;$fim=$inicio?($inicio+count($listas[$tipo])-1):0;$html.='<p class="ui-listagem-info">Exibindo '.$inicio.'–'.$fim.' de '.$p['total'].' registros</p>';}
+            $html.='<div id="'.$baseUi.'-lista" class="tabela-rolagem ui-listagem"><table><thead><tr><th>Empresa</th><th>Nome</th>'.($tipo==='pessoas'?'<th>Funcionário</th>':'').'<th>Situação</th><th>Ações</th></tr></thead><tbody>';
             foreach($listas[$tipo]??[] as $r){
                 $html.='<tr><td>'.self::e($nomes[$r['empresa_id']]??'').'</td><td>'.self::e($r['nome']).'</td>'.($tipo==='pessoas'?'<td>'.(!empty($r['funcionario'])?'Funcionário':'Não').'</td>':'').'<td>'.($r[$estado]?'Ativo':'Inativo').'</td><td>';
                 if(in_array((int)$r['empresa_id'],$ed,true)){
@@ -29,7 +40,10 @@ final class Cadastros {
                 }
                 $html.='</td></tr>';
             }
-            $html.='</tbody></table></div></section>';
+            if(!$listas[$tipo])$html.='<tr><td colspan="'.($tipo==='pessoas'?5:4).'">Nenhum registro encontrado.</td></tr>';
+            $html.='</tbody></table></div>';
+            if($p){$ultima=max(1,(int)ceil($p['total']/$p['limite']));foreach([1=>'Primeira',$p['pagina']-1=>'Anterior',$p['pagina']+1=>'Próxima',$ultima=>'Última'] as $n=>$rotulo)if($n>=1&&$n<=$ultima&&$n!==$p['pagina'])$html.='<a class="ui-acao" href="/cadastros?'.self::e(http_build_query(array_merge($filtros,['tipo'=>$tipo,'pagina'=>$n]))).'">'.$rotulo.'</a> ';}
+            $html.='</section>';
         }return $html.$janelas;
     }
     private static function janela(string $id,string $titulo,string $corpo):string{
@@ -38,6 +52,7 @@ final class Cadastros {
     private static function formulario(string $tipo,array $campos,array $empresas,array $r):string{
         $h='<form method="post" action="/cadastros">'.self::oculto('csrf',ProtecaoCsrf::token()).self::oculto('tipo_cadastro',$tipo).self::oculto('id',$r['id']??0);
         if($r)$h.=self::oculto('empresa_id',$r['empresa_id']);
+        elseif(count($empresas)===1)$h.=self::oculto('empresa_id',$empresas[0]['id']);
         else{$h.='<label>Empresa<select name="empresa_id" required>';foreach($empresas as $e)$h.='<option value="'.self::e($e['id']).'">'.self::e($e['nome']).'</option>';$h.='</select></label>';}
         foreach($campos as $c){
             $v=$r[$c]??'';$h.='<label>'.self::e($c==='funcionario'?'Funcionário':ucfirst($c));
