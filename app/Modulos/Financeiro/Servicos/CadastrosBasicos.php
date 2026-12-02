@@ -28,6 +28,28 @@ final class CadastrosBasicos {
         $s=$db->prepare("SELECT id,empresa_id,$campos,$estado FROM $tipo WHERE empresa_id IN (".implode(',',array_fill(0,count($ids),'?')).") ORDER BY nome,id LIMIT 200");
         $s->execute($ids);return $s->fetchAll(PDO::FETCH_ASSOC);
     }
+    public static function paginar(PDO $db,string $tipo,array $empresas,array $filtros): array {
+        if(!isset(self::TIPOS[$tipo]))throw new DomainException('Cadastro inválido.');
+        $busca=$filtros['busca']??'';$situacao=$filtros['situacao']??'';$empresa=$filtros['empresa']??'';
+        $pagina=filter_var($filtros['pagina']??1,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>100000]]);
+        if($pagina===false||!is_string($busca)||!mb_check_encoding($busca,'UTF-8')||mb_strlen($busca)>180||!in_array($situacao,['','1','0'],true)||!is_string($empresa))throw new DomainException('Filtro inválido.');
+        $ids=array_map('intval',array_column($empresas,'id'));
+        if($empresa!==''){
+            $id=filter_var($empresa,FILTER_VALIDATE_INT);
+            if(!$id||!in_array($id,$ids,true))throw new DomainException('Empresa não autorizada.');
+            $ids=[$id];
+        }
+        if(!$ids)return ['registros'=>[],'total'=>0,'pagina'=>1,'limite'=>50];
+        $estado=self::TIPOS[$tipo][1];$campos=implode(',',self::TIPOS[$tipo][2]);
+        $where=' WHERE empresa_id IN ('.implode(',',array_fill(0,count($ids),'?')).')';$args=$ids;
+        if(trim($busca)!==''){$where.=' AND LOCATE(?,nome)>0';$args[]=trim($busca);}
+        if($situacao!==''){$where.=" AND $estado=?";$args[]=(int)$situacao;}
+        $s=$db->prepare("SELECT COUNT(*) FROM $tipo".$where);$s->execute($args);$total=(int)$s->fetchColumn();
+        $pagina=min($pagina,max(1,(int)ceil($total/50)));$offset=($pagina-1)*50;
+        $s=$db->prepare("SELECT id,empresa_id,$campos,$estado FROM $tipo".$where." ORDER BY nome,id,empresa_id LIMIT 50 OFFSET ".$offset);
+        $s->execute($args);
+        return ['registros'=>$s->fetchAll(PDO::FETCH_ASSOC),'total'=>$total,'pagina'=>$pagina,'limite'=>50];
+    }
     public static function salvar(PDO $central,int $u,int $org,array $dados): void {
         $tipo=$dados['tipo_cadastro']??null;
         if(!is_string($tipo)||!isset(self::TIPOS[$tipo]))throw new DomainException('Cadastro inválido.');
