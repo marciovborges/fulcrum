@@ -145,6 +145,11 @@ $r->adicionar('GET','/',static function():void{
             try{$painel=\Fulcrum\Modulos\Financeiro\Visoes\Painel::renderizar(\Fulcrum\Modulos\Financeiro\Servicos\Painel::consultar(BancoDados::central(),(int)$_SESSION['usuario_id'],$atual));}
             catch(Throwable $x){error_log('[Fulcrum] Falha no dashboard');$painel='<p>Indicadores temporariamente indisponíveis.</p>';}
         }
+        if($atual&&$selecionadas){
+            $blocos=\Fulcrum\Modulos\Financeiro\Servicos\Painel::operacionais(BancoDados::central(),(int)$_SESSION['usuario_id'],$atual);
+            $esc=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
+            if($blocos){$painel.='<h3>Indicadores operacionais</h3><div class="grade indicadores">';foreach($blocos as $b){$painel.='<section class="painel"><h3><a href="'.$esc($b['url']).'">'.$esc($b['titulo']).'</a></h3><dl>';foreach($b['dados'] as $n=>$v)$painel.='<dt>'.$esc($n).'</dt><dd>'.$esc($v).'</dd>';$painel.='</dl></section>';}$painel.='</div>';}
+        }
         pagina('Visão geral',$painel?:'<p>Selecione a organização e as empresas no menu lateral para consultar os indicadores.</p>');
     }catch(Throwable $e){\Fulcrum\Nucleo\Incidentes::registrar('painel.organizacoes',$e);http_response_code(503);pagina('Serviço indisponível','<p>Falha ao carregar organizações.</p>');}
 });
