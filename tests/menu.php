@@ -40,3 +40,11 @@ if(($g['Vendas']['PDV']??null)!=='/vendas?secao=pdv'||isset($g['Vendas']['Gestã
 foreach([[],['secao'=>'pdv']] as $query){$h=Menu::html($g,'/vendas',$query);if(substr_count($h,'aria-current="page"')!==1)throw new RuntimeException('Seleção de vendas ambígua');}
 if(isset(Menu::grupos(false,false,false,false)['Vendas']))throw new RuntimeException('Vendas sem autorização');
 echo "OK: menu PDV e seleção ativa\n";
+
+$g=Menu::grupos(false,false,false,false,false,false,false,true,false,false,false,true);
+foreach(['Ajustes de estoque'=>'ajustes','Inventários'=>'inventarios','Movimentações'=>'movimentacoes','Transferências'=>'transferencias'] as $rotulo=>$secao){
+ if(($g['Estoque'][$rotulo]??null)!=='/estoque/consulta?secao='.$secao)throw new RuntimeException('Operação de estoque ausente');
+ if(substr_count(Menu::html($g,'/estoque/consulta',['secao'=>$secao]),'aria-current="page"')!==1)throw new RuntimeException('Seleção de estoque ambígua');
+ if(isset(Menu::grupos(false,false,false,false,false,false,false,true)['Estoque'][$rotulo]))throw new RuntimeException('Operação sem autorização');
+}
+echo "OK: submenus operacionais de estoque\n";
