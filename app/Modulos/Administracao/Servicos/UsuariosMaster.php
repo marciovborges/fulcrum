@@ -27,6 +27,17 @@ final class UsuariosMaster {
   $s=$central->prepare('SELECT u.id,u.nome,u.email,u.ativo AS identidade_ativa,v.ativo,v.administrador FROM usuarios_organizacoes v JOIN usuarios u ON u.id=v.usuario_id WHERE v.organizacao_id=? AND u.id>? ORDER BY u.id LIMIT 100');
   $s->execute([$org,$apos]);return $s->fetchAll(PDO::FETCH_ASSOC);
  }
+ public static function paginar(PDO $central,int $master,int $org,string $busca='',string $situacao='',int $pagina=1):array {
+  if(!Permissoes::organizacao($central,$master,$org))throw new DomainException('Acesso negado.');
+  if(!mb_check_encoding($busca,'UTF-8')||mb_strlen($busca)>190||!in_array($situacao,['','1','0'],true)||$pagina<1||$pagina>100000)throw new DomainException('Filtro inválido.');
+  $sql=' FROM usuarios_organizacoes v JOIN usuarios u ON u.id=v.usuario_id WHERE v.organizacao_id=?';$args=[$org];
+  if(trim($busca)!==''){$sql.=' AND (LOCATE(?,u.nome)>0 OR LOCATE(?,u.email)>0)';$args[]=trim($busca);$args[]=trim($busca);}
+  if($situacao!=='')$sql.=$situacao==='1'?' AND v.ativo=1 AND u.ativo=1':' AND (v.ativo=0 OR u.ativo=0)';
+  $s=$central->prepare('SELECT COUNT(*)'.$sql);$s->execute($args);$total=(int)$s->fetchColumn();
+  $pagina=min($pagina,max(1,(int)ceil($total/50)));
+  $s=$central->prepare('SELECT u.id,u.nome,u.email,u.ativo AS identidade_ativa,v.ativo,v.administrador'.$sql.' ORDER BY u.nome,u.id LIMIT 50 OFFSET '.(($pagina-1)*50));$s->execute($args);
+  return ['registros'=>$s->fetchAll(PDO::FETCH_ASSOC),'total'=>$total,'pagina'=>$pagina,'limite'=>50];
+ }
  public static function alterarEstado(PDO $central,int $master,int $org,int $alvo,bool $ativo):void {
   if(!Permissoes::organizacao($central,$master,$org))throw new DomainException('Acesso negado.');
   $central->beginTransaction();
