@@ -162,9 +162,9 @@ dialog.janela-sobreposta::backdrop{background:rgba(15,28,42,.62);}
 @media(max-width:720px){.ui-cadastro .ui-acoes{align-items:stretch}.ui-cadastro .ui-painel{padding:12px}}
 
 /* Título e ajuda contextual na mesma linha, sem alterar os diálogos. */
-.conteudo .ui-titulo-pagina{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:20px 0 12px}
+.conteudo .ui-titulo-pagina{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;margin:20px 0 12px;width:100%;box-sizing:border-box}
 .conteudo .ui-titulo-pagina h2{margin:0;min-width:0;overflow-wrap:anywhere}
-.conteudo .ui-titulo-pagina .ajuda-contextual{margin:0;flex:0 0 auto}
+.conteudo .ui-titulo-pagina .ajuda-contextual{margin:0;justify-self:end;align-self:center;display:flex;align-items:center;width:auto}
 .conteudo .ui-titulo-pagina .ajuda-abrir{margin:0}
 .ui-cadastro .ui-listagem-info{font-size:.875rem;color:#475569;margin:8px 0}
 .ui-cadastro .rodape-financeiro{font-size:.875rem;margin:10px 0}
@@ -173,6 +173,6 @@ dialog.janela-sobreposta::backdrop{background:rgba(15,28,42,.62);}
 .ui-cadastro .ui-acoes{min-width:0}
 .ui-cadastro .ui-acao{box-sizing:border-box;overflow-wrap:anywhere;text-align:center}
 .ui-cadastro .ui-listagem{max-width:100%;min-width:0;overflow-x:auto}
-.conteudo .ui-titulo-pagina .ajuda-abrir{width:2rem;min-width:2rem;flex:none}
+.conteudo .ui-titulo-pagina .ajuda-abrir{display:grid;place-items:center;width:2rem;min-width:2rem;height:2rem;padding:0;line-height:1;flex:none}
 @media(max-width:480px){.ui-cadastro .ui-acoes{gap:6px}.ui-cadastro .ui-acao{padding:8px 10px}.conteudo .ui-titulo-pagina{gap:8px}}
 @media print{.ui-cadastro .ui-acoes,.ui-cadastro .ui-painel[hidden]{display:none!important}}
