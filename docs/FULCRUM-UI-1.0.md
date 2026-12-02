@@ -41,3 +41,13 @@
 - [ ] Validar PDV, operações de estoque, contratos e lançamentos financeiros.
 - [ ] Verificar escopo pendente de Produção e operações comerciais antes de declarar conclusão.
 - [ ] Publicar somente em homologação, com backup e identificação do commit; obter aprovação antes de produção.
+
+## Formulários complexos: referência Contratos
+- Utilizar página dedicada com seções de identificação, configuração financeira, serviços e documentação, sem repetir o título principal.
+- Distribuir campos em três colunas no desktop, duas em telas intermediárias e uma em telas estreitas.
+- Pesquisar serviços por nome ou código sem recarregar o formulário; preservar opções selecionadas e preços de referência.
+- Adicionar/remover linhas progressivamente, respeitando o limite de dez linhas da rota contratual. Sem JavaScript, manter campos disponíveis para preenchimento.
+- Permitir preço negociado, quantidade fracionária e desconto individual. Ajustes globais em reais ou percentual são mutuamente exclusivos por tipo; percentuais incidem sobre o subtotal após descontos individuais.
+- Exibir mensalidade estimada com aritmética inteira e arredondamento de metade para cima; recalcular e autorizar no servidor. Mensalidade fixa obrigatória quando não houver itens.
+- Manter upload opcional, tipos permitidos e validações existentes; não modificar documentos já armazenados.
+- Homologar pesquisa, remoção, limite de linhas, alternância de ajustes, valores inválidos, mensalidade fixa, upload, responsividade e isolamento empresarial. Testes estruturais não substituem execução no navegador.
