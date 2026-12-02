@@ -19,9 +19,9 @@ final class Financeiro {
     public static function renderizar(\PDO $db,array $empresas,array $editaveis,array $parcelas,string $natureza,int $pagina=1,bool $mais=false,string $anexos='todos'):string{
         $botoes='';
         $filtros='<button type="button" class="ui-acao" data-ui-painel aria-controls="financeiro-filtros" aria-expanded="false">Filtrar</button><a class="ui-acao" href="/financeiro?natureza='.$natureza.'">Limpar filtros</a>';
-        $h='<section class="ui-painel filtros-financeiros" id="financeiro-filtros" data-ui-aberto="'.($anexos!=='todos'?'true':'false').'"><form method="get" action="/financeiro"><input type="hidden" name="natureza" value="'.$natureza.'"><label>Documentos<select name="anexos">';
+        $h='<section class="ui-painel ui-filtros filtros-financeiros" id="financeiro-filtros" data-ui-aberto="'.($anexos!=='todos'?'true':'false').'"><form method="get" action="/financeiro"><input type="hidden" name="natureza" value="'.$natureza.'"><label>Documentos:<select name="anexos">';
         foreach(['todos'=>'Todos','com'=>'Com anexos','sem'=>'Sem anexos'] as $k=>$rotulo)$h.='<option value="'.$k.'"'.($anexos===$k?' selected':'').'>'.$rotulo.'</option>';
-        $h.='</select></label><button>Filtrar</button></form></section>';
+        $h.='</select></label><button type="submit" class="ui-acao ui-novo">Aplicar filtros</button></form></section>';
         $nomes=array_column($empresas,'nome','id');$ids=array_map('intval',array_column($editaveis,'id'));$contas=[];
         foreach($editaveis as $e){
             $id=(int)$e['id'];$listas=[];
