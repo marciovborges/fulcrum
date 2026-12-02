@@ -112,3 +112,11 @@ $rel['empresas_autorizadas']=$rel['empresas'];
 exigirInterface(!str_contains(\Fulcrum\Modulos\Financeiro\Visoes\Relatorios::renderizar($rel,'2026-01-01','2026-01-31'),'name="empresa"'),'Filtro dispensado para empresa única');
 exigirInterface(str_contains($js,"document.querySelectorAll('[data-janela]')")&&str_contains($js,'d.showModal()'),'Abertura compartilhada de janela ausente');
 echo "Regressao de relatorios e janela empresarial OK\n";
+
+foreach(['contrato-formulario','contrato-grade','data-contrato-adicionar','data-contrato-remover','data-contrato-total','data-preco'] as $marcador)
+ exigirInterface(str_contains($contratos,$marcador),'Componente contratual ausente: '.$marcador);
+exigirInterface(str_contains($contratos,'$n<10')&&str_contains($contratos,"count(\$_POST['linhas_servicos'])>10"),'Limite de linhas contratuais inconsistente');
+exigirInterface(!str_contains($contratos,'Pesquisar catálogo antes de preencher'),'Pesquisa contratual redundante');
+exigirInterface(str_contains($js,'opcao.dataset.preco')&&str_contains($js,'fixo.required=!n')&&str_contains($js,'(q*p+5000n)/10000n'),'Prévia contratual incompleta');
+exigirInterface(str_contains($css,'.contrato-formulario form{max-width:none')&&str_contains($css,'.contrato-resumo'),'Estilos contratuais ausentes');
+echo "Regressao estrutural do formulario contratual OK\n";
