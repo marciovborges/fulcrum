@@ -188,11 +188,13 @@ $r->adicionar('GET','/administracao',static function():void{
         if($sec===null){foreach($grupos as $k=>$v)if(array_intersect(array_keys($formas),$v[1]))ir('/administracao?secao='.$k);}
         if(!is_string($sec)||!isset($grupos[$sec])||!array_intersect(array_keys($formas),$grupos[$sec][1]))throw new DomainException('Seção não autorizada.');
         $formas=array_intersect_key($formas,array_flip($grupos[$sec][1]));
-        $html=isset($_SESSION['mensagem_admin'])?'<p role="status" class="painel">'.htmlspecialchars((string)$_SESSION['mensagem_admin'],ENT_QUOTES,'UTF-8').'</p>':'';unset($_SESSION['mensagem_admin']);$html.='<div class="grade">';
+        $html=isset($_SESSION['mensagem_admin'])?'<p role="status" class="painel">'.htmlspecialchars((string)$_SESSION['mensagem_admin'],ENT_QUOTES,'UTF-8').'</p>':'';unset($_SESSION['mensagem_admin']);$html.='<div class="ui-cadastro"><div class="ui-acoes">';
         $rotulos=['organizacao'=>'Nova organização','usuario'=>'Novo usuário','vinculo_organizacao'=>'Vincular usuário à organização','editar_usuario'=>'Editar usuário','editar_organizacao'=>'Editar organização','empresa'=>'Nova empresa','perfil'=>'Novo perfil','permissao'=>'Atribuir permissão','vinculo_empresa'=>'Vincular usuário à empresa','vinculo_perfil'=>'Vincular perfil','editar_empresa'=>'Editar empresa','editar_perfil'=>'Editar perfil','estado_empresa'=>'Alterar situação da empresa'];
         $camposRotulos=['id'=>'ID do registro','usuario_id'=>'ID do usuário','organizacao_id'=>'ID da organização','empresa_id'=>'ID da empresa','perfil_id'=>'ID do perfil','administrador'=>'Administrador','ativo'=>'Situação','permissao'=>'Permissão','identificador'=>'Identificador','nome'=>'Nome','email'=>'E-mail','senha'=>'Senha'];
+        foreach($formas as $acao=>$campos)$html.='<button type="button" class="ui-acao'.(in_array($acao,['empresa','perfil','usuario','organizacao'],true)?' ui-novo':'').'" data-ui-painel aria-controls="admin-form-'.$acao.'" aria-expanded="false">'.htmlspecialchars($rotulos[$acao],ENT_QUOTES,'UTF-8').'</button>';
+        $html.='</div>';
         foreach($formas as $acao=>$campos){
-            $html.='<section class="painel"><h3>'.htmlspecialchars($rotulos[$acao],ENT_QUOTES,'UTF-8').'</h3><form method="post" action="/administracao"><input type="hidden" name="csrf" value="'.ProtecaoCsrf::token().'"><input type="hidden" name="acao" value="'.$acao.'">';
+            $html.='<section id="admin-form-'.$acao.'" class="ui-painel"><h3>'.htmlspecialchars($rotulos[$acao],ENT_QUOTES,'UTF-8').'</h3><form method="post" action="/administracao"><input type="hidden" name="csrf" value="'.ProtecaoCsrf::token().'"><input type="hidden" name="acao" value="'.$acao.'">';
             foreach($campos as $campo){
                 $html.='<label>'.htmlspecialchars($camposRotulos[$campo],ENT_QUOTES,'UTF-8');
                 if(in_array($campo,['administrador','ativo'],true)){
@@ -204,7 +206,7 @@ $r->adicionar('GET','/administracao',static function():void{
                 }
                 $html.='</label>';
             }
-            $html.='<button>Salvar</button></form></section>';
+            $html.='<button>Salvar</button><button type="button" class="ui-acao" data-ui-fechar>Cancelar</button></form></section>';
         }
         $listas=\Fulcrum\Modulos\Administracao\Servicos\Consultas::listar($db,$u,$org);
         pagina($grupos[$sec][0],$html.'</div>'.\Fulcrum\Modulos\Administracao\Visoes\Tabelas::renderizar(array_intersect_key($listas,array_flip($grupos[$sec][2])),$formas));
