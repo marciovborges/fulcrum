@@ -35,7 +35,7 @@ $r->adicionar('GET','/estoque/consulta',static function():void{
  $acoesEstoque=''; $novoEstoque='';
  if(in_array($tela,['posicao','produtos'],true)){
  $acoesEstoque='<button type="button" class="ui-acao" data-ui-painel aria-controls="estoque-filtros" aria-expanded="false">Filtrar</button><a class="ui-acao" href="/estoque/consulta?secao='.$e($sec).'&amp;empresa='.$id.'">Limpar filtros</a>';
- $h.='<section id="estoque-filtros" class="ui-painel" data-ui-aberto="'.($busca!==''||$filtro!==''?'true':'false').'"><h3>Filtros de consulta</h3><form method="get"><input type="hidden" name="secao" value="'.$e($sec).'"><input type="hidden" name="empresa" value="'.$id.'">';
+ $h.='<section id="estoque-filtros" class="ui-painel ui-filtros" data-ui-aberto="'.($busca!==''||$filtro!==''?'true':'false').'"><h3>Filtros de consulta</h3><form method="get"><input type="hidden" name="secao" value="'.$e($sec).'"><input type="hidden" name="empresa" value="'.$id.'">';
  if($sec==='posicao'){$h.='<label>Filtro<select name="filtro">';foreach($filtros as $k=>$v)$h.='<option value="'.$e($k).'"'.($k===$filtro?' selected':'').'>'.$e($v).'</option>';$h.='</select></label>';}
  if($sec==='produtos')$h.='<label>Pesquisar produto<input name="busca" maxlength="180" placeholder="Nome, referência ou código de barras" value="'.$e($busca).'"></label>';
  $h.='<button>Consultar</button></form></section>';
