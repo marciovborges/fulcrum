@@ -288,8 +288,27 @@ document.querySelectorAll('.ui-cadastro').forEach(bloco=>{
  const parametros=new URLSearchParams(location.search);
  const aplicado=formularios.some(f=>{
   const painel=f.closest('.ui-filtros');
-  return painel.id&&parametros.get('_ui_filtro')===painel.id;
+  if(!painel.id||parametros.get('_ui_filtro')!==painel.id)return false;
+  return Array.from(f.elements).some(c=>{
+   if(!c.name||c.disabled||['hidden','submit','button','reset'].includes(c.type))return false;
+   if(['checkbox','radio'].includes(c.type)&&!c.checked)return false;
+   return parametros.getAll(c.name).some(v=>v.trim()!==''&&!['todas','todos'].includes(v.toLowerCase()));
+  });
  });
+ if(aplicado){
+  bloco.querySelectorAll('a[href]').forEach(a=>{
+   if(!/^(próxim[ao]|anterior|movimentações anteriores)/i.test(a.textContent.trim()))return;
+   const destino=new URL(a.href,location.href);
+   if(destino.origin!==location.origin||destino.pathname!==location.pathname)return;
+   const painel=formularios.find(f=>f.closest('.ui-filtros').id===parametros.get('_ui_filtro'));
+   if(!painel)return;
+   for(const campo of painel.elements){
+    if(!campo.name||campo.name==='_ui_filtro'||campo.disabled)continue;
+    if(parametros.has(campo.name)&&!destino.searchParams.has(campo.name))for(const v of parametros.getAll(campo.name))destino.searchParams.append(campo.name,v);
+   }
+   destino.searchParams.set('_ui_filtro',parametros.get('_ui_filtro'));a.href=destino.href;
+  });
+ }
  const atualizar=()=>{
   const ativo=aplicado||buscas.some(c=>c.value.trim()!=='');
   estado.hidden=!ativo;estado.textContent=ativo?'✓ Filtro aplicado!':'';
