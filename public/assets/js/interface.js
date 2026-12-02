@@ -256,3 +256,12 @@ document.querySelectorAll('.ui-cadastro').forEach(bloco=>{
   if(!window.confirm(f.dataset.uiConfirmar||'Confirma esta operação?'))e.preventDefault();
  }));
 });
+
+// Pesquisa local explícita: não altera consultas nem permissões do servidor.
+document.querySelectorAll('.ui-cadastro [data-ui-busca]').forEach(campo=>{
+ const lista=document.getElementById(campo.getAttribute('aria-controls'));
+ if(!lista||!campo.closest('.ui-cadastro').contains(lista))return;
+ const normalizar=v=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR');
+ const filtrar=()=>{const termo=normalizar(campo.value.trim());lista.querySelectorAll('tbody tr').forEach(linha=>{linha.hidden=!normalizar(linha.textContent).includes(termo);});};
+ campo.addEventListener('input',filtrar);filtrar();
+});
