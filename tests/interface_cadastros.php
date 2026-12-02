@@ -103,3 +103,12 @@ $d=['data'=>'2026-12-02','empresas'=>[['nome'=>'A & B']],'saldos'=>[['saldo'=>nu
 $h=\Fulcrum\Modulos\Financeiro\Visoes\Painel::renderizar($d);
 exigirInterface(str_contains($h,'Alertas financeiros')&&str_contains($h,'Recebíveis vencidos: R$ 5,00')&&str_contains($h,'A &amp; B'),'Alertas financeiros incorretos');
 echo "Regressao de menus, contexto e alertas OK\n";
+
+$rel=['empresas'=>[['id'=>1,'nome'=>'Empresa A']],'empresas_autorizadas'=>[['id'=>1,'nome'=>'Empresa A'],['id'=>2,'nome'=>'Empresa B']],'empresa_filtro'=>1,'linhas'=>[['empresa_id'=>1,'empresa'=>'Empresa A','natureza'=>'RECEITA','categoria'=>'Mensalidade','valor'=>'123.45']]];
+$h=\Fulcrum\Modulos\Financeiro\Visoes\Relatorios::renderizar($rel,'2026-01-01','2026-01-31');
+exigirInterface(str_contains($h,'formato=csv&amp;empresa=1')&&str_contains($h,'value="1" selected'),'Exportação deve preservar filtro empresarial');
+exigirInterface(str_contains($h,'R$ 123,45')&&!str_contains($h,'<td>Empresa B</td>'),'Relatório deve exibir apenas empresas filtradas');
+$rel['empresas_autorizadas']=$rel['empresas'];
+exigirInterface(!str_contains(\Fulcrum\Modulos\Financeiro\Visoes\Relatorios::renderizar($rel,'2026-01-01','2026-01-31'),'name="empresa"'),'Filtro dispensado para empresa única');
+exigirInterface(str_contains($js,"document.querySelectorAll('[data-janela]')")&&str_contains($js,'d.showModal()'),'Abertura compartilhada de janela ausente');
+echo "Regressao de relatorios e janela empresarial OK\n";
