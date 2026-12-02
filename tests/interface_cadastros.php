@@ -52,6 +52,9 @@ exigirInterface(substr_count($consolidado,'class="ui-acoes"')===1&&substr_count(
 exigirInterface(str_contains($consolidado,"pagina(\$titulos[\$sec],\$h.'</div>');return;"),'Consulta consolidada deve encerrar antes da tela operacional');
 exigirInterface(str_contains($consolidado,'estoque-escolher-empresa')&&str_contains($consolidado,"'estoque.editar'"),'Inclusão consolidada deve respeitar empresas editáveis');
 $vendas=file_get_contents(dirname(__DIR__).'/app/Modulos/Vendas/Rotas/vendas.php');
-exigirInterface(substr_count($vendas,'class="ui-acoes"')===1,'Vendas deve reunir ações em uma barra');
+$limiteVendas=strpos($vendas,'$modoPdv){');
+exigirInterface($limiteVendas!==false,'Fluxo PDV ausente');
+exigirInterface(substr_count(substr($vendas,0,$limiteVendas),'class="ui-acoes"')===1&&substr_count(substr($vendas,$limiteVendas),'class="ui-acoes"')===1,'Cada fluxo de vendas deve reunir ações em uma barra');
+exigirInterface(str_contains($vendas,'v.empresa_id IN (')&&str_contains($vendas,'vendas-empresa-nova'),'Consulta multiempresa de vendas ausente');
 exigirInterface(str_contains($css,'overflow-wrap:anywhere')&&str_contains($css,'.ui-cadastro .ui-listagem{max-width:100%;min-width:0;overflow-x:auto}'),'Proteções responsivas ausentes');
 echo "Barras operacionais e responsividade OK\n";
