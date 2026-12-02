@@ -233,8 +233,10 @@ $r->adicionar('GET','/cadastros',static function():void{
         $tipo=$_GET['tipo']??null;
         if($tipo===null)ir('/cadastros?tipo=pessoas');
         if(!is_string($tipo)||!isset($tipos[$tipo]))throw new DomainException('Cadastro inválido.');
-        $listas=[$tipo=>\Fulcrum\Modulos\Financeiro\Servicos\CadastrosBasicos::listar($db,$tipo,$empresas)];
-        pagina($tipos[$tipo][0],\Fulcrum\Modulos\Financeiro\Visoes\Cadastros::renderizar($listas,$empresas,$editaveis));
+        $filtros=array_intersect_key($_GET,array_flip(['busca','empresa','situacao','pagina','_ui_filtro']));
+        $p=\Fulcrum\Modulos\Financeiro\Servicos\CadastrosBasicos::paginar($db,$tipo,$empresas,$filtros);
+        $listas=[$tipo=>$p['registros']];
+        pagina($tipos[$tipo][0],\Fulcrum\Modulos\Financeiro\Visoes\Cadastros::renderizar($listas,$empresas,$editaveis,[$tipo=>$p],$filtros));
     }catch(DomainException $e){http_response_code(403);pagina('Acesso negado','<a href="/">Voltar</a>');}
     catch(Throwable $e){error_log('[Fulcrum] Falha nos cadastros');http_response_code(503);pagina('Serviço indisponível','<a href="/">Voltar</a>');}
 });
