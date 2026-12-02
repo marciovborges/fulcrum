@@ -160,3 +160,11 @@ dialog.janela-sobreposta::backdrop{background:rgba(15,28,42,.62);}
 .ui-cadastro .ui-listagem{overflow-x:auto;max-width:100%}
 .ui-cadastro .ui-listagem thead th{background:#2d506e;color:#fff}
 @media(max-width:720px){.ui-cadastro .ui-acoes{align-items:stretch}.ui-cadastro .ui-painel{padding:12px}}
+
+/* Título e ajuda contextual na mesma linha, sem alterar os diálogos. */
+.conteudo .ui-titulo-pagina{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:20px 0 12px}
+.conteudo .ui-titulo-pagina h2{margin:0;min-width:0;overflow-wrap:anywhere}
+.conteudo .ui-titulo-pagina .ajuda-contextual{margin:0;flex:0 0 auto}
+.conteudo .ui-titulo-pagina .ajuda-abrir{margin:0}
+.ui-cadastro .ui-listagem-info{font-size:.875rem;color:#475569;margin:8px 0}
+.ui-cadastro .rodape-financeiro{font-size:.875rem;margin:10px 0}
