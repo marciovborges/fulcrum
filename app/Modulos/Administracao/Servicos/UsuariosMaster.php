@@ -31,7 +31,7 @@ final class UsuariosMaster {
   if(!Permissoes::organizacao($central,$master,$org))throw new DomainException('Acesso negado.');
   if(!mb_check_encoding($busca,'UTF-8')||mb_strlen($busca)>190||!in_array($situacao,['','1','0'],true)||$pagina<1||$pagina>100000)throw new DomainException('Filtro inválido.');
   $sql=' FROM usuarios_organizacoes v JOIN usuarios u ON u.id=v.usuario_id WHERE v.organizacao_id=?';$args=[$org];
-  if(trim($busca)!==''){$sql.=' AND (LOCATE(CONVERT(? USING utf8mb4) COLLATE utf8mb4_unicode_ci,CONVERT(u.nome USING utf8mb4) COLLATE utf8mb4_unicode_ci)>0 OR LOCATE(CONVERT(? USING utf8mb4) COLLATE utf8mb4_unicode_ci,CONVERT(u.email USING utf8mb4) COLLATE utf8mb4_unicode_ci)>0)';$args[]=trim($busca);$args[]=trim($busca);}
+  if(trim($busca)!==''){$sql.=' AND (CONVERT(u.nome USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE CONCAT(CHAR(37),REPLACE(REPLACE(REPLACE(CONVERT(? USING utf8mb4),CHAR(33),CHAR(33,33)),CHAR(37),CHAR(33,37)),CHAR(95),CHAR(33,95)),CHAR(37)) COLLATE utf8mb4_unicode_ci ESCAPE CHAR(33) OR CONVERT(u.email USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE CONCAT(CHAR(37),REPLACE(REPLACE(REPLACE(CONVERT(? USING utf8mb4),CHAR(33),CHAR(33,33)),CHAR(37),CHAR(33,37)),CHAR(95),CHAR(33,95)),CHAR(37)) COLLATE utf8mb4_unicode_ci ESCAPE CHAR(33))';$args[]=trim($busca);$args[]=trim($busca);}
   if($situacao!=='')$sql.=$situacao==='1'?' AND v.ativo=1 AND u.ativo=1':' AND (v.ativo=0 OR u.ativo=0)';
   $s=$central->prepare('SELECT COUNT(*)'.$sql);$s->execute($args);$total=(int)$s->fetchColumn();
   $pagina=min($pagina,max(1,(int)ceil($total/50)));
