@@ -67,3 +67,9 @@ exigirInterface(str_contains($estoque,'Informe a empresa responsável pelo regis
 exigirInterface(str_contains($vendas,'Informe a empresa responsável.')&&str_contains($vendas,'ORDER BY v.id DESC,v.empresa_id ASC'),'Escopo e cursor de vendas ausentes');
 exigirInterface(str_contains($contratos,'ORDER BY data,empresa_id LIMIT 51 OFFSET')&&str_contains($contratos,'in_array($eid,$ed,true)'),'Paginação e autorização de feriados ausentes');
 echo "Regressao estrutural multiempresa OK\n";
+
+$caixas=file_get_contents(dirname(__DIR__).'/app/Modulos/Vendas/Rotas/caixas.php');
+exigirInterface(str_contains($caixas,"isset(\$_GET['novo'],\$_GET['operar'])"),'Operacoes de caixa ambiguas devem ser rejeitadas');
+exigirInterface(str_contains($caixas,'Caixa indisponível.'),'Caixa inexistente deve ser rejeitado');
+exigirInterface(str_contains($vendas,"\$modoPdv&&count(\$ids)>1")&&str_contains($vendas,'Empresa responsável<select'),'PDV deve exigir escolha de empresa');
+echo "Regressao estrutural PDV e caixa OK\n";
