@@ -21,7 +21,9 @@ touch "$I/fulcrum_app_teste/public/.env"
 if run; then exit 1; fi
 [[ ! -e "$I/publicacao" ]]
 rm "$I/fulcrum_app_teste/public/.env"
-ln -s /etc/passwd "$I/proventus_app_teste/public/segredo.css"
+# Arquivo privado descartavel, fora da raiz publica, sem depender de /etc.
+printf 'segredo ficticio\n' > "$T/privado.txt"
+ln -s "$T/privado.txt" "$I/proventus_app_teste/public/segredo.css"
 if run; then exit 1; fi
 [[ ! -e "$I/publicacao" ]]
 rm "$I/proventus_app_teste/public/segredo.css"
