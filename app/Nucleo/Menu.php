@@ -22,7 +22,7 @@ final class Menu {
  public static function grupos(bool $plataforma,bool $admin,bool $cad,bool $fin,bool $comercial=false,bool $comercialEditar=false,bool $comercialFinanceiro=false,bool $estoque=false,bool $vendas=false,bool $formas=false,bool $caixas=false,bool $movimentar=false): array {
   $g=[];
   if(Ambiente::obter('PROVENTUS_HABILITADO','false')!=='true')foreach(self::ADMIN as $k=>$v)if(in_array($k,['usuarios','organizacoes','vinculos_organizacoes'],true)?$plataforma:$admin)$g['Administração'][$v[0]]='/administracao?secao='.$k;
-  if($admin)$g['Cadastros']['Usuários']='/cadastros/usuarios';
+  if($admin){$g['Cadastros']['Usuários']='/cadastros/usuarios';$g['Cadastros']['Modelos de perfis']='/cadastros/usuarios?modelos=0';$g['Cadastros']['Auditoria administrativa']='/cadastros/usuarios?auditoria=1';}
   if($cad)foreach(CadastrosBasicos::TIPOS as $k=>$v)$g['Cadastros'][$v[0]]='/cadastros?tipo='.$k;
   if($fin){
    $g['Financeiro']=['Contas a pagar'=>'/financeiro?natureza=DESPESA','Contas a receber'=>'/financeiro?natureza=RECEITA','Disponibilidades'=>'/financeiro/disponibilidades','Fluxo de caixa'=>'/financeiro/fluxo','Extrato financeiro'=>'/financeiro/extrato','Conciliação bancária'=>'/financeiro/conciliacao','Fechamento contábil'=>'/financeiro/fechamento','Transferências financeiras'=>'/financeiro/transferencias'];
@@ -61,6 +61,11 @@ final class Menu {
  public static function ativo(string $url,string $path,array $query): bool {
   if(parse_url($url,PHP_URL_PATH)!==$path)return false;
   parse_str((string)parse_url($url,PHP_URL_QUERY),$q);
+  if($path==='/cadastros/usuarios'){
+   if(isset($q['modelos']))return isset($query['modelos'])&&!isset($query['auditoria']);
+   if(isset($q['auditoria']))return isset($query['auditoria']);
+   return !isset($query['modelos'])&&!isset($query['auditoria']);
+  }
   foreach($q as $k=>$v)if(($query[$k]??($k==='natureza'?'DESPESA':($k==='secao'&&in_array($path,['/comercial/contratos','/vendas'],true)?'consulta':null)))!==$v)return false;
   return true;
  }
