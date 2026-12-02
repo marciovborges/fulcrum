@@ -173,9 +173,9 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  $detalhe=filter_var($_GET['contrato']??0,FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);
  if($detalhe===false)throw new DomainException('Contrato inválido.');
  $base='/comercial/contratos?'.http_build_query(['empresa'=>$e,'busca'=>$busca,'estado'=>$estado,'pagina'=>$pagina]);
- $h.='<form method="get"><input type="hidden" name="empresa" value="'.$e.'"><label>Pesquisar contrato ou cliente<input name="busca" maxlength="100" value="'.$esc($busca).'"></label><label>Situação<select name="estado">';
+ $h.='<div class="ui-cadastro"><div class="ui-acoes">'.($editar?'<a class="ui-acao ui-novo" href="/comercial/contratos?secao=novo&amp;empresa='.$e.'">+ Novo contrato</a>':'').'<button type="button" class="ui-acao" data-ui-painel aria-controls="contratos-filtros" aria-expanded="false">Filtrar</button><a class="ui-acao" href="/comercial/contratos?secao=consulta&amp;empresa='.$e.'">Limpar filtros</a></div><section class="ui-painel" id="contratos-filtros" data-ui-aberto="'.($busca!==''||$estado!==''?'true':'false').'"><form method="get"><input type="hidden" name="empresa" value="'.$e.'"><label>Pesquisar contrato ou cliente<input name="busca" maxlength="100" value="'.$esc($busca).'"></label><label>Situação<select name="estado">';
  foreach([''=>'Todas','ATIVO'=>'Ativo','SUSPENSO'=>'Suspenso','ENCERRADO'=>'Encerrado','CANCELADO'=>'Cancelado'] as $k=>$l)$h.='<option value="'.$k.'"'.($estado===$k?' selected':'').'>'.$l.'</option>';
- $h.='</select></label><button>Pesquisar</button></form>';
+ $h.='</select></label><button>Pesquisar</button></form></section>';
  $sql='SELECT c.*,p.nome cliente FROM contratos c JOIN pessoas p ON p.empresa_id=c.empresa_id AND p.id=c.pessoa_id WHERE c.empresa_id=?';$args=[$e];
  if($detalhe){$sql.=' AND c.id=?';$args[]=$detalhe;}
  else{
@@ -186,7 +186,7 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  $q=$db->prepare($sql.' ORDER BY c.id DESC LIMIT 21 OFFSET '.$offset);$q->execute($args);$linhas=$q->fetchAll(PDO::FETCH_ASSOC);
  if($detalhe)$h.='<p><a href="'.$esc($base).'">Voltar à carteira</a></p>';
  if(!$linhas)$h.='<p>Nenhum contrato encontrado.</p>';
- if(!$detalhe&&$linhas)$h.='<div class="tabela-rolagem"><table><thead><tr><th>Número</th><th>Descrição</th><th>Cliente</th><th>Situação</th><th>Ações</th></tr></thead><tbody>';
+ if(!$detalhe&&$linhas)$h.='<div class="tabela-rolagem ui-listagem"><table><thead><tr><th>Número</th><th>Descrição</th><th>Cliente</th><th>Situação</th><th>Ações</th></tr></thead><tbody>';
  foreach(array_slice($linhas,0,20) as $v){
  if(!$detalhe){
  $h.='<tr><td>'.$esc($v['numero']).'</td><td>'.$esc($v['descricao']).'</td><td>'.$esc($v['cliente']).'</td><td>'.$esc($v['situacao']).'</td><td><a class="acao-icone" data-icone="ver" title="Abrir contrato" aria-label="Abrir contrato" href="'.$esc($base.'&contrato='.(int)$v['id']).'">Abrir contrato</a></td></tr>';continue;
@@ -246,7 +246,7 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  if($pagina>1)$h.='<a href="'.$esc('/comercial/contratos?'.http_build_query(['empresa'=>$e,'busca'=>$busca,'estado'=>$estado,'pagina'=>$pagina-1])).'">Anterior</a> ';
  if(count($linhas)>20)$h.='<a href="'.$esc('/comercial/contratos?'.http_build_query(['empresa'=>$e,'busca'=>$busca,'estado'=>$estado,'pagina'=>$pagina+1])).'">Próxima</a>';
  }
- pagina('Contratos',$h);
+ pagina('Contratos',$h.'</div>');
  }catch(DomainException $x){http_response_code(403);pagina('Consulta indisponível','<a href="/">Voltar</a>');}
 });
 $r->adicionar('POST','/comercial/contratos',static function():void{
