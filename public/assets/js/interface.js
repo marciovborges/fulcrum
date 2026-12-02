@@ -364,20 +364,23 @@ document.querySelectorAll('.contrato-formulario form').forEach(form=>{
  }
  const atualizar=()=>{
   try{
-   let subtotal=0n,n=0;
+   const linhas=Array.from(form.querySelectorAll('[data-contrato-item]'));
+   const n=linhas.filter(l=>!l.hidden&&l.querySelector('select').value).length;
+   for(const {modo,reais,percentual} of modos){
+    modo.disabled=!n;reais.disabled=!n||modo.value!=='reais';percentual.disabled=!n||modo.value!=='percentual';
+    reais.closest('label').hidden=modo.value!=='reais';percentual.closest('label').hidden=modo.value!=='percentual';
+   }
+   const fixo=campo('valor');fixo.disabled=!!n;fixo.required=!n;
+   let subtotal=0n;
    for(const linha of form.querySelectorAll('[data-contrato-item]')){
-    const servico=linha.querySelector('select');if(linha.hidden||!servico.value)continue;n++;
+    const servico=linha.querySelector('select');if(linha.hidden||!servico.value)continue;
     const q=numero(linha.querySelector('[name$="[quantidade]"]').value,4,14);
     const p=centavos(linha.querySelector('[name$="[preco]"]').value||servico.selectedOptions[0].dataset.preco||'');
     const d=centavos(linha.querySelector('[name$="[desconto]"]').value);
     const bruto=(q*p+5000n)/10000n;if(q<=0n||d>bruto||bruto>limite)throw Error('Confira os itens');subtotal+=bruto-d;
    }
-   for(const {modo,reais,percentual} of modos){
-    modo.disabled=!n;reais.disabled=!n||modo.value!=='reais';percentual.disabled=!n||modo.value!=='percentual';
-    reais.closest('label').hidden=modo.value!=='reais';percentual.closest('label').hidden=modo.value!=='percentual';
-   }
-   const fixo=campo('valor');fixo.disabled=!!n;
-   const ajuste=tipo=>{const m=modos.find(x=>x.reais.name===tipo+'_global');if(!m)return 0n;if(m.modo.value==='reais')return centavos(m.reais.value||'0');const taxa=centavos(m.percentual.value||'0');if(taxa>10000n)throw Error('Percentual inválido');return (subtotal*taxa+5000n)/10000n;};
+   if(subtotal>limite)throw Error('Subtotal fora do limite');
+   const ajuste=tipo=>{const m=modos.find(x=>x.reais.name===tipo+'_global');if(!m)return 0n;if(m.modo.value==='reais')return centavos(m.reais.value);const taxa=centavos(m.percentual.value||'0');if(taxa>10000n)throw Error('Percentual inválido');return (subtotal*taxa+5000n)/10000n;};
    const bruto=n?subtotal+ajuste('acrescimo'):centavos(fixo.value);
    const total=bruto-(n?ajuste('desconto'):0n);
    if(total<=0n||bruto>limite)throw Error('Informe uma mensalidade válida');
