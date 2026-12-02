@@ -42,7 +42,7 @@ final class Cadastros {
             }
             if(!$listas[$tipo])$html.='<tr><td colspan="'.($tipo==='pessoas'?5:4).'">Nenhum registro encontrado.</td></tr>';
             $html.='</tbody></table></div>';
-            if($p){$ultima=max(1,(int)ceil($p['total']/$p['limite']));foreach([1=>'Primeira',$p['pagina']-1=>'Anterior',$p['pagina']+1=>'Próxima',$ultima=>'Última'] as $n=>$rotulo)if($n>=1&&$n<=$ultima&&$n!==$p['pagina'])$html.='<a class="ui-acao" href="/cadastros?'.self::e(http_build_query(array_merge($filtros,['tipo'=>$tipo,'pagina'=>$n]))).'">'.$rotulo.'</a> ';}
+            if($p){$ultima=max(1,(int)ceil($p['total']/$p['limite']));foreach([[1,'Primeira'],[$p['pagina']-1,'Anterior'],[$p['pagina']+1,'Próxima'],[$ultima,'Última']] as [$n,$rotulo])if($n>=1&&$n<=$ultima&&$n!==$p['pagina'])$html.='<a class="ui-acao" href="/cadastros?'.self::e(http_build_query(array_merge($filtros,['tipo'=>$tipo,'pagina'=>$n]))).'">'.$rotulo.'</a> ';}
             $html.='</section>';
         }return $html.$janelas;
     }
