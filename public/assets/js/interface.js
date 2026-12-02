@@ -274,3 +274,32 @@ document.querySelectorAll('.ui-cadastro [data-ui-limpar]').forEach(botao=>{
   campo.value='';campo.dispatchEvent(new Event('input',{bubbles:true}));
  });
 });
+
+// Indicador de filtro: somente consultas explícitas e pesquisas locais não vazias.
+document.querySelectorAll('.ui-cadastro').forEach(bloco=>{
+ const barra=bloco.querySelector('.ui-acoes');
+ if(!barra)return;
+ const formularios=Array.from(bloco.querySelectorAll('.ui-filtros form[method="get"]'));
+ const buscas=Array.from(bloco.querySelectorAll('[data-ui-busca]'));
+ if(!formularios.length&&!buscas.length)return;
+ const estado=document.createElement('span');
+ estado.className='ui-filtro-estado';estado.setAttribute('role','status');estado.hidden=true;
+ barra.append(estado);
+ const parametros=new URLSearchParams(location.search);
+ const aplicado=formularios.some(f=>{
+  const painel=f.closest('.ui-filtros');
+  return painel.id&&parametros.get('_ui_filtro')===painel.id;
+ });
+ const atualizar=()=>{
+  const ativo=aplicado||buscas.some(c=>c.value.trim()!=='');
+  estado.hidden=!ativo;estado.textContent=ativo?'✓ Filtro aplicado!':'';
+ };
+ formularios.forEach(f=>f.addEventListener('submit',()=>{
+  const id=f.closest('.ui-filtros').id;if(!id)return;
+  let marcador=f.querySelector('input[name="_ui_filtro"]');
+  if(!marcador){marcador=document.createElement('input');marcador.type='hidden';marcador.name='_ui_filtro';f.append(marcador);}
+  marcador.value=id;
+ }));
+ buscas.forEach(c=>c.addEventListener('input',atualizar));
+ atualizar();
+});
