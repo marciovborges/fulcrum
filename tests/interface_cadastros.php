@@ -41,3 +41,10 @@ exigirInterface(str_contains($entrada,'class="ui-titulo-pagina"'),'Cabeçalho co
 $financeiro=file_get_contents(dirname(__DIR__).'/app/Modulos/Financeiro/Visoes/Financeiro.php');
 exigirInterface(str_contains($financeiro,'\'.$botoes.$filtros.\''),'Barra financeira deve reunir inclusão e filtros');
 echo "Regressao visual compartilhada OK\\n";
+
+$estoque=file_get_contents(dirname(__DIR__).'/app/Modulos/Estoque/Rotas/consulta.php');
+exigirInterface(substr_count($estoque,'class="ui-acoes"')===1,'Estoque deve reunir ações em uma barra');
+$vendas=file_get_contents(dirname(__DIR__).'/app/Modulos/Vendas/Rotas/vendas.php');
+exigirInterface(substr_count($vendas,'class="ui-acoes"')===1,'Vendas deve reunir ações em uma barra');
+exigirInterface(str_contains($css,'overflow-wrap:anywhere')&&str_contains($css,'.ui-cadastro .ui-listagem{max-width:100%;min-width:0;overflow-x:auto}'),'Proteções responsivas ausentes');
+echo "Barras operacionais e responsividade OK\n";
