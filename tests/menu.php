@@ -28,3 +28,9 @@ putenv('PROVENTUS_HABILITADO=false');
 if(\Fulcrum\Nucleo\PlataformaExterna::habilitada()||!isset(Menu::grupos(true,false,false,false)['Plataforma SaaS']['Planos comerciais'])||isset(Menu::grupos(false,false,false,false)['Plataforma SaaS']))throw new RuntimeException('Reversao falhou');
 putenv('PROVENTUS_HABILITADO');
 echo "OK: ativacao explicita e reversao SaaS\n";
+
+$g=Menu::grupos(false,false,false,false,false,false,false,true);
+if(isset($g['Itens'])||!isset($g['Cadastros']['Produtos'],$g['Cadastros']['Serviços'],$g['Cadastros']['Grupos de produtos'],$g['Cadastros']['Grupos de serviços'],$g['Cadastros']['Unidades de medida'],$g['Cadastros']['Tabelas de preços'],$g['Estoque']['Locais de estoque'],$g['Estoque']['Posição de estoque']))throw new RuntimeException('Navegação de estoque incompleta');
+$g=Menu::grupos(false,false,false,false);
+if(isset($g['Estoque'])||isset($g['Cadastros']['Produtos']))throw new RuntimeException('Estoque sem autorização');
+echo "OK: reorganização de estoque e cadastros\n";
