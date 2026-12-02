@@ -19,7 +19,7 @@ final class Financeiro {
     public static function renderizar(\PDO $db,array $empresas,array $editaveis,array $parcelas,string $natureza,int $pagina=1,bool $mais=false,string $anexos='todos',?int $empresa=null):string{
         $botoes='';
         $filtros='<button type="button" class="ui-acao" data-ui-painel aria-controls="financeiro-filtros" aria-expanded="false">Filtrar</button><a class="ui-acao" href="/financeiro?natureza='.$natureza.'">Limpar filtros</a>';
-        $h='<section class="ui-painel ui-filtros filtros-financeiros" id="financeiro-filtros" data-ui-aberto="'.($anexos!=='todos'?'true':'false').'"><form method="get" action="/financeiro"><input type="hidden" name="natureza" value="'.$natureza.'"><label>Documentos:<select name="anexos">';
+        $h='<section class="ui-painel ui-filtros filtros-financeiros" id="financeiro-filtros" data-ui-aberto="'.($anexos!=='todos'||$empresa!==null?'true':'false').'"><form method="get" action="/financeiro"><input type="hidden" name="natureza" value="'.$natureza.'"><label>Documentos:<select name="anexos">';
         foreach(['todos'=>'Todos','com'=>'Com anexos','sem'=>'Sem anexos'] as $k=>$rotulo)$h.='<option value="'.$k.'"'.($anexos===$k?' selected':'').'>'.$rotulo.'</option>';
         $h.='</select></label>';
         if(count($empresas)>1){$h.='<label>Empresa<select name="empresa"><option value="todas">Todas as autorizadas</option>';foreach($empresas as $x)$h.='<option value="'.(int)$x['id'].'"'.($empresa===(int)$x['id']?' selected':'').'>'.self::e($x['nome']).'</option>';$h.='</select></label>';}
@@ -92,7 +92,7 @@ final class Financeiro {
             }
             $h.='</div></td></tr>';
         }
-        $url='/financeiro?natureza='.$natureza.'&amp;anexos='.$anexos.'&amp;pagina=';
+        $url='/financeiro?natureza='.$natureza.'&amp;anexos='.$anexos.'&amp;empresa='.($empresa??'todas').'&amp;pagina=';
         return $h.'</tbody></table></div>'.$janelas.'<p class="rodape-financeiro">'.(int)($parcelas[0]['total_registros']??count($parcelas)).' registros — Página '.$pagina.' de '.max(1,(int)ceil(($parcelas[0]['total_registros']??count($parcelas))/50)) .($pagina>1?' | ':'').($pagina>1?'<a href="'.$url.($pagina-1).'">Anterior</a>':'').($mais&&$pagina<100000?' | ':'').($mais&&$pagina<100000?'<a href="'.$url.($pagina+1).'">Próxima</a>':'').'</p></div>';
     }
 }
