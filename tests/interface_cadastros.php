@@ -34,3 +34,10 @@ exigirInterface(str_contains($somenteLeitura,'data-ui-busca'),'Pesquisa indispon
 $h=Tabelas::renderizar($lista);
 exigirInterface(str_contains($h,'data-ui-limpar')&&str_contains($h,'ui-listagem'),'Padrão administrativo ausente');
 echo "Componentes Fulcrum UI 1.0 OK\n";
+
+$css=file_get_contents(dirname(__DIR__).'/public/assets/css/estilo.css');
+exigirInterface(preg_match('~\\.ui-cadastro \\.ui-acao\\{[^}]*width:auto~',$css)===1,'Botões compartilhados devem ter largura automática');
+exigirInterface(str_contains($entrada,'class="ui-titulo-pagina"'),'Cabeçalho compartilhado ausente');
+$financeiro=file_get_contents(dirname(__DIR__).'/app/Modulos/Financeiro/Visoes/Financeiro.php');
+exigirInterface(str_contains($financeiro,'\'.$botoes.$filtros.\''),'Barra financeira deve reunir inclusão e filtros');
+echo "Regressao visual compartilhada OK\\n";
