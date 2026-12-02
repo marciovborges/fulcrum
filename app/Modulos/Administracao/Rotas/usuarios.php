@@ -7,13 +7,14 @@ $r->adicionar('GET','/cadastros/usuarios',static function():void{
  if(!\Fulcrum\Nucleo\Autenticacao::autenticado())ir('/login');
  try{
   $c=\Fulcrum\Nucleo\BancoDados::central();$u=(int)$_SESSION['usuario_id'];$o=(int)($_SESSION['organizacao_id']??0);
-  $apos=filter_var($_GET['apos']??0,FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);if($apos===false)throw new DomainException('Página inválida.');
-  $lista=UsuariosMaster::listar($c,$u,$o,$apos);$lim=LimitesUsuarios::consultar($c,$o);
+  $busca=$_GET['busca']??'';$situacao=$_GET['situacao']??'';$pg=filter_var($_GET['pagina']??1,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>100000]]);
+  if(!is_string($busca)||!is_string($situacao)||$pg===false)throw new DomainException('Filtro inválido.');
+  $p=UsuariosMaster::paginar($c,$u,$o,$busca,$situacao,$pg);$lista=$p['registros'];$pg=$p['pagina'];$lim=LimitesUsuarios::consultar($c,$o);
   $e=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
   $csrf=$e(\Fulcrum\Nucleo\ProtecaoCsrf::token());
   $h='<div class="ui-cadastro"><section class="painel"><h2>Plano '.$e($lim['plano']).'</h2><p>Usuários utilizados: '.$lim['utilizados'].' de '.$lim['limite'].' — vagas disponíveis: '.$lim['disponiveis'].'</p></section>';
   if(isset($_SESSION['usuarios_mensagem'])){$h.='<p role="status">'.$e($_SESSION['usuarios_mensagem']).'</p>';unset($_SESSION['usuarios_mensagem']);}
-  $h.='<div class="ui-acoes">'.($lim['disponiveis']>0?'<button type="button" class="ui-acao ui-novo" data-ui-painel aria-controls="usuario-novo" aria-expanded="false">+ Novo usuário</button>':'').'<button type="button" class="ui-acao" data-ui-painel aria-controls="usuario-filtros" aria-expanded="false">Filtrar</button><a class="ui-acao" href="/cadastros/usuarios">Limpar filtros</a></div><section id="usuario-filtros" class="ui-painel ui-filtros"><label>Pesquisar nesta página<input data-ui-busca aria-controls="usuario-lista"></label></section>';
+  $h.='<div class="ui-acoes">'.($lim['disponiveis']>0?'<button type="button" class="ui-acao ui-novo" data-ui-painel aria-controls="usuario-novo" aria-expanded="false">+ Novo usuário</button>':'').'<button type="button" class="ui-acao" data-ui-painel aria-controls="usuario-filtros" aria-expanded="false">Filtrar</button><a class="ui-acao" href="/cadastros/usuarios">Limpar filtros</a></div><section id="usuario-filtros" class="ui-painel ui-filtros"><form method="get" action="/cadastros/usuarios"><label>Nome ou e-mail<input name="busca" maxlength="190" value="'.$e($busca).'"></label><label>Situação<select name="situacao"><option value="">Todas</option><option value="1"'.($situacao==='1'?' selected':'').'>Ativo</option><option value="0"'.($situacao==='0'?' selected':'').'>Inativo</option></select></label><button>Aplicar filtros</button></form></section>';
   if($lim['disponiveis']>0)$h.='<section id="usuario-novo" class="ui-painel"><h2>Novo usuário</h2><form method="post" action="/cadastros/usuarios"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="acao" value="criar"><label>Nome<input name="nome" required maxlength="180"></label><label>E-mail<input name="email" type="email" required maxlength="190"></label><label>Senha inicial<input name="senha" type="password" required minlength="12" maxlength="72" autocomplete="new-password"></label><button>Cadastrar</button><button type="button" class="ui-acao" data-ui-fechar>Cancelar</button></form></section>';
   $h.='<section class="painel"><h2>Usuários da organização</h2><div id="usuario-lista" class="tabela-rolagem ui-listagem"><table><thead><tr><th>Nome</th><th>E-mail</th><th>Tipo</th><th>Situação</th><th>Ações</th></tr></thead><tbody>';
   if(!$lista)$h.='<tr><td colspan="5">Nenhum usuário encontrado nesta página.</td></tr>';
@@ -24,7 +25,7 @@ $r->adicionar('GET','/cadastros/usuarios',static function():void{
    if(!$v['administrador'])$h.=' <a href="/cadastros/usuarios?editar='.(int)$v['id'].'">Editar</a>';
    $h.='</td></tr>';
   }
-  $h.='</tbody></table></div>';if($apos>0)$h.='<p><a href="/cadastros/usuarios">Primeira página</a></p>';if(count($lista)===100)$h.='<a href="/cadastros/usuarios?apos='.(int)end($lista)['id'].'">Próxima página</a>';
+  $h.='</tbody></table></div>';$h.='<p>Total: '.$p['total'].' usuários · Página '.$pg.' de '.max(1,(int)ceil($p['total']/50)).'</p>';foreach([$pg-1=>'Anterior',$pg+1=>'Próxima'] as $n=>$rotulo)if($n>=1&&$n<=ceil($p['total']/50))$h.='<a class="ui-acao" href="/cadastros/usuarios?'.$e(http_build_query(['busca'=>$busca,'situacao'=>$situacao,'pagina'=>$n])).'">'.$rotulo.'</a> ';
   $h.='</section>';
   if(isset($_GET['auditoria'])){
    $a=\Fulcrum\Modulos\Administracao\Servicos\AuditoriaAdministrativa::class;
