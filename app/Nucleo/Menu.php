@@ -37,7 +37,10 @@ final class Menu {
   if($formas)$g['Cadastros']['Formas de pagamento']='/cadastros/formas-pagamento';
   if($vendas)$g['Vendas']=['Consultar e criar vendas'=>'/vendas'];
   if($vendas&&$caixas)$g['Vendas']['Gestão de caixa']='/vendas/caixas';
-  if($estoque){$g['Itens']=['Produtos'=>'/estoque/consulta?secao=produtos','Serviços'=>'/estoque/consulta?secao=servicos'];$g['Estoque']=['Posição de estoque'=>'/estoque/consulta?secao=posicao'];}
+  if($estoque){
+   foreach(['Produtos'=>'produtos','Serviços'=>'servicos','Grupos de produtos'=>'grupos','Grupos de serviços'=>'grupos_servicos','Unidades de medida'=>'unidades','Tabelas de preços'=>'tabelas_precos'] as $rotulo=>$secao)$g['Cadastros'][$rotulo]='/estoque/consulta?secao='.$secao;
+   $g['Estoque']=['Locais de estoque'=>'/estoque/consulta?secao=locais','Posição de estoque'=>'/estoque/consulta?secao=posicao'];
+  }
   if($plataforma&&!PlataformaExterna::habilitada()){
    foreach(self::SAAS as $k=>$v)$g['Plataforma SaaS'][$v]='/plataforma?secao='.$k;
    $g['Plataforma SaaS']+=['Provisionamento'=>'/plataforma/provisionamento','Auditoria'=>'/plataforma/auditoria'];
