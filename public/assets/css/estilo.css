@@ -207,3 +207,20 @@ dialog.janela-sobreposta::backdrop{background:rgba(15,28,42,.62);}
 .menu-contexto{display:block;width:100%;text-align:left;background:transparent;color:#e2e8f0;border:1px solid #ffffff30;border-radius:8px;padding:10px;margin:8px 0;overflow-wrap:anywhere}
 .menu-contexto:hover{background:#237b80}.lateral nav .menu-rodape .menu-contexto small{display:block;margin:4px 0 0;color:inherit;font-size:.8rem}
 #contexto-empresarial .empresa{display:flex;align-items:center;gap:.5rem}#contexto-empresarial .empresa input{width:auto;margin:0}
+
+/* Formulários complexos — Contratos */
+.contrato-formulario form{max-width:none;width:100%;margin:0}
+.contrato-secao{min-width:0;border:1px solid #cbd5e1;border-radius:9px;background:#fff;padding:18px;margin:0 0 18px}
+.contrato-secao legend{font-weight:700;color:#205e63;padding:0 8px}
+.contrato-grade{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 18px;align-items:start}
+.contrato-grade label,.contrato-item label{min-width:0;margin:0}
+.contrato-grade label:has([name=descricao]){grid-column:1/-1}
+.contrato-grade label:has([name=pessoa_id]){grid-column:span 2}
+.contrato-grade input:not([type=checkbox]),.contrato-grade select,.contrato-item input,.contrato-item select{width:100%;max-width:100%;box-sizing:border-box}
+.contrato-grade input[type=checkbox]{width:auto}
+.contrato-item{display:grid;grid-template-columns:minmax(0,3fr) repeat(3,minmax(0,1fr));gap:12px;align-items:end;padding:12px 0;border-bottom:1px solid #e2e8f0}
+.contrato-formulario .contrato-acoes{justify-content:flex-end}
+.contrato-formulario .pesquisar-catalogo-contrato{width:auto}
+.contrato-formulario .busca-catalogo-contrato{max-width:480px}
+@media(max-width:900px){.contrato-grade,.contrato-item{grid-template-columns:repeat(2,minmax(0,1fr))}.contrato-grade label:has([name=pessoa_id]),.contrato-item label:first-child{grid-column:1/-1}}
+@media(max-width:540px){.contrato-grade,.contrato-item{grid-template-columns:minmax(0,1fr)}.contrato-secao{padding:12px}.contrato-grade label{grid-column:1/-1}}
