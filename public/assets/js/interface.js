@@ -322,3 +322,28 @@ document.querySelectorAll('.ui-cadastro').forEach(bloco=>{
  buscas.forEach(c=>c.addEventListener('input',atualizar));
  atualizar();
 });
+
+/* Linhas contratuais progressivas: mantém os nomes e o limite do servidor. */
+document.querySelectorAll('.contrato-formulario [data-catalogo-contrato]').forEach(bloco=>{
+ const linhas=Array.from(bloco.querySelectorAll('[data-contrato-item]'));
+ const adicionar=bloco.querySelector('[data-contrato-adicionar]');
+ if(!adicionar||!linhas.length)return;
+ const atualizar=()=>{adicionar.hidden=!linhas.some(l=>l.hidden);};
+ const mostrar=(linha,visivel)=>{linha.hidden=!visivel;linha.querySelectorAll('input,select').forEach(c=>c.disabled=!visivel);};
+ linhas.forEach((linha,i)=>{
+  const remover=linha.querySelector('[data-contrato-remover]');
+  const servico=linha.querySelector('select');
+  mostrar(linha,i===0||!!servico.value);
+  remover.hidden=false;
+  remover.addEventListener('click',()=>{
+   servico.value='';
+   linha.querySelectorAll('input').forEach(c=>c.value=c.defaultValue);
+   mostrar(linha,false);atualizar();adicionar.focus();
+  });
+ });
+ adicionar.addEventListener('click',()=>{
+  const linha=linhas.find(l=>l.hidden);if(!linha)return;
+  mostrar(linha,true);atualizar();linha.querySelector('select').focus();
+ });
+ atualizar();
+});
