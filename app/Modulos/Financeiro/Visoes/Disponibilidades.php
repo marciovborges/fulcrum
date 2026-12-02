@@ -23,17 +23,35 @@ final class Disponibilidades {
   }
   if(!$ls)$h.='<tr><td colspan="5">Nenhuma conta financeira encontrada.</td></tr>';
   $h.='</tbody></table></div>'.$aberturas;
-  foreach($ed as $e){$id=(int)$e['id'];$contas=array_filter($ls,static fn($l)=>(int)$l['empresa_id']===$id);$h.='<section class="painel"><h3>Transferências — '.self::e($e['nome']).'</h3><div class="ui-acoes"><button type="button" class="ui-acao ui-novo" data-ui-painel aria-controls="disp-transferir-'.$id.'" aria-expanded="false">+ Nova transferência</button></div><section class="ui-painel" id="disp-transferir-'.$id.'">'.self::form('transferir',$id).self::contas($contas,'origem').self::contas($contas,'destino').'<label>Data<input type="date" name="data" required></label><label>Valor<input type="number" name="valor" min="0.01" step="0.01" required></label><button>Transferir</button></form></section>';
-   $s=$db->prepare('SELECT t.id,t.data_movimento,t.valor,a.nome origem,b.nome destino FROM transferencias_financeiras t JOIN contas_financeiras a ON a.id=t.conta_origem_id AND a.empresa_id=t.empresa_id JOIN contas_financeiras b ON b.id=t.conta_destino_id AND b.empresa_id=t.empresa_id WHERE t.empresa_id=? AND t.estorno_de IS NULL AND NOT EXISTS(SELECT 1 FROM transferencias_financeiras x WHERE x.estorno_de=t.id) ORDER BY t.data_movimento DESC,t.id DESC LIMIT 200');$s->execute([$id]);
-   $h.='<div class="tabela-rolagem ui-listagem"><table><thead><tr><th>Data</th><th>Origem</th><th>Destino</th><th>Valor (R$)</th><th>Ações</th></tr></thead><tbody>';$janelas='';
-   foreach($s->fetchAll(\PDO::FETCH_ASSOC) as $t){
-    $janela='transferencia-'.$id.'-'.(int)$t['id'];
-    $h.='<tr><td>'.self::e($t['data_movimento']).'</td><td>'.self::e($t['origem']).'</td><td>'.self::e($t['destino']).'</td><td class="valor-tabela">'.self::e($t['valor']).'</td><td><button type="button" class="acao-icone" data-icone="estorno" data-janela="'.$janela.'" title="Estornar transferência" aria-label="Estornar transferência" aria-haspopup="dialog">Estornar</button></td></tr>';
-    $janelas.='<dialog id="'.$janela.'" class="janela-sobreposta" aria-labelledby="'.$janela.'-titulo"><header class="janela-sobreposta-cabecalho"><h3 id="'.$janela.'-titulo">Estornar transferência</h3><button type="button" class="janela-fechar" aria-label="Fechar">×</button></header><section class="janela-sobreposta-corpo"><p>'.self::e($t['origem'].' → '.$t['destino'].' R$ '.$t['valor']).'</p>'.self::form('estorno',$id).'<input type="hidden" name="estorno_id" value="'.(int)$t['id'].'"><label>Data do estorno<input type="date" name="data" required></label><button>Confirmar estorno</button></form></section></dialog>';
-   }
-   $h.='</tbody></table></div>'.$janelas;
-   $h.='</section>';
-  }
+  return $h.'</div>';
+ }
+ public static function transferencias(\PDO $db,array $emp,array $ed,array $ls,array $f):string{
+  $ids=array_map('intval',array_column($emp,'id'));$edit=array_map('intval',array_column($ed,'id'));$nomes=array_column($emp,'nome','id');
+  $empresa=$f['empresa']??'';$inicio=$f['inicio']??'';$fim=$f['fim']??'';$busca=$f['busca']??'';
+  foreach([$empresa,$inicio,$fim,$busca] as $v)if(!is_string($v))throw new \DomainException('Filtro inválido.');
+  if($empresa!==''&&!in_array(filter_var($empresa,FILTER_VALIDATE_INT),$ids,true))throw new \DomainException('Empresa não autorizada.');
+  foreach([$inicio,$fim] as $d)if($d!==''&&(!preg_match('/^\d{4}-\d{2}-\d{2}$/D',$d)||!checkdate((int)substr($d,5,2),(int)substr($d,8,2),(int)substr($d,0,4))))throw new \DomainException('Data inválida.');
+  if(($inicio!==''&&$fim!==''&&$inicio>$fim)||mb_strlen($busca)>150)throw new \DomainException('Filtro inválido.');
+  $h='<div class="ui-cadastro"><div class="ui-acoes">';
+  if($ed)$h.='<button type="button" class="ui-acao ui-novo" data-ui-painel aria-controls="trans-nova" aria-expanded="false">+ Nova transferência</button>';
+  $h.='<button type="button" class="ui-acao" data-ui-painel aria-controls="trans-filtro" aria-expanded="false">Filtrar</button><a class="ui-acao" href="/financeiro/transferencias">Limpar filtros</a></div>';
+  if($ed){$h.='<section class="ui-painel" id="trans-nova">';foreach($ed as $e){$id=(int)$e['id'];$contas=array_filter($ls,static fn($l)=>(int)$l['empresa_id']===$id);$h.='<details'.(count($ed)===1?' open':'').'><summary>'.self::e($e['nome']).'</summary>'.self::form('transferir',$id).self::contas($contas,'origem').self::contas($contas,'destino').'<label>Data<input type="date" name="data" required></label><label>Valor<input type="number" name="valor" min="0.01" step="0.01" required></label><button>Transferir</button></form></details>';}$h.='</section>';}
+  $h.='<section class="ui-painel ui-filtros" id="trans-filtro"><form method="get">';
+  if(count($emp)>1){$h.='<label>Empresa<select name="empresa"><option value="">Todas</option>';foreach($emp as $e)$h.='<option value="'.(int)$e['id'].'"'.((string)$e['id']===$empresa?' selected':'').'>'.self::e($e['nome']).'</option>';$h.='</select></label>';}
+  $h.='<label>Início<input type="date" name="inicio" value="'.self::e($inicio).'"></label><label>Fim<input type="date" name="fim" value="'.self::e($fim).'"></label><label>Origem ou destino<input name="busca" maxlength="150" value="'.self::e($busca).'"></label><button>Aplicar filtros</button></form></section>';
+  $sel=$empresa===''?$ids:[(int)$empresa];$args=$sel;
+  $sql=' FROM transferencias_financeiras t JOIN contas_financeiras a ON a.id=t.conta_origem_id AND a.empresa_id=t.empresa_id JOIN contas_financeiras b ON b.id=t.conta_destino_id AND b.empresa_id=t.empresa_id WHERE t.empresa_id IN ('.implode(',',array_fill(0,count($sel),'?')).') AND t.estorno_de IS NULL';
+  if($inicio!==''){$sql.=' AND t.data_movimento>=?';$args[]=$inicio;}if($fim!==''){$sql.=' AND t.data_movimento<=?';$args[]=$fim;}if($busca!==''){$sql.=' AND (LOCATE(?,a.nome)>0 OR LOCATE(?,b.nome)>0)';$args[]=$busca;$args[]=$busca;}
+  $pg=filter_var($f['pagina']??1,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>100000]]);if($pg===false||!$sel)throw new \DomainException('Consulta inválida.');
+  $s=$db->prepare('SELECT COUNT(*)'.$sql);$s->execute($args);$total=(int)$s->fetchColumn();$ultima=max(1,(int)ceil($total/50));$pg=min($pg,$ultima);
+  $s=$db->prepare('SELECT t.id,t.empresa_id,t.data_movimento,t.valor,a.nome origem,b.nome destino,EXISTS(SELECT 1 FROM transferencias_financeiras x WHERE x.empresa_id=t.empresa_id AND x.estorno_de=t.id) estornada'.$sql.' ORDER BY t.data_movimento DESC,t.id DESC,t.empresa_id LIMIT 50 OFFSET '.(($pg-1)*50));$s->execute($args);$rows=$s->fetchAll(\PDO::FETCH_ASSOC);
+  $h.='<p class="ui-listagem-info">Total: '.$total.' registros</p><div class="tabela-rolagem ui-listagem"><table><thead><tr><th>Empresa</th><th>Data</th><th>Origem</th><th>Destino</th><th>Valor (R$)</th><th>Situação</th><th>Ações</th></tr></thead><tbody>';$janelas='';
+  foreach($rows as $t){$id=(int)$t['empresa_id'];$janela='transferencia-'.$id.'-'.(int)$t['id'];$h.='<tr><td>'.self::e($nomes[$id]).'</td><td>'.self::e($t['data_movimento']).'</td><td>'.self::e($t['origem']).'</td><td>'.self::e($t['destino']).'</td><td>'.self::e($t['valor']).'</td><td>'.($t['estornada']?'Estornada':'Efetivada').'</td><td>';
+   if(!$t['estornada']&&in_array($id,$edit,true)){$h.='<button type="button" class="acao-icone" data-icone="estorno" data-janela="'.$janela.'" aria-label="Estornar transferência">Estornar</button>';$janelas.='<dialog id="'.$janela.'" class="janela-sobreposta"><header class="janela-sobreposta-cabecalho"><h3>Estornar transferência</h3><button type="button" class="janela-fechar" aria-label="Fechar">×</button></header><section class="janela-sobreposta-corpo"><p>'.self::e($t['origem'].' → '.$t['destino'].' R$ '.$t['valor']).'</p>'.self::form('estorno',$id).'<input type="hidden" name="estorno_id" value="'.(int)$t['id'].'"><label>Data do estorno<input type="date" name="data" required></label><button>Confirmar estorno</button></form></section></dialog>';}
+   $h.='</td></tr>';}
+  if(!$rows)$h.='<tr><td colspan="7">Nenhuma transferência encontrada.</td></tr>';
+  $h.='</tbody></table></div>'.$janelas;
+  foreach([$pg-1=>'Anterior',$pg+1=>'Próxima'] as $n=>$l)if($n>=1&&$n<=$ultima)$h.='<a class="ui-acao" href="/financeiro/transferencias?'.self::e(http_build_query(['empresa'=>$empresa,'inicio'=>$inicio,'fim'=>$fim,'busca'=>$busca,'pagina'=>$n])).'">'.$l.'</a> ';
   return $h.'</div>';
  }
 }
