@@ -872,14 +872,18 @@ echo "Integracao comercial: OK\n";
  $db->beginTransaction();
  try{
   $ins=$db->prepare("INSERT INTO centros_custo(empresa_id,nome) VALUES(?,?)");
-  for($i=1;$i<=55;$i++)$ins->execute([1,sprintf('Paginacao CI %03d',$i)]);
+  for($i=1;$i<=255;$i++)$ins->execute([1,sprintf('Paginacao CI %03d',$i)]);
   $ins->execute([2,'Paginacao CI externa']);
   $svc=\Fulcrum\Modulos\Financeiro\Servicos\CadastrosBasicos::class;
   $empresas=[['id'=>1,'nome'=>'A']];
   $p=$svc::paginar($db,'centros_custo',$empresas,['busca'=>'Paginacao CI','pagina'=>1]);
-  conferir($p['total']===55&&count($p['registros'])===50,'Paginacao sem teto e isolamento');
+  conferir($p['total']===255&&count($p['registros'])===50,'Paginacao sem teto e isolamento');
   $p=$svc::paginar($db,'centros_custo',$empresas,['busca'=>'Paginacao CI','pagina'=>2]);
-  conferir($p['total']===55&&count($p['registros'])===5&&$p['registros'][0]['nome']==='Paginacao CI 051','Segunda pagina estavel');
+  conferir($p['total']===255&&count($p['registros'])===50&&$p['registros'][0]['nome']==='Paginacao CI 051','Segunda pagina estavel');
+  $p=$svc::paginar($db,'centros_custo',$empresas,['busca'=>'Paginacao CI','pagina'=>6]);
+  conferir($p['total']===255&&count($p['registros'])===5&&$p['registros'][0]['nome']==='Paginacao CI 251','Registros alem do antigo teto de 200');
+  $p=$svc::paginar($db,'centros_custo',$empresas,['busca'=>'Paginacao CI 255']);
+  conferir($p['total']===1&&$p['registros'][0]['nome']==='Paginacao CI 255','Busca alem do antigo teto');
   $nega(fn()=>$svc::paginar($db,'centros_custo',$empresas,['empresa'=>'2']));
  }finally{$db->rollBack();}
  echo "Integracao de consultas paginadas OK\n";
