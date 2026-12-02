@@ -86,6 +86,8 @@ exigirInterface(str_contains($h,'Exibindo 51–51 de 151 registros'),'Contagem p
 exigirInterface(str_contains($h,'busca=Centro&amp;situacao=0')&&str_contains($h,'pagina=3'),'Filtros não preservados');
 exigirInterface(!str_contains($h,'<select name="empresa_id"'),'Empresa única deve ser automática');
 exigirInterface(str_contains(Cadastros::renderizar(['centros_custo'=>[]],$emp,[]),'Nenhum registro encontrado.'),'Tabela vazia sem mensagem');
+$h=Cadastros::renderizar($cad,$emp,$emp,['centros_custo'=>['total'=>51,'pagina'=>2,'limite'=>50]],[]);
+exigirInterface(str_contains($h,'>Primeira</a>')&&str_contains($h,'>Anterior</a>'),'Ações de paginação com destino coincidente devem permanecer disponíveis');
 echo "Regressao de cadastros paginados OK\n";
 
 $menu=\Fulcrum\Nucleo\Menu::class;
