@@ -27,3 +27,17 @@ $_SESSION=[];
 if($csrf::validar($t))throw new RuntimeException('Token de sessao anterior aceito');
 putenv('MFA_CHAVE');
 echo "OK: segurança unitária\n";
+
+ // Valida diagnóstico sem registrar mensagens ou parâmetros sensíveis.
+ $log=tempnam(sys_get_temp_dir(),'fulcrum-incidente-');
+ if($log===false)throw new RuntimeException('Falha ao criar log descartável');
+ $anterior=ini_get('error_log');
+ try{
+  ini_set('error_log',$log);
+  $ex=new PDOException('SEGREDO_DE_TESTE',0);
+  $ex->errorInfo=['42S22',1054,'SEGREDO_DE_TESTE'];
+  \Fulcrum\Nucleo\Incidentes::registrar('teste.pdo',$ex);
+  $saida=file_get_contents($log);
+  if($saida===false||str_contains($saida,'SEGREDO_DE_TESTE')||!str_contains($saida,'"codigo_driver":1054')||!str_contains($saida,'"arquivo":"seguranca.php"')||!str_contains($saida,'"linha":'))throw new RuntimeException('Diagnóstico inseguro ou incompleto');
+ }finally{ini_set('error_log',(string)$anterior);unlink($log);}
+ echo "OK: diagnóstico privado de incidentes\n";
