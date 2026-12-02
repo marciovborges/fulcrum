@@ -45,11 +45,22 @@ $r->adicionar('GET','/estoque/consulta',static function():void{
  usort($rows,static fn($a,$b)=>[(int)$a['id'],(int)$a['empresa_id']]<=>[(int)$b['id'],(int)$b['empresa_id']]);
  $cols=match($sec){'posicao'=>['nome'=>'Produto','saldo'=>'Saldo','estoque_minimo'=>'Mínimo','estoque_maximo'=>'Máximo'],'produtos'=>['nome'=>'Produto','preco_varejo'=>'Preço (R$)'],default=>['codigo_interno'=>'Código interno','nome'=>'Serviço','preco'=>'Preço (R$)']};
  $base='/estoque/consulta?secao='.$sec;
- $h='<div class="ui-cadastro"><div class="ui-acoes"><button type="button" class="ui-acao" data-ui-painel aria-controls="estoque-filtros" aria-expanded="false">Filtrar</button><a class="ui-acao" href="'.$base.'">Limpar filtros</a></div><section id="estoque-filtros" class="ui-painel ui-filtros"><form method="get"><input type="hidden" name="secao" value="'.$sec.'">';
+ $empEd=[];try{[, $empEd]=CadastrosBasicos::contexto($c,$u,$o,'estoque.editar');}catch(DomainException $ex){}
+ $empEd=array_values(array_filter($empEd,static fn($x)=>in_array((int)$x['id'],$ids,true)));
+ if($sec==='produtos'&&!\Fulcrum\Nucleo\Permissoes::organizacao($c,$u,$o))$empEd=[];
+ $novo='';
+ if($sec!=='posicao'&&$empEd){
+ if(count($empEd)===1)$novo='<a class="ui-acao ui-novo" href="'.$base.'&amp;empresa='.(int)$empEd[0]['id'].'&amp;novo=1">+ Novo registro</a>';
+ else $novo='<button type="button" class="ui-acao ui-novo" data-ui-painel aria-controls="estoque-escolher-empresa" aria-expanded="false">+ Novo registro</button>';
+ }
+
+ $h='<div class="ui-cadastro"><div class="ui-acoes">'.$novo.'<button type="button" class="ui-acao" data-ui-painel aria-controls="estoque-filtros" aria-expanded="false">Filtrar</button><a class="ui-acao" href="'.$base.'">Limpar filtros</a></div><section id="estoque-filtros" class="ui-painel ui-filtros"><form method="get"><input type="hidden" name="secao" value="'.$sec.'">';
  if(count($ids)>1){$h.='<label>Empresa<select name="empresa"><option value="todas">Todas as autorizadas</option>';foreach($nomes as $eid=>$nome)$h.='<option value="'.(int)$eid.'"'.((string)$eid===(string)$empresaFiltro?' selected':'').'>'.$e($nome).'</option>';$h.='</select></label>';}
  if($sec==='produtos')$h.='<label>Pesquisar<input name="busca" maxlength="180" value="'.$e($busca).'"></label>';
  if($sec==='posicao'){$h.='<label>Situação<select name="filtro">';foreach($filtros as $k=>$v)$h.='<option value="'.$e($k).'"'.($k===$filtro?' selected':'').'>'.$e($v).'</option>';$h.='</select></label>';}
- $h.='<button>Aplicar filtros</button></form></section><div class="tabela-rolagem ui-listagem"><table><thead><tr><th>Código</th>';
+ $h.='<button>Aplicar filtros</button></form></section>';
+ if($sec!=='posicao'&&count($empEd)>1){$h.='<section id="estoque-escolher-empresa" class="ui-painel ui-filtros" data-ui-aberto="false"><form method="get"><input type="hidden" name="secao" value="'.$sec.'"><input type="hidden" name="novo" value="1"><label>Empresa responsável<select name="empresa" required><option value="">Selecione</option>';foreach($empEd as $x)$h.='<option value="'.(int)$x['id'].'">'.$e($x['nome']).'</option>';$h.='</select></label><button>Continuar</button></form></section>';}
+ $h.='<div class="tabela-rolagem ui-listagem"><table><thead><tr><th>Código</th>';
  foreach($cols as $v)$h.='<th>'.$e($v).'</th>';
  $h.='<th>Empresa</th><th>Ativo</th><th>Ações</th></tr></thead><tbody>';
  $pagina=array_slice($rows,0,50);
@@ -57,7 +68,7 @@ $r->adicionar('GET','/estoque/consulta',static function():void{
  if(!$pagina)$h.='<tr><td colspan="'.(count($cols)+4).'">Nenhum registro encontrado.</td></tr>';
  $h.='</tbody></table></div>';
  if(count($rows)>50){$ultimo=end($pagina);$h.='<a href="'.$base.'&amp;'.$e(http_build_query(['empresa'=>$empresaFiltro,'apos'=>$ultimo['id'],'cursor_empresa'=>$ultimo['empresa_id'],'busca'=>$busca,'filtro'=>$filtro,'_ui_filtro'=>$_GET['_ui_filtro']??''])).'">Próxima página</a>';}
- foreach($emp as $x)$h.='<p><a href="'.$base.'&amp;empresa='.(int)$x['id'].'&amp;novo=1">Operações — '.$e($x['nome']).'</a></p>';
+ if($sec==='posicao')foreach($emp as $x)$h.='<p><a href="'.$base.'&amp;empresa='.(int)$x['id'].'&amp;novo=1">Operações — '.$e($x['nome']).'</a></p>';
  pagina($titulos[$sec],$h.'</div>');return;
  }
  $h='<div class="ui-cadastro"><form method="get"><input type="hidden" name="secao" value="'.$e($tela).'"><label>Empresa<select name="empresa">';
@@ -145,7 +156,7 @@ $r->adicionar('GET','/estoque/consulta',static function():void{
  $csrf=$e(\Fulcrum\Nucleo\ProtecaoCsrf::token());
  if($editar){
  $novoEstoque='<button type="button" class="ui-acao ui-novo" data-ui-painel aria-controls="estoque-novo" aria-expanded="false">+ Novo registro</button>';
- $h.='<section id="estoque-novo" class="ui-painel" data-ui-aberto="'.($codigo?'true':'false').'"><h3>'.($codigo?'Editar tabela':'Nova tabela').'</h3><form method="post" action="/estoque/tabelas-precos"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="empresa" value="'.$id.'"><input type="hidden" name="id" value="'.$codigo.'"><input type="hidden" name="acao" value="salvar"><label>Nome<input name="nome" required maxlength="150" value="'.$e($v['nome']).'"></label><label>Ativo<select name="ativo"><option value="1"'.($v['ativo']?' selected':'').'>Sim</option><option value="0"'.(!$v['ativo']?' selected':'').'>Não</option></select></label><button>Salvar tabela</button></form><a href="/estoque/consulta?secao=tabelas_precos&amp;empresa='.$id.'">Nova tabela / cancelar</a></section>';
+ $h.='<section id="estoque-novo" class="ui-painel" data-ui-aberto="'.($codigo||isset($_GET['novo'])?'true':'false').'"><h3>'.($codigo?'Editar tabela':'Nova tabela').'</h3><form method="post" action="/estoque/tabelas-precos"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="empresa" value="'.$id.'"><input type="hidden" name="id" value="'.$codigo.'"><input type="hidden" name="acao" value="salvar"><label>Nome<input name="nome" required maxlength="150" value="'.$e($v['nome']).'"></label><label>Ativo<select name="ativo"><option value="1"'.($v['ativo']?' selected':'').'>Sim</option><option value="0"'.(!$v['ativo']?' selected':'').'>Não</option></select></label><button>Salvar tabela</button></form><a href="/estoque/consulta?secao=tabelas_precos&amp;empresa='.$id.'">Nova tabela / cancelar</a></section>';
  }
  $h.='<section class="painel"><h3>Consultar preço efetivo</h3><form method="get"><input type="hidden" name="secao" value="tabelas_precos"><input type="hidden" name="empresa" value="'.$id.'"><label>Código da tabela (0 = varejo)<input type="number" name="editar" min="0" required value="'.$codigo.'"></label><label>Código do produto<input type="number" name="produto" min="1" required value="'.$e($produto?:'').'"></label><button>Consultar</button></form>';
  if($produto){$preco=TabelasPrecos::consultar($c,$u,$o,$id,$produto,$codigo?:null);$h.='<p>Preço efetivo: R$ '.$e($preco).'</p>';}
@@ -213,7 +224,7 @@ $r->adicionar('GET','/estoque/consulta',static function():void{
  $v=['nome'=>'','sigla'=>''];
  if($codigo){$achados=array_values(array_filter(Auxiliares::listar($c,$u,$o,$id,$sec,$codigo-1),static fn($l)=>(int)$l['id']===$codigo));if(!$achados)throw new DomainException('Registro indisponível.');$v=$achados[0];}
  $novoEstoque='<button type="button" class="ui-acao ui-novo" data-ui-painel aria-controls="estoque-novo" aria-expanded="false">+ Novo registro</button>';
- $h.='<section id="estoque-novo" class="ui-painel" data-ui-aberto="'.($codigo?'true':'false').'"><h3>'.($codigo?'Editar cadastro':'Novo cadastro').'</h3><form method="post" action="/estoque/auxiliares"><input type="hidden" name="csrf" value="'.$e(\Fulcrum\Nucleo\ProtecaoCsrf::token()).'"><input type="hidden" name="empresa" value="'.$id.'"><input type="hidden" name="tipo" value="'.$sec.'"><input type="hidden" name="id" value="'.$codigo.'"><label>Nome<input name="nome" required maxlength="'.($sec==='unidades'?100:150).'" value="'.$e($v['nome']).'"></label>';
+ $h.='<section id="estoque-novo" class="ui-painel" data-ui-aberto="'.($codigo||isset($_GET['novo'])?'true':'false').'"><h3>'.($codigo?'Editar cadastro':'Novo cadastro').'</h3><form method="post" action="/estoque/auxiliares"><input type="hidden" name="csrf" value="'.$e(\Fulcrum\Nucleo\ProtecaoCsrf::token()).'"><input type="hidden" name="empresa" value="'.$id.'"><input type="hidden" name="tipo" value="'.$sec.'"><input type="hidden" name="id" value="'.$codigo.'"><label>Nome<input name="nome" required maxlength="'.($sec==='unidades'?100:150).'" value="'.$e($v['nome']).'"></label>';
  if($sec==='unidades')$h.='<label>Sigla<input name="sigla" required maxlength="12" value="'.$e($v['sigla']).'"></label>';
  $h.='<button>Salvar</button></form><a href="/estoque/consulta?secao='.$sec.'&amp;empresa='.$id.'">Cancelar edição</a></section>';
  }
@@ -228,7 +239,7 @@ $r->adicionar('GET','/estoque/consulta',static function():void{
  $v=['tipo'=>'REVENDA','ativo'=>1,'movimenta_estoque'=>1,'comercializavel_pdv'=>1,'vendido_separadamente'=>1,'habilita_fiscal'=>0];
  if($codigo){$ls=Produtos::listar($c,$u,$o,$id,$codigo-1);if(!$ls||(int)$ls[0]['id']!==$codigo)throw new DomainException('Produto indisponível.');$v=$ls[0];}
  $novoEstoque='<button type="button" class="ui-acao ui-novo" data-ui-painel aria-controls="estoque-novo" aria-expanded="false">+ Novo registro</button>';
- $h.='<section id="estoque-novo" class="ui-painel" data-ui-aberto="'.($codigo?'true':'false').'"><h3>'.($codigo?'Editar produto '.$codigo:'Novo produto').'</h3><form method="post" action="/estoque/produtos"><input type="hidden" name="csrf" value="'.$e(\Fulcrum\Nucleo\ProtecaoCsrf::token()).'"><input type="hidden" name="empresa" value="'.$id.'"><input type="hidden" name="id" value="'.$codigo.'">';
+ $h.='<section id="estoque-novo" class="ui-painel" data-ui-aberto="'.($codigo||isset($_GET['novo'])?'true':'false').'"><h3>'.($codigo?'Editar produto '.$codigo:'Novo produto').'</h3><form method="post" action="/estoque/produtos"><input type="hidden" name="csrf" value="'.$e(\Fulcrum\Nucleo\ProtecaoCsrf::token()).'"><input type="hidden" name="empresa" value="'.$id.'"><input type="hidden" name="id" value="'.$codigo.'">';
  foreach(['nome'=>['Nome',180],'codigo_referencia'=>['Referência',80],'codigo_barras'=>['Código de barras',50],'marca'=>['Marca',100],'modelo'=>['Modelo',100]] as $k=>[$rotulo,$limite])$h.='<label>'.$rotulo.'<input name="'.$k.'" maxlength="'.$limite.'"'.($k==='nome'?' required':'').' value="'.$e($v[$k]??'').'"></label>';
  $h.='<label>Tipo<select name="tipo">';
  foreach(['REVENDA'=>'Revenda','CONSUMO'=>'Consumo','USO_INTERNO'=>'Uso interno'] as $k=>$rotulo)$h.='<option value="'.$k.'"'.($v['tipo']===$k?' selected':'').'>'.$rotulo.'</option>';
@@ -254,7 +265,7 @@ $r->adicionar('GET','/estoque/consulta',static function():void{
  if($codigo===false)throw new DomainException('Código inválido.');
  $v=$codigo?Servicos::obter($c,$u,$o,$id,$codigo):['nome'=>'','descricao'=>'','preco'=>'','custo'=>'0','comissao'=>'0','ativo'=>1,'comercializavel_pdv'=>1,'grupo_id'=>null];
  $novoEstoque='<button type="button" class="ui-acao ui-novo" data-ui-painel aria-controls="estoque-novo" aria-expanded="false">+ Novo registro</button>';
- $h.='<section id="estoque-novo" class="ui-painel" data-ui-aberto="'.($codigo?'true':'false').'"><h3>'.($codigo?'Editar serviço '.$codigo:'Novo serviço').'</h3><form method="post" action="/estoque/servicos"><input type="hidden" name="csrf" value="'.$e(\Fulcrum\Nucleo\ProtecaoCsrf::token()).'"><input type="hidden" name="empresa" value="'.$id.'"><input type="hidden" name="id" value="'.$codigo.'"><label>Nome<input name="nome" maxlength="180" required value="'.$e($v['nome']).'"></label><label>Descrição<textarea name="descricao" maxlength="16000">'.$e($v['descricao']).'</textarea></label>';
+ $h.='<section id="estoque-novo" class="ui-painel" data-ui-aberto="'.($codigo||isset($_GET['novo'])?'true':'false').'"><h3>'.($codigo?'Editar serviço '.$codigo:'Novo serviço').'</h3><form method="post" action="/estoque/servicos"><input type="hidden" name="csrf" value="'.$e(\Fulcrum\Nucleo\ProtecaoCsrf::token()).'"><input type="hidden" name="empresa" value="'.$id.'"><input type="hidden" name="id" value="'.$codigo.'"><label>Nome<input name="nome" maxlength="180" required value="'.$e($v['nome']).'"></label><label>Descrição<textarea name="descricao" maxlength="16000">'.$e($v['descricao']).'</textarea></label>';
  $h.='<label>Código interno<input name="codigo_interno" maxlength="80" placeholder="Automático se vazio" value="'.$e($v['codigo_interno']??'').'"></label><label>Unidade de cobrança<input name="unidade_cobranca" maxlength="40" required value="'.$e($v['unidade_cobranca']??'UNIDADE').'"></label>';
  foreach(['preco'=>['Preço (R$)','0.01'],'custo'=>['Custo (R$)','0.000001'],'comissao'=>['Comissão (%)','0.0001']] as $k=>[$rotulo,$passo])$h.='<label>'.$rotulo.'<input type="number" name="'.$k.'" min="0" step="'.$passo.'"'.($k==='comissao'?' max="100"':'').' required value="'.$e($v[$k]).'"></label>';
  foreach(['ativo'=>'Ativo','pdv'=>'Disponível no PDV'] as $k=>$rotulo){$atual=(int)$v[$k==='pdv'?'comercializavel_pdv':$k];$h.='<label>'.$rotulo.'<select name="'.$k.'"><option value="1"'.($atual?' selected':'').'>Sim</option><option value="0"'.(!$atual?' selected':'').'>Não</option></select></label>';}
@@ -276,7 +287,7 @@ $r->adicionar('GET','/estoque/consulta',static function():void{
  $v=['nome'=>'','ativo'=>1];
  if($codigo){$gs=Servicos::grupos($c,$u,$o,$id,$codigo-1);if(!$gs||(int)$gs[0]['id']!==$codigo)throw new DomainException('Grupo inexistente.');$v=$gs[0];}
  $novoEstoque='<button type="button" class="ui-acao ui-novo" data-ui-painel aria-controls="estoque-novo" aria-expanded="false">+ Novo registro</button>';
- $h.='<section id="estoque-novo" class="ui-painel" data-ui-aberto="'.($codigo?'true':'false').'"><h3>'.($codigo?'Editar grupo '.$codigo:'Novo grupo').'</h3><form method="post" action="/estoque/grupos-servicos"><input type="hidden" name="csrf" value="'.$e(\Fulcrum\Nucleo\ProtecaoCsrf::token()).'"><input type="hidden" name="empresa" value="'.$id.'"><input type="hidden" name="id" value="'.$codigo.'"><label>Nome<input name="nome" maxlength="150" required value="'.$e($v['nome']).'"></label><label>Ativo<select name="ativo"><option value="1"'.($v['ativo']?' selected':'').'>Sim</option><option value="0"'.(!$v['ativo']?' selected':'').'>Não</option></select></label><button>Salvar grupo</button></form><a href="/estoque/consulta?secao=grupos_servicos&amp;empresa='.$id.'">Novo grupo / cancelar edição</a></section>';
+ $h.='<section id="estoque-novo" class="ui-painel" data-ui-aberto="'.($codigo||isset($_GET['novo'])?'true':'false').'"><h3>'.($codigo?'Editar grupo '.$codigo:'Novo grupo').'</h3><form method="post" action="/estoque/grupos-servicos"><input type="hidden" name="csrf" value="'.$e(\Fulcrum\Nucleo\ProtecaoCsrf::token()).'"><input type="hidden" name="empresa" value="'.$id.'"><input type="hidden" name="id" value="'.$codigo.'"><label>Nome<input name="nome" maxlength="150" required value="'.$e($v['nome']).'"></label><label>Ativo<select name="ativo"><option value="1"'.($v['ativo']?' selected':'').'>Sim</option><option value="0"'.(!$v['ativo']?' selected':'').'>Não</option></select></label><button>Salvar grupo</button></form><a href="/estoque/consulta?secao=grupos_servicos&amp;empresa='.$id.'">Novo grupo / cancelar edição</a></section>';
  }
  }
  $h.='<div class="tabela-rolagem ui-listagem"><table><thead><tr>';foreach($campos as $rotulo)$h.='<th>'.$e($rotulo).'</th>';if($editar)$h.='<th>Ações</th>';$h.='</tr></thead><tbody>';
