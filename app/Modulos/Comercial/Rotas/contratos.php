@@ -34,6 +34,34 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  if(!$emp)throw new DomainException('Sem empresa autorizada para esta seção.');
  }
  $titulos=['consulta'=>'Consultar contratos','novo'=>'Novo contrato','comerciais'=>'Indicadores comerciais','financeiros'=>'Indicadores financeiros','feriados'=>'Feriados'];
+ if($secao==='consulta'&&!isset($_GET['contrato'])&&!isset($_GET['pendencias'])&&!isset($_GET['operacoes'])){
+ $esc=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
+ $nomes=array_column($emp,'nome','id');$ids=array_map('intval',array_keys($nomes));
+ $empresa=$_GET['empresa']??'todas';
+ if($empresa!=='todas'){$id=filter_var($empresa,FILTER_VALIDATE_INT);if(!in_array($id,$ids,true))throw new DomainException('Empresa não autorizada.');$ids=[$id];}
+ $busca=$_GET['busca']??'';$estado=$_GET['estado']??'';
+ if(!is_string($busca)||mb_strlen($busca)>100||!in_array($estado,['','ATIVO','SUSPENSO','ENCERRADO','CANCELADO'],true))throw new DomainException('Filtro inválido.');
+ $pg=filter_var($_GET['pagina']??1,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>100000]]);if($pg===false)throw new DomainException('Página inválida.');
+ [, $ed]=CadastrosBasicos::contexto($c,$u,$o,'comercial.editar');
+ $ed=array_values(array_intersect(array_map('intval',array_column($ed,'id')),array_map('intval',array_keys($nomes))));
+ $h='<div class="ui-cadastro"><div class="ui-acoes">'.($ed?'<a class="ui-acao ui-novo" href="/comercial/contratos?secao=novo">+ Novo contrato</a>':'').'<button type="button" class="ui-acao" data-ui-painel aria-controls="contratos-filtros" aria-expanded="false">Filtrar</button><a class="ui-acao" href="/comercial/contratos">Limpar filtros</a></div><section class="ui-painel ui-filtros" id="contratos-filtros"><form method="get">';
+ if(count($nomes)>1){$h.='<label>Empresa<select name="empresa"><option value="todas">Todas as autorizadas</option>';foreach($nomes as $id=>$nome)$h.='<option value="'.(int)$id.'"'.((string)$empresa===(string)$id?' selected':'').'>'.$esc($nome).'</option>';$h.='</select></label>';}
+ $h.='<label>Pesquisar<input name="busca" maxlength="100" value="'.$esc($busca).'"></label><label>Situação<select name="estado">';
+ foreach([''=>'Todas','ATIVO'=>'Ativo','SUSPENSO'=>'Suspenso','ENCERRADO'=>'Encerrado','CANCELADO'=>'Cancelado'] as $k=>$l)$h.='<option value="'.$k.'"'.($estado===$k?' selected':'').'>'.$l.'</option>';
+ $h.='</select></label><button>Aplicar filtros</button></form></section>';
+ $sql='SELECT c.id,c.empresa_id,c.numero,c.descricao,c.situacao,p.nome cliente FROM contratos c JOIN pessoas p ON p.empresa_id=c.empresa_id AND p.id=c.pessoa_id WHERE c.empresa_id IN ('.implode(',',array_fill(0,count($ids),'?')).')';$args=$ids;
+ if($estado!==''){$sql.=' AND c.situacao=?';$args[]=$estado;}
+ if($busca!==''){$sql.=' AND (LOCATE(?,c.numero)>0 OR LOCATE(?,c.descricao)>0 OR LOCATE(?,p.nome)>0)';array_push($args,$busca,$busca,$busca);}
+ $q=$db->prepare($sql.' ORDER BY c.id DESC,c.empresa_id LIMIT 21 OFFSET '.(($pg-1)*20));$q->execute($args);$linhas=$q->fetchAll(PDO::FETCH_ASSOC);
+ $h.='<div class="tabela-rolagem ui-listagem"><table><thead><tr><th>Número</th><th>Descrição</th><th>Cliente</th><th>Empresa</th><th>Situação</th><th>Ações</th></tr></thead><tbody>';
+ foreach(array_slice($linhas,0,20) as $v)$h.='<tr><td>'.$esc($v['numero']).'</td><td>'.$esc($v['descricao']).'</td><td>'.$esc($v['cliente']).'</td><td>'.$esc($nomes[$v['empresa_id']]).'</td><td>'.$esc($v['situacao']).'</td><td><a class="acao-icone" data-icone="ver" aria-label="Abrir contrato" href="/comercial/contratos?empresa='.(int)$v['empresa_id'].'&amp;contrato='.(int)$v['id'].'">Abrir contrato</a></td></tr>';
+ if(!$linhas)$h.='<tr><td colspan="6">Nenhum contrato encontrado.</td></tr>';
+ $h.='</tbody></table></div><p>';
+ foreach([$pg-1=>'Anterior',$pg+1=>'Próxima'] as $n=>$rotulo)if(($n>0&&$n<$pg)||($n>$pg&&count($linhas)>20))$h.='<a class="ui-acao" href="/comercial/contratos?'.$esc(http_build_query(['empresa'=>$empresa,'busca'=>$busca,'estado'=>$estado,'pagina'=>$n,'_ui_filtro'=>$_GET['_ui_filtro']??''])).'">'.$rotulo.'</a> ';
+ $h.='</p>';
+ foreach($emp as $x){try{Contratos::contexto($c,$u,$o,(int)$x['id'],'comercial.cobrar');Contratos::contexto($c,$u,$o,(int)$x['id'],'financeiro.editar');$h.='<p><a href="/comercial/contratos?operacoes=1&amp;empresa='.(int)$x['id'].'">Cobranças — '.$esc($x['nome']).'</a></p>';}catch(DomainException $ex){}}
+ pagina($titulos[$secao],$h.'</div>');return;
+ }
  if(($_GET['empresa']??'')==='todas'&&in_array($secao,['consulta','comerciais','financeiros'],true)){
  $esc=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
  $ids=array_map('intval',array_column($emp,'id'));
