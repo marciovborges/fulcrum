@@ -49,7 +49,7 @@ final class Financeiro {
             $h.='<div class="painel estado-vazio"><strong>'.($pagina===1?'Nenhuma conta '.$rotulo.' encontrada':'Nenhum registro nesta página').'</strong><p>'.($pagina===1?($editaveis?'Utilize a opção Novo título para cadastrar uma conta.':'Não há registros para as empresas selecionadas.'):'Retorne à página anterior.').'</p></div>';
             return $h.($pagina>1?'<p><a href="/financeiro?natureza='.$natureza.'&amp;anexos='.$anexos.'&amp;pagina='.($pagina-1).'">Anterior</a></p>':'').'</div>';
         }
-        $h.='<p>Página '.$pagina.' — até 50 parcelas, ordenadas por vencimento.</p><div class="tabela-rolagem ui-listagem"><table><thead><tr><th>Vencimento</th><th>Descrição</th><th>Pessoa</th><th>Empresa</th><th>Parcela</th><th>Valor (R$)</th><th>Saldo (R$)</th><th>Situação</th><th>Ações</th></tr></thead><tbody>';
+        $h.='<p class="ui-listagem-info">Até 50 parcelas por página, ordenadas por vencimento.</p><div class="tabela-rolagem ui-listagem"><table><thead><tr><th>Vencimento</th><th>Descrição</th><th>Pessoa</th><th>Empresa</th><th>Parcela</th><th>Valor (R$)</th><th>Saldo (R$)</th><th>Situação</th><th>Ações</th></tr></thead><tbody>';
         $janelas='';
         foreach($parcelas as $p){
             $id=(int)$p['empresa_id'];$pid=(int)$p['id'];
@@ -91,6 +91,6 @@ final class Financeiro {
             $h.='</div></td></tr>';
         }
         $url='/financeiro?natureza='.$natureza.'&amp;anexos='.$anexos.'&amp;pagina=';
-        return $h.'</tbody></table></div>'.$janelas.'<p class="rodape-financeiro">'.(int)($parcelas[0]['total_registros']??count($parcelas)).' registros — Página '.$pagina.' de '.max(1,(int)ceil(($parcelas[0]['total_registros']??count($parcelas))/50)).' | '.($pagina>1?'<a href="'.$url.($pagina-1).'">Anterior</a> | ':'').($mais&&$pagina<100000?'<a href="'.$url.($pagina+1).'">Próxima</a>':'').'</p></div>';
+        return $h.'</tbody></table></div>'.$janelas.'<p class="rodape-financeiro">'.(int)($parcelas[0]['total_registros']??count($parcelas)).' registros — Página '.$pagina.' de '.max(1,(int)ceil(($parcelas[0]['total_registros']??count($parcelas))/50)) .($pagina>1?' | ':'').($pagina>1?'<a href="'.$url.($pagina-1).'">Anterior</a>':'').($mais&&$pagina<100000?' | ':'').($mais&&$pagina<100000?'<a href="'.$url.($pagina+1).'">Próxima</a>':'').'</p></div>';
     }
 }
