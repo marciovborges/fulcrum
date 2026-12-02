@@ -193,3 +193,12 @@ dialog.janela-sobreposta::backdrop{background:rgba(15,28,42,.62);}
 .ui-cadastro .ui-filtro-estado{color:#246b40;font-size:.875rem;font-weight:600;align-self:center;margin-inline-start:4px}
 .ui-cadastro .ui-filtro-estado[hidden]{display:none!important}
 @media print{.ui-cadastro .ui-filtro-estado{display:none!important}}
+
+/* Relatórios gerenciais: indicadores e ações compartilhadas. */
+.ui-relatorio .relatorio-indicadores{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:1rem;margin:1rem 0}
+.ui-relatorio .relatorio-indicador{min-width:0;margin:0;padding:1rem}
+.ui-relatorio .relatorio-indicador h3{margin:0 0 .5rem;font-size:.95rem}
+.ui-relatorio .relatorio-indicador strong{font-size:1.4rem;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.ui-relatorio .acoes-relatorios{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}
+.ui-relatorio .acoes-relatorios button{width:auto}
+@media print{.ui-relatorio .ui-acoes,.ui-relatorio .ui-filtros{display:none!important}.ui-relatorio .relatorio-indicador{break-inside:avoid}.ui-relatorio .ui-listagem{overflow:visible}}
