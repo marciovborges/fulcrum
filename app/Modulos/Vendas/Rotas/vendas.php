@@ -16,6 +16,11 @@ $r->adicionar('GET','/vendas',static function():void{
  $secao=$_GET['secao']??'consulta';
  if(!in_array($secao,['consulta','pdv','realizadas','rascunhos','canceladas'],true))throw new DomainException('Seção inválida.');
  $modoPdv=$secao==='pdv'&&!$v;
+ if($modoPdv&&count($ids)>1&&(!isset($_GET['empresa'])||$_GET['empresa']==='todas')){
+ $h='<div class="ui-cadastro"><section class="ui-painel" data-ui-aberto="true"><form method="get"><input type="hidden" name="secao" value="pdv"><label>Empresa responsável<select name="empresa" required><option value="">Selecione</option>';
+ foreach($emp as $x)$h.='<option value="'.(int)$x['id'].'">'.$esc($x['nome']).'</option>';
+ pagina('Fulcrum PDV',$h.'</select></label><button>Continuar</button></form></section></div>');return;
+ }
  if(($v||isset($_GET['novo'])||isset($_GET['configurar'])||isset($_GET['cliente_busca']))&&count($ids)>1&&(!isset($_GET['empresa'])||$_GET['empresa']==='todas'))throw new DomainException('Informe a empresa responsável.');
  if(!$v&&!$modoPdv&&!isset($_GET['novo'])&&!isset($_GET['cliente_busca'])&&!isset($_GET['configurar'])){
  $empresa=$_GET['empresa']??'todas';$nomes=array_column($emp,'nome','id');
@@ -55,7 +60,8 @@ $r->adicionar('GET','/vendas',static function():void{
 
  $h='<form method="get">'.'<input type="hidden" name="secao" value="'.$esc($secao).'">'.'<label>Empresa<select name="empresa">';
  foreach($emp as $x)$h.='<option value="'.(int)$x['id'].'"'.((int)$x['id']===$e?' selected':'').'>'.$esc($x['nome']).'</option>';
- $h.='</select></label><button>Selecionar</button></form>';if(count($ids)===1||$v)$h='';
+ $h.='</select></label><button>Selecionar</button></form>';if(!$modoPdv||count($ids)===1)$h='';
+ $h.='<p>Empresa: '.$esc(array_column($emp,'nome','id')[$e]).'</p>';
  $form=static fn($acao)=>'<form method="post" action="/vendas"><input type="hidden" name="csrf" value="'.$esc(ProtecaoCsrf::token()).'"><input type="hidden" name="empresa" value="'.$e.'"><input type="hidden" name="venda" value="'.$v.'"><input type="hidden" name="acao" value="'.$acao.'">';
  if(isset($_SESSION['mensagem_vendas'])){$h.='<p>'.$esc($_SESSION['mensagem_vendas']).'</p>';unset($_SESSION['mensagem_vendas']);}
  $q=$db->prepare('SELECT local_id,categoria_id FROM vendas_pdv_parametros WHERE empresa_id=?');$q->execute([$e]);$padrao=$q->fetch(PDO::FETCH_ASSOC)?:[];
@@ -90,7 +96,7 @@ $r->adicionar('GET','/vendas',static function():void{
  $dados=Rascunhos::consultar($c,$u,$o,$e,$v);$descontar=\Fulcrum\Nucleo\Permissoes::empresa($c,$u,$o,$e,'vendas.descontar');$aberta=$dados['venda']['situacao']==='RASCUNHO';
  $pdv=$aberta&&$dados['venda']['origem']==='PDV';
  if($pdv)$h.='<div class="pdv-area"><section class="pdv-carrinho">';
- $h.='<p><a href="/vendas?empresa='.$e.'">Voltar</a></p><h3>Venda '.$v.' — '.$esc($dados['venda']['situacao']).'</h3><table><thead><tr><th>Item</th><th>Quantidade</th><th>Total</th><th>Ação</th></tr></thead><tbody>';
+ $h.='<p><a href="/vendas?secao='.$esc($secao==='pdv'?'consulta':$secao).'">Voltar à listagem</a></p><h3>Venda '.$v.' — '.$esc($dados['venda']['situacao']).'</h3><table><thead><tr><th>Item</th><th>Quantidade</th><th>Total</th><th>Ação</th></tr></thead><tbody>';
  foreach($dados['itens'] as $i)$h.='<tr><td>'.$esc($i['descricao']).'</td><td>'.$esc($i['quantidade']).'</td><td>'.$esc($i['total']).'</td><td>'.($aberta?$form('excluir').'<input type="hidden" name="item" value="'.(int)$i['id'].'"><button>Excluir</button></form>'.$form('alterar').'<input type="hidden" name="item" value="'.(int)$i['id'].'"><label>Quantidade<input name="quantidade" type="number" min="0.0001" step="0.0001" value="'.$esc($i['quantidade']).'" required></label>'.($descontar?'<label>Desconto<input name="desconto" type="number" min="0" step="0.01" value="'.$esc($i['desconto']).'" required></label>':'<input type="hidden" name="desconto" value="'.$esc($i['desconto']).'">').'<button>Atualizar</button></form>':'').'</td></tr>';
  $h.='</tbody></table><p class="pdv-total">Total: R$ '.$esc($dados['total']).'</p>';
  if($pdv)$h.='</section><section class="pdv-atendimento">';
