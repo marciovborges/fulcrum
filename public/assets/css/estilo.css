@@ -184,3 +184,8 @@ dialog.janela-sobreposta::backdrop{background:rgba(15,28,42,.62);}
 .ui-cadastro .ui-filtros select,.ui-cadastro .ui-filtros input:not([type=hidden]){width:auto;max-width:100%;min-height:36px;margin:0;padding:7px 10px;font:inherit;border-radius:6px}
 .ui-cadastro .ui-filtros .ui-acao{min-height:36px;padding:7px 12px;font:inherit}
 @media(max-width:480px){.ui-cadastro .ui-filtros label{max-width:100%}.ui-cadastro .ui-filtros select{min-width:0}}
+
+/* Consultas locais e botões legados de aplicação de filtros. */
+.ui-cadastro .ui-filtros form button[type=submit],.ui-cadastro .ui-filtros form button:not([type]){width:auto;max-width:100%;min-height:36px;margin:0;padding:7px 12px;font:inherit;border-radius:6px;flex:0 0 auto}
+.ui-cadastro .ui-filtros h3{font-size:inherit;margin:0 0 8px;font-weight:600}
+.ui-cadastro .ui-filtros label>input[data-ui-busca]{width:clamp(140px,25vw,320px);max-width:100%}
