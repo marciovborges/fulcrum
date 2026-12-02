@@ -26,8 +26,9 @@ final class Servicos {
         // Pesquisa vazia não precisa de comparações textuais. Para pesquisa
         // preenchida, normalizar ambos os operandos evita conflito de collation.
         if($termo!==''){
-            $sql.=" AND (LOCATE(CONVERT(? USING utf8mb4) COLLATE utf8mb4_unicode_ci,CONVERT(nome USING utf8mb4) COLLATE utf8mb4_unicode_ci)>0 OR LOCATE(CONVERT(? USING utf8mb4) COLLATE utf8mb4_unicode_ci,CONVERT(codigo_interno USING utf8mb4) COLLATE utf8mb4_unicode_ci)>0)";
-            $args[]=$termo;$args[]=$termo;
+            $sql.=" AND (CONVERT(nome USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE CONVERT(? USING utf8mb4) COLLATE utf8mb4_unicode_ci ESCAPE '!' OR CONVERT(codigo_interno USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE CONVERT(? USING utf8mb4) COLLATE utf8mb4_unicode_ci ESCAPE '!')";
+            $padrao='%'.strtr($termo,['!'=>'!!','%'=>'!%','_'=>'!_']).'%';
+            $args[]=$padrao;$args[]=$padrao;
         }
         $s=$db->prepare($sql." ORDER BY id LIMIT 100");
         $s->execute($args);
