@@ -86,7 +86,13 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  foreach($emp as $x)$h.='<p><a href="/comercial/contratos?secao='.$secao.'&amp;empresa='.(int)$x['id'].'">'.$esc($x['nome']).'</a></p>';
  pagina($titulos[$secao].' — consolidado',$h.'</section>');return;
  }
- $e=filter_var($_GET['empresa']??$emp[0]['id'],FILTER_VALIDATE_INT);if(!$e)throw new DomainException('Empresa inválida.');
+ if($secao==='novo'&&count($emp)>1&&!isset($_GET['empresa'])){
+ $esc=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
+ $h='<div class="ui-cadastro"><section class="ui-painel ui-filtros" data-ui-aberto="true"><form method="get"><input type="hidden" name="secao" value="novo"><label>Empresa responsável<select name="empresa" required><option value="">Selecione</option>';
+ foreach($emp as $x)$h.='<option value="'.(int)$x['id'].'">'.$esc($x['nome']).'</option>';
+ pagina($titulos[$secao],$h.'</select></label><button>Continuar</button></form></section></div>');return;
+ }
+ $e=filter_var($_GET['empresa']??$emp[0]['id'],FILTER_VALIDATE_INT);if(!$e||!in_array($e,array_map('intval',array_column($emp,'id')),true))throw new DomainException('Empresa inválida.');
  Contratos::contexto($c,$u,$o,$e,'comercial.consultar');
  $editar=false;try{Contratos::contexto($c,$u,$o,$e,'comercial.editar');$editar=true;}catch(DomainException $x){}
  $cobrar=false;try{Contratos::contexto($c,$u,$o,$e,'comercial.cobrar');Contratos::contexto($c,$u,$o,$e,'financeiro.editar');$cobrar=true;}catch(DomainException $x){}
@@ -95,6 +101,7 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  foreach($emp as $x)$h.='<option value="'.(int)$x['id'].'"'.((int)$x['id']===$e?' selected':'').'>'.$esc($x['nome']).'</option>';
  if(in_array($secao,['consulta','comerciais','financeiros'],true))$h.='<option value="todas">Consolidar empresas selecionadas</option>';
  $h.='</select></label><button>Consultar</button></form>';
+ if(count($emp)===1)$h='';
  if($secao==='comerciais'){
  $indicadores=\Fulcrum\Modulos\Comercial\Servicos\Indicadores::consultar($db,$e,date('Y-m-d'));
  $h.='<section class="painel"><h3>Indicadores comerciais</h3><p>Posição em '.$esc(date('d/m/Y')).' — valores nominais contratados, não recebimentos.</p><dl>';
