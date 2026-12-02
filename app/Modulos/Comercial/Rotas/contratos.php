@@ -62,6 +62,28 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  foreach($emp as $x){try{Contratos::contexto($c,$u,$o,(int)$x['id'],'comercial.cobrar');Contratos::contexto($c,$u,$o,(int)$x['id'],'financeiro.editar');$h.='<p><a href="/comercial/contratos?operacoes=1&amp;empresa='.(int)$x['id'].'">Cobranças — '.$esc($x['nome']).'</a></p>';}catch(DomainException $ex){}}
  pagina($titulos[$secao],$h.'</div>');return;
  }
+ if(in_array($secao,['comerciais','financeiros'],true)){
+ $esc=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
+ $nomes=array_column($emp,'nome','id');$ids=array_map('intval',array_keys($nomes));$empresa=$_GET['empresa']??'todas';
+ if($empresa!=='todas'){$id=filter_var($empresa,FILTER_VALIDATE_INT);if(!in_array($id,$ids,true))throw new DomainException('Empresa não autorizada.');$ids=[$id];}
+ $h='<div class="ui-cadastro"><div class="ui-acoes">';
+ if(count($nomes)>1)$h.='<button type="button" class="ui-acao" data-ui-painel aria-controls="indicadores-filtros" aria-expanded="false">Filtrar</button><a class="ui-acao" href="/comercial/contratos?secao='.$secao.'">Limpar filtros</a>';
+ $h.='</div>';
+ if(count($nomes)>1){$h.='<section id="indicadores-filtros" class="ui-painel ui-filtros"><form method="get"><input type="hidden" name="secao" value="'.$secao.'"><label>Empresa<select name="empresa"><option value="todas">Todas as autorizadas</option>';foreach($nomes as $id=>$nome)$h.='<option value="'.(int)$id.'"'.((string)$empresa===(string)$id?' selected':'').'>'.$esc($nome).'</option>';$h.='</select></label><button>Aplicar filtros</button></form></section>';}
+ $h.='<section class="painel"><p>Empresas consideradas: '.$esc(implode(', ',array_intersect_key($nomes,array_flip($ids)))).'</p><dl>';
+ if($secao==='comerciais'){
+ foreach(\Fulcrum\Modulos\Comercial\Servicos\Indicadores::consultar($db,$ids,date('Y-m-d')) as $nome=>$valor)$h.='<dt>'.$esc($nome).'</dt><dd>'.$esc($valor).'</dd>';
+ $h.='</dl><p>Valores nominais contratados, não recebimentos.</p>';
+ }else{
+ $fin=\Fulcrum\Modulos\Comercial\Servicos\Indicadores::financeiros($db,$ids,date('Y-m-d'));
+ foreach($fin['resumo'] as $nome=>$valor)$h.='<dt>'.$esc($nome).'</dt><dd>'.$esc($valor).'</dd>';
+ $h.='</dl><div class="ui-listagem"><table><thead><tr><th>Competência</th><th>Títulos</th><th>Valor emitido</th></tr></thead><tbody>';
+ foreach($fin['historico'] as $x)$h.='<tr><td>'.$esc(substr($x['competencia'],0,7)).'</td><td>'.(int)$x['quantidade'].'</td><td>'.$esc($x['total']).'</td></tr>';
+ $h.='</tbody></table></div>';
+ }
+ pagina($titulos[$secao],$h.'</section></div>');return;
+ }
+ if($secao==='consulta'&&(isset($_GET['contrato'])||isset($_GET['pendencias'])||isset($_GET['operacoes']))&&(!isset($_GET['empresa'])||$_GET['empresa']==='todas'))throw new DomainException('Informe a empresa do registro.');
  if(($_GET['empresa']??'')==='todas'&&in_array($secao,['consulta','comerciais','financeiros'],true)){
  $esc=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
  $ids=array_map('intval',array_column($emp,'id'));
