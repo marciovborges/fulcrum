@@ -440,6 +440,13 @@ try{
 }finally{
  $db->exec("ALTER TABLE estoque_servicos MODIFY nome VARCHAR(180) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL");
 }
+
+// Exercita a mesma expressão de pesquisa literal utilizada nas rotas paginadas.
+$pesquisa=$db->prepare("SELECT CONVERT(_utf8mb4'Instalação 000123 %_!' COLLATE utf8mb4_bin USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE CONCAT(CHAR(37),REPLACE(REPLACE(REPLACE(CONVERT(? USING utf8mb4),CHAR(33),CHAR(33,33)),CHAR(37),CHAR(33,37)),CHAR(95),CHAR(33,95)),CHAR(37)) COLLATE utf8mb4_unicode_ci ESCAPE CHAR(33)");
+foreach(['instalacao'=>1,'000123'=>1,'%'=>1,'_'=>1,'!'=>1,'x%'=>0,'x_'=>0,'sem-correspondencia'=>0] as $termo=>$esperado){
+ $pesquisa->execute([(string)$termo]);
+ conferir((int)$pesquisa->fetchColumn()===$esperado,'Pesquisa literal normalizada: '.$termo);
+}
 $nega(fn()=>$serv::pesquisarParaContrato($central,1,1,2,'000123'));
 $db->exec("DELETE FROM perfis_permissoes WHERE perfil_id=1 AND permissao='comercial.editar'");
 echo "Fluxo contratual com ajustes OK\n";
