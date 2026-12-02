@@ -16,7 +16,8 @@ $r->adicionar('GET','/vendas',static function():void{
  $secao=$_GET['secao']??'consulta';
  if(!in_array($secao,['consulta','pdv','realizadas','rascunhos','canceladas'],true))throw new DomainException('Seção inválida.');
  $modoPdv=$secao==='pdv'&&!$v;
- if(!$v&&!$modoPdv&&!isset($_GET['novo'],$_GET['empresa'])&&!isset($_GET['cliente_busca'])&&!isset($_GET['configurar'])){
+ if(($v||isset($_GET['novo'])||isset($_GET['configurar'])||isset($_GET['cliente_busca']))&&count($ids)>1&&(!isset($_GET['empresa'])||$_GET['empresa']==='todas'))throw new DomainException('Informe a empresa responsável.');
+ if(!$v&&!$modoPdv&&!isset($_GET['novo'])&&!isset($_GET['cliente_busca'])&&!isset($_GET['configurar'])){
  $empresa=$_GET['empresa']??'todas';$nomes=array_column($emp,'nome','id');
  $busca=$_GET['busca']??'';if(!is_string($busca)||mb_strlen($busca)>180)throw new DomainException('Pesquisa inválida.');
  $antes=filter_var($_GET['antes']??0,FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);if($antes===false)throw new DomainException('Cursor inválido.');
@@ -41,13 +42,13 @@ $r->adicionar('GET','/vendas',static function():void{
  $sql='SELECT v.id,v.empresa_id,v.situacao,p.nome AS cliente FROM vendas v LEFT JOIN pessoas p ON p.id=v.pessoa_id AND p.empresa_id=v.empresa_id WHERE v.empresa_id IN ('.implode(',',array_fill(0,count($selecionadas),'?')).') AND v.situacao IN ('.implode(',',array_fill(0,count($situacoes),'?')).')';
  $args=array_merge($selecionadas,$situacoes);
  if($busca!==''){$sql.=' AND (LOCATE(?,p.nome)>0 OR CAST(v.id AS CHAR)=?)';array_push($args,$busca,$busca);}
- if($antes){$sql.=' AND v.id<?';$args[]=$antes;}
- $q=$db->prepare($sql.' ORDER BY v.id DESC LIMIT 51');$q->execute($args);$rows=$q->fetchAll(PDO::FETCH_ASSOC);
+ if($antes){$cursorEmpresa=filter_var($_GET['cursor_empresa']??0,FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);if($cursorEmpresa===false)throw new DomainException('Cursor inválido.');$sql.=' AND (v.id<? OR (v.id=? AND v.empresa_id>?))';array_push($args,$antes,$antes,$cursorEmpresa);}
+ $q=$db->prepare($sql.' ORDER BY v.id DESC,v.empresa_id ASC LIMIT 51');$q->execute($args);$rows=$q->fetchAll(PDO::FETCH_ASSOC);
  $h.='<div class="ui-listagem"><table><thead><tr><th>Venda</th><th>Cliente</th><th>Empresa</th><th>Situação</th><th>Ações</th></tr></thead><tbody>';
  foreach(array_slice($rows,0,50) as $x)$h.='<tr><td>'.(int)$x['id'].'</td><td>'.$esc($x['cliente']??'Sem cliente').'</td><td>'.$esc($nomes[$x['empresa_id']]).'</td><td>'.$esc($x['situacao']).'</td><td><a href="'.$base.'&amp;empresa='.(int)$x['empresa_id'].'&amp;venda='.(int)$x['id'].'">Consultar</a></td></tr>';
  if(!$rows)$h.='<tr><td colspan="5">Nenhuma venda encontrada.</td></tr>';
  $h.='</tbody></table></div>';
- if(count($rows)>50)$h.='<a href="'.$base.'&amp;'.$esc(http_build_query(['empresa'=>$empresa,'busca'=>$busca,'antes'=>$rows[49]['id'],'_ui_filtro'=>$_GET['_ui_filtro']??''])).'">Próxima página</a>';
+ if(count($rows)>50)$h.='<a href="'.$base.'&amp;'.$esc(http_build_query(['empresa'=>$empresa,'busca'=>$busca,'antes'=>$rows[49]['id'],'cursor_empresa'=>$rows[49]['empresa_id'],'_ui_filtro'=>$_GET['_ui_filtro']??''])).'">Próxima página</a>';
  if($secao==='consulta')foreach($emp as $x)if(\Fulcrum\Nucleo\Permissoes::empresa($c,$u,$o,(int)$x['id'],'cadastros.editar')&&\Fulcrum\Nucleo\Permissoes::empresa($c,$u,$o,(int)$x['id'],'financeiro.editar'))$h.='<p><a href="/vendas?configurar=1&amp;empresa='.(int)$x['id'].'">Configurações — '.$esc($x['nome']).'</a></p>';
  pagina('Vendas',$h.'</div>');return;
  }
