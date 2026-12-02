@@ -16,6 +16,7 @@ $r->adicionar('GET','/cadastros/usuarios',static function():void{
   $h.='<div class="ui-acoes">'.($lim['disponiveis']>0?'<button type="button" class="ui-acao ui-novo" data-ui-painel aria-controls="usuario-novo" aria-expanded="false">+ Novo usuário</button>':'').'<button type="button" class="ui-acao" data-ui-painel aria-controls="usuario-filtros" aria-expanded="false">Filtrar</button><a class="ui-acao" href="/cadastros/usuarios">Limpar filtros</a></div><section id="usuario-filtros" class="ui-painel ui-filtros"><label>Pesquisar nesta página<input data-ui-busca aria-controls="usuario-lista"></label></section>';
   if($lim['disponiveis']>0)$h.='<section id="usuario-novo" class="ui-painel"><h2>Novo usuário</h2><form method="post" action="/cadastros/usuarios"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="acao" value="criar"><label>Nome<input name="nome" required maxlength="180"></label><label>E-mail<input name="email" type="email" required maxlength="190"></label><label>Senha inicial<input name="senha" type="password" required minlength="12" maxlength="72" autocomplete="new-password"></label><button>Cadastrar</button><button type="button" class="ui-acao" data-ui-fechar>Cancelar</button></form></section>';
   $h.='<section class="painel"><h2>Usuários da organização</h2><div id="usuario-lista" class="tabela-rolagem ui-listagem"><table><thead><tr><th>Nome</th><th>E-mail</th><th>Tipo</th><th>Situação</th><th>Ações</th></tr></thead><tbody>';
+  if(!$lista)$h.='<tr><td colspan="5">Nenhum usuário encontrado nesta página.</td></tr>';
   foreach($lista as $v){
    $ativo=(bool)$v['ativo']&&(bool)$v['identidade_ativa'];$h.='<tr><td>'.$e($v['nome']).'</td><td>'.$e($v['email']).'</td><td>'.($v['administrador']?'Master':'Operacional').'</td><td>'.($ativo?'Ativo':'Inativo').'</td><td>';
    if(!$v['administrador']&&$v['identidade_ativa'])$h.='<form method="post" action="/cadastros/usuarios"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="acao" value="estado"><input type="hidden" name="id" value="'.(int)$v['id'].'"><input type="hidden" name="ativo" value="'.($ativo?'0':'1').'"><button'.(!$ativo&&$lim['disponiveis']===0?' disabled':'').'>'.($ativo?'Inativar':'Reativar').'</button></form>';
@@ -23,7 +24,7 @@ $r->adicionar('GET','/cadastros/usuarios',static function():void{
    if(!$v['administrador'])$h.=' <a href="/cadastros/usuarios?editar='.(int)$v['id'].'">Editar</a>';
    $h.='</td></tr>';
   }
-  $h.='</tbody></table></div>';if(count($lista)===100)$h.='<a href="/cadastros/usuarios?apos='.(int)end($lista)['id'].'">Próxima página</a>';
+  $h.='</tbody></table></div>';if($apos>0)$h.='<p><a href="/cadastros/usuarios">Primeira página</a></p>';if(count($lista)===100)$h.='<a href="/cadastros/usuarios?apos='.(int)end($lista)['id'].'">Próxima página</a>';
   $h.='</section>';
   $h.='<p><a href="/cadastros/usuarios?modelos=0">Gerenciar modelos de perfis</a></p>';
   $h.='<p><a href="/cadastros/usuarios?auditoria=1">Auditoria administrativa</a></p>';
@@ -34,15 +35,16 @@ $r->adicionar('GET','/cadastros/usuarios',static function():void{
    $empresaAud=filter_var($_GET['empresa_auditoria']??0,FILTER_VALIDATE_INT);$alvoAud=filter_var($_GET['alvo_auditoria']??0,FILTER_VALIDATE_INT);
    if(!is_string($acao)||!is_string($inicio)||!is_string($fim)||$autor===false||$antes===false||$empresaAud===false||$alvoAud===false)throw new DomainException('Filtro inválido.');
    $registros=$a::consultar($c,$u,$o,$acao,$autor,$inicio,$fim,$antes,$empresaAud,$alvoAud);
-   $h.='<section class="painel"><h2>Auditoria administrativa</h2><form method="get"><input type="hidden" name="auditoria" value="1"><label>Operação<select name="operacao"><option value="">Todas</option>';
+   $h='<div class="ui-cadastro"><p><a href="/cadastros/usuarios">Voltar à listagem</a></p><div class="ui-acoes"><button type="button" class="ui-acao" data-ui-painel aria-controls="auditoria-filtros" aria-expanded="false">Filtrar</button><a class="ui-acao" href="/cadastros/usuarios?auditoria=1">Limpar filtros</a></div><section id="auditoria-filtros" class="ui-painel ui-filtros"><form method="get"><input type="hidden" name="auditoria" value="1"><label>Operação<select name="operacao"><option value="">Todas</option>';
    foreach($a::ACOES as $op)$h.='<option value="'.$e($op).'"'.($op===$acao?' selected':'').'>'.$e($op).'</option>';
-   $h.='</select></label><label>ID do responsável<input type="number" min="0" name="autor" value="'.$autor.'"></label><label>ID da empresa (0 = todas)<input type="number" min="0" name="empresa_auditoria" value="'.$empresaAud.'"></label><label>ID do usuário afetado (0 = todos)<input type="number" min="0" name="alvo_auditoria" value="'.$alvoAud.'"></label><label>Início<input type="date" name="inicio" value="'.$e($inicio).'"></label><label>Fim<input type="date" name="fim" value="'.$e($fim).'"></label><button>Filtrar</button></form><div class="tabela-rolagem"><table><thead><tr><th>Data</th><th>Responsável</th><th>Operação</th><th>Detalhes</th></tr></thead><tbody>';
+   $h.='</select></label><label>ID do responsável<input type="number" min="0" name="autor" value="'.$autor.'"></label><label>ID da empresa (0 = todas)<input type="number" min="0" name="empresa_auditoria" value="'.$empresaAud.'"></label><label>ID do usuário afetado (0 = todos)<input type="number" min="0" name="alvo_auditoria" value="'.$alvoAud.'"></label><label>Início<input type="date" name="inicio" value="'.$e($inicio).'"></label><label>Fim<input type="date" name="fim" value="'.$e($fim).'"></label><button>Aplicar filtros</button></form></section><section class="painel"><div class="tabela-rolagem ui-listagem"><table><thead><tr><th>Data</th><th>Responsável</th><th>Operação</th><th>Detalhes</th></tr></thead><tbody>';
    if(!$registros)$h.='<tr><td colspan="4">Nenhum evento encontrado.</td></tr>';
    foreach($registros as $reg)$h.='<tr><td>'.$e($reg['criado_em']).'</td><td>'.$e($reg['usuario_id']).'</td><td>'.$e($reg['acao']).'</td><td>'.$e($reg['detalhes']).'</td></tr>';
    $h.='</tbody></table></div>';
    if(count($registros)===100)$h.='<a href="/cadastros/usuarios?'.$e(http_build_query(['auditoria'=>1,'operacao'=>$acao,'autor'=>$autor,'inicio'=>$inicio,'fim'=>$fim,'empresa_auditoria'=>$empresaAud,'alvo_auditoria'=>$alvoAud,'antes'=>(int)end($registros)['id']])).'">Próxima página</a>';
    $h.='</section>';
   }
+  if(isset($_GET['auditoria'])){pagina('Auditoria administrativa',$h.'</div>');return;}
   if(isset($_GET['modelos'])){
    $id=filter_var($_GET['modelos'],FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);if($id===false)throw new DomainException('Perfil inválido.');
    $perfil=$id?PerfisOperacionais::consultar($c,$u,$o,$id):['nome'=>'','permissoes'=>[]];
@@ -70,7 +72,7 @@ $r->adicionar('GET','/cadastros/usuarios',static function():void{
     $id=(int)$emp['id'];$h.='<form method="post" action="/cadastros/usuarios"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="acao" value="vincular"><input type="hidden" name="id" value="'.$alvo.'"><input type="hidden" name="empresa" value="'.$id.'"><h3>'.$e($emp['nome']).'</h3><p>'.(in_array($id,$vinculos,true)?'Vinculado':'Sem vínculo ativo').'</p>';
     foreach($perfis as $p)$h.='<label><input type="checkbox" name="perfis[]" value="'.(int)$p['id'].'"'.(in_array((int)$p['id'],$atuais[$id]??[],true)?' checked':'').'>'.$e($p['nome']).'</label>';
     $h.='<button>Salvar vínculo e perfis</button></form>';
-    if(in_array($id,$vinculos,true))$h.='<form method="post" action="/cadastros/usuarios"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="acao" value="desvincular"><input type="hidden" name="id" value="'.$alvo.'"><input type="hidden" name="empresa" value="'.$id.'"><p>Revogar remove os perfis e permissões individuais desta empresa. Um novo vínculo exige nova configuração.</p><button>Revogar acesso à empresa</button></form>';
+    if(in_array($id,$vinculos,true))$h.='<form method="post" action="/cadastros/usuarios"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="acao" value="desvincular"><input type="hidden" name="id" value="'.$alvo.'"><input type="hidden" name="empresa" value="'.$id.'"><p>Revogar remove os perfis e permissões individuais desta empresa. Um novo vínculo exige nova configuração.</p><label><input type="checkbox" required> Confirmo a revogação do acesso</label><button>Revogar acesso à empresa</button></form>';
     if(in_array($id,$vinculos,true)&&\Fulcrum\Nucleo\Ambiente::obter('PERMISSOES_INDIVIDUAIS_HABILITADAS','false')==='true')$h.='<a href="/cadastros/usuarios?configurar='.$alvo.'&amp;permissoes='.$id.'">Permissões individuais</a>';
    }
    $h.='</section>';
