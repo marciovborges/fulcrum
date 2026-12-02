@@ -11,9 +11,12 @@ final class Cadastros {
         $janelas='';$nomes=array_column($empresas,'nome','id');$ed=array_map('intval',array_column($editaveis,'id'));
         foreach(CadastrosBasicos::TIPOS as $tipo=>[$titulo,$estado,$campos]){
             if(!array_key_exists($tipo,$listas))continue;
-            $html.='<section class="painel lista-admin"><h3>'.self::e($titulo).'</h3>';
-            if($editaveis)$html.='<details><summary>Novo registro</summary>'.self::formulario($tipo,$campos,$editaveis,[]).'</details>';
-            $html.='<label>Pesquisar<input type="search" class="filtro-tabela"></label><div class="tabela-rolagem"><table><thead><tr><th>Empresa</th><th>Nome</th>'.($tipo==='pessoas'?'<th>Funcionário</th>':'').'<th>Situação</th><th>Ações</th></tr></thead><tbody>';
+            $baseUi='cad-ui-'.$tipo;
+            $html.='<section class="painel ui-cadastro"><h3>'.self::e($titulo).'</h3><div class="ui-acoes">';
+            if($editaveis)$html.='<button type="button" class="ui-acao ui-novo" data-ui-painel aria-controls="'.$baseUi.'-novo" aria-expanded="false">+ Novo registro</button>';
+            $html.='<button type="button" class="ui-acao" data-ui-painel aria-controls="'.$baseUi.'-filtro" aria-expanded="false">Filtrar</button><button type="button" class="ui-acao" data-ui-limpar aria-controls="'.$baseUi.'-busca">Limpar filtros</button></div>';
+            if($editaveis)$html.='<section id="'.$baseUi.'-novo" class="ui-painel"><h3>Novo registro</h3>'.self::formulario($tipo,$campos,$editaveis,[]).'<button type="button" class="ui-acao" data-ui-fechar>Cancelar</button></section>';
+            $html.='<section id="'.$baseUi.'-filtro" class="ui-painel"><label>Pesquisar nesta listagem<input id="'.$baseUi.'-busca" type="search" data-ui-busca aria-controls="'.$baseUi.'-lista"></label></section><div id="'.$baseUi.'-lista" class="tabela-rolagem ui-listagem"><table><thead><tr><th>Empresa</th><th>Nome</th>'.($tipo==='pessoas'?'<th>Funcionário</th>':'').'<th>Situação</th><th>Ações</th></tr></thead><tbody>';
             foreach($listas[$tipo]??[] as $r){
                 $html.='<tr><td>'.self::e($nomes[$r['empresa_id']]??'').'</td><td>'.self::e($r['nome']).'</td>'.($tipo==='pessoas'?'<td>'.(!empty($r['funcionario'])?'Funcionário':'Não').'</td>':'').'<td>'.($r[$estado]?'Ativo':'Inativo').'</td><td>';
                 if(in_array((int)$r['empresa_id'],$ed,true)){
