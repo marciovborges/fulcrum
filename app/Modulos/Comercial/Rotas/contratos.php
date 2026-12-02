@@ -84,30 +84,6 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  pagina($titulos[$secao],$h.'</section></div>');return;
  }
  if($secao==='consulta'&&(isset($_GET['contrato'])||isset($_GET['pendencias'])||isset($_GET['operacoes']))&&(!isset($_GET['empresa'])||$_GET['empresa']==='todas'))throw new DomainException('Informe a empresa do registro.');
- if(($_GET['empresa']??'')==='todas'&&in_array($secao,['consulta','comerciais','financeiros'],true)){
- $esc=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
- $ids=array_map('intval',array_column($emp,'id'));
- $hoje=date('Y-m-d');
- $h='';
- if($secao!=='financeiros'){
- $h='<section class="painel"><h3>Carteira consolidada</h3><p>Empresas selecionadas com autorização comercial: '.count($ids).'. Valores nominais, não recebimentos.</p><dl>';
- foreach(\Fulcrum\Modulos\Comercial\Servicos\Indicadores::consultar($db,$ids,$hoje) as $nome=>$valor)$h.='<dt>'.$esc($nome).'</dt><dd>'.$esc($valor).'</dd>';
- $h.='</dl></section>';}
- [, $financeiras]=CadastrosBasicos::contexto($c,$u,$o,'financeiro.consultar');
- $fid=array_values(array_intersect($ids,array_map('intval',array_column($financeiras,'id'))));
- if($fid&&$secao!=='comerciais'){
- $fin=\Fulcrum\Modulos\Comercial\Servicos\Indicadores::financeiros($db,$fid,$hoje);
- $h.='<section class="painel"><h3>Financeiro consolidado</h3><p>Cobertura: '.count($fid).' de '.count($ids).' empresas comerciais. Valores restritos às empresas com autorização financeira.</p><dl>';
- foreach($fin['resumo'] as $nome=>$valor)$h.='<dt>'.$esc($nome).'</dt><dd>'.$esc($valor).'</dd>';
- $h.='</dl><table><thead><tr><th>Competência</th><th>Títulos</th><th>Valor emitido</th></tr></thead><tbody>';
- foreach($fin['historico'] as $x)$h.='<tr><td>'.$esc(substr($x['competencia'],0,7)).'</td><td>'.(int)$x['quantidade'].'</td><td>'.$esc($x['total']).'</td></tr>';
- $h.='</tbody></table></section>';
- }
- if($secao==='financeiros'&&!$fid)$h.='<p>Sem empresas com autorização financeira.</p>';
- $h.='<section class="painel"><h3>Empresas da carteira</h3>';
- foreach($emp as $x)$h.='<p><a href="/comercial/contratos?secao='.$secao.'&amp;empresa='.(int)$x['id'].'">'.$esc($x['nome']).'</a></p>';
- pagina($titulos[$secao].' — consolidado',$h.'</section>');return;
- }
  if($secao==='novo'&&count($emp)>1&&!isset($_GET['empresa'])){
  $esc=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
  $h='<div class="ui-cadastro"><section class="ui-painel ui-filtros" data-ui-aberto="true"><form method="get"><input type="hidden" name="secao" value="novo"><label>Empresa responsável<select name="empresa" required><option value="">Selecione</option>';
@@ -124,25 +100,6 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  if(in_array($secao,['consulta','comerciais','financeiros'],true))$h.='<option value="todas">Consolidar empresas selecionadas</option>';
  $h.='</select></label><button>Consultar</button></form>';
  if(count($emp)===1)$h='';
- if($secao==='comerciais'){
- $indicadores=\Fulcrum\Modulos\Comercial\Servicos\Indicadores::consultar($db,$e,date('Y-m-d'));
- $h.='<section class="painel"><h3>Indicadores comerciais</h3><p>Posição em '.$esc(date('d/m/Y')).' — valores nominais contratados, não recebimentos.</p><dl>';
- foreach($indicadores as $nome=>$valor)$h.='<dt>'.$esc($nome).'</dt><dd>'.$esc($valor).'</dd>';
- $h.='</dl></section>';
- pagina($titulos[$secao],$h);return;}
- if($secao==='financeiros'){
- $verFinanceiro=false;
- try{Contratos::contexto($c,$u,$o,$e,'financeiro.consultar');$verFinanceiro=true;}catch(DomainException $x){}
- if($verFinanceiro){
- $fin=\Fulcrum\Modulos\Comercial\Servicos\Indicadores::financeiros($db,$e,date('Y-m-d'));
- $h.='<section class="painel"><h3>Indicadores financeiros dos contratos</h3><dl>';
- foreach($fin['resumo'] as $nome=>$valor)$h.='<dt>'.$esc($nome).'</dt><dd>'.$esc($valor).'</dd>';
- $h.='</dl><details><summary>Emissões por competência — últimos 12 meses</summary><table><thead><tr><th>Competência</th><th>Títulos</th><th>Valor emitido</th></tr></thead><tbody>';
- foreach($fin['historico'] as $x)$h.='<tr><td>'.$esc(substr($x['competencia'],0,7)).'</td><td>'.(int)$x['quantidade'].'</td><td>'.$esc($x['total']).'</td></tr>';
- $h.='</tbody></table></details></section>';
- }
- if(!$verFinanceiro)$h.='<p>Sem autorização financeira nesta empresa.</p>';
- pagina($titulos[$secao],$h);return;}
  $form=static fn($acao,$id=0)=>'<form method="post" enctype="multipart/form-data" action="/comercial/contratos"><input type="hidden" name="csrf" value="'.$esc(ProtecaoCsrf::token()).'"><input type="hidden" name="empresa" value="'.$e.'"><input type="hidden" name="acao" value="'.$acao.'"><input type="hidden" name="id" value="'.$id.'">';
  if($secao==='consulta'){
  if($cobrar)$h.='<details class="painel"><summary>Processar cobranças do mês</summary><p>Processa competências com geração prevista neste mês. Contratos com registro de suspensão desde a competência são ignorados para revisão manual. Cada cobrança é gravada separadamente.</p>'.$form('lote').'<label><input type="checkbox" name="confirmar" value="1" required> Confirmo a emissão em lote.</label><button>Processar cobranças</button></form></details>';
