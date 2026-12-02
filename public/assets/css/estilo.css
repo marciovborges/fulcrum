@@ -202,3 +202,8 @@ dialog.janela-sobreposta::backdrop{background:rgba(15,28,42,.62);}
 .ui-relatorio .acoes-relatorios{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}
 .ui-relatorio .acoes-relatorios button{width:auto}
 @media print{.ui-relatorio .ui-acoes,.ui-relatorio .ui-filtros{display:none!important}.ui-relatorio .relatorio-indicador{break-inside:avoid}.ui-relatorio .ui-listagem{overflow:visible}}
+
+/* Contexto empresarial no menu lateral. */
+.menu-contexto{display:block;width:100%;text-align:left;background:transparent;color:#e2e8f0;border:1px solid #ffffff30;border-radius:8px;padding:10px;margin:8px 0;overflow-wrap:anywhere}
+.menu-contexto:hover{background:#237b80}.lateral nav .menu-rodape .menu-contexto small{display:block;margin:4px 0 0;color:inherit;font-size:.8rem}
+#contexto-empresarial .empresa{display:flex;align-items:center;gap:.5rem}#contexto-empresarial .empresa input{width:auto;margin:0}
