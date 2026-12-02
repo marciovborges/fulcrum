@@ -13,7 +13,8 @@ $r->adicionar('GET','/vendas',static function():void{
  $e=filter_var($_GET['empresa']??$ids[0],FILTER_VALIDATE_INT);if(!in_array($e,$ids,true))throw new DomainException('Empresa não autorizada.');
  $esc=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
  $v=filter_var($_GET['venda']??0,FILTER_VALIDATE_INT);if($v===false||$v<0)throw new DomainException('Venda inválida.');
- $h='<form method="get"><label>Empresa<select name="empresa">';
+ $modoPdv=($_GET['secao']??'')==='pdv'&&!$v;
+ $h='<form method="get">'.($modoPdv?'<input type="hidden" name="secao" value="pdv">':'').'<label>Empresa<select name="empresa">';
  foreach($emp as $x)$h.='<option value="'.(int)$x['id'].'"'.((int)$x['id']===$e?' selected':'').'>'.$esc($x['nome']).'</option>';
  $h.='</select></label><button>Selecionar</button></form>';
  $form=static fn($acao)=>'<form method="post" action="/vendas"><input type="hidden" name="csrf" value="'.$esc(ProtecaoCsrf::token()).'"><input type="hidden" name="empresa" value="'.$e.'"><input type="hidden" name="venda" value="'.$v.'"><input type="hidden" name="acao" value="'.$acao.'">';
@@ -25,7 +26,9 @@ $r->adicionar('GET','/vendas',static function():void{
  foreach($s->fetchAll(PDO::FETCH_ASSOC) as $x)$html.='<option value="'.(int)$x['id'].'"'.($padrao===(int)$x['id']?' selected':'').'>'.$esc($x['nome']).' (#'.(int)$x['id'].')</option>';
  return $html.'</select></label>';
  };
- if(!$v){
+ if(!$v&&$modoPdv){
+ $h.='<h3>Fulcrum PDV</h3>'.$form('criar_pdv').'<input type="hidden" name="chave" value="'.bin2hex(random_bytes(32)).'"><button>Nova venda PDV sem identificação</button></form><p><a href="/vendas?empresa='.$e.'">Consultar vendas e configurações</a></p>';
+ }elseif(!$v){
  $buscaCliente=$_GET['cliente_busca']??'';if(!is_string($buscaCliente)||mb_strlen($buscaCliente)>180)throw new DomainException('Pesquisa inválida.');
  $h.='<form method="get"><input type="hidden" name="empresa" value="'.$e.'"><label>Pesquisar cliente<input name="cliente_busca" maxlength="180" value="'.$esc($buscaCliente).'"></label><button>Pesquisar</button></form>';
  $h.=$form('criar').'<input type="hidden" name="chave" value="'.bin2hex(random_bytes(32)).'">'.$seletor('cliente','Cliente','SELECT id,nome FROM pessoas WHERE empresa_id=? AND ativa=1 AND cliente=1 AND (LOCATE(?,nome)>0 OR ?=1) ORDER BY nome,id LIMIT 100',[$e,$buscaCliente,(int)($buscaCliente==='')]).'<button>Nova venda a prazo</button></form>';
@@ -104,7 +107,7 @@ $r->adicionar('GET','/vendas',static function():void{
  $h.=$form('cancelar_finalizada').'<fieldset><legend>Cancelar venda finalizada</legend><p>O estoque será recomposto e o título financeiro cancelado. Recebimentos originais da venda exigem confirmação de devolução; baixas avulsas exigem tratamento específico.</p><label><input type="checkbox" name="devolucao" value="1"> Confirmo que os recebimentos originais foram devolvidos ao cliente</label><label>Data da devolução<input type="date" name="data_estorno" value="'.date('Y-m-d').'"></label><label>Motivo<textarea name="motivo" maxlength="200" required></textarea></label><label><input type="checkbox" name="confirmar" value="1" required> Confirmo o cancelamento desta venda</label><button>Confirmar cancelamento</button></fieldset></form>';
  }
  }
- pagina('Vendas',$h);
+ pagina($modoPdv?'Fulcrum PDV':'Vendas',$h);
  }catch(DomainException $x){http_response_code(400);pagina('Vendas','<p>'.htmlspecialchars($x->getMessage(),ENT_QUOTES,'UTF-8').'</p>');}
  catch(Throwable $x){error_log('Fulcrum vendas GET: '.get_class($x).' em '.basename($x->getFile()).':'.$x->getLine());http_response_code(503);pagina('Vendas','<p>Consulta indisponível.</p>');}
 });
