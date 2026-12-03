@@ -112,7 +112,13 @@ final class CadastrosBasicos {
                 }
                 if($id){$sql="UPDATE $tipo SET ".implode('=?,',$campos)."=? WHERE id=? AND empresa_id=?";$valores[]=$id;$valores[]=$empresa;}
                 else{$sql="INSERT INTO $tipo (empresa_id,".implode(',',$campos).") VALUES (".implode(',',array_fill(0,count($campos)+1,'?')).")";array_unshift($valores,$empresa);}
-                $db->prepare($sql)->execute($valores);
+                try{$db->prepare($sql)->execute($valores);}
+                catch(\PDOException $e){
+                    if($tipo==='pessoas'&&(int)($e->errorInfo[1]??0)===1062&&str_contains((string)($e->errorInfo[2]??''),'uq_pessoa_documento')){
+                        throw new DomainException('CPF/CNPJ já cadastrado nesta empresa, inclusive em registros inativos.',0,$e);
+                    }
+                    throw $e;
+                }
                 if(!$id)$id=(int)$db->lastInsertId();
             }else throw new DomainException('Operação inválida.');
             Permissoes::auditar($db,$u,'cadastros.'.$acao,$tipo.' empresa='.$empresa.' registro='.$id);
