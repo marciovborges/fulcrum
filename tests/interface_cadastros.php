@@ -92,9 +92,10 @@ echo "Regressao de cadastros paginados OK\n";
 
 $menu=\Fulcrum\Nucleo\Menu::class;
 $g=$menu::grupos(false,true,false,false);
-foreach(['Usuários','Modelos de perfis','Auditoria administrativa'] as $n)exigirInterface(isset($g['Cadastros'][$n]),'Menu administrativo ausente');
+exigirInterface(isset($g['Cadastros']['Usuários']),'Menu de usuários ausente');
+foreach(['Modelos de perfis','Auditoria administrativa'] as $n)exigirInterface(isset($g['Configurações'][$n])&&!isset($g['Cadastros'][$n]),'Configuração administrativa fora do grupo correto');
 $g=$menu::grupos(false,false,true,false);
-foreach(['Usuários','Modelos de perfis','Auditoria administrativa'] as $n)exigirInterface(!isset($g['Cadastros'][$n]),'Menu administrativo exposto');
+foreach(['Usuários','Modelos de perfis','Auditoria administrativa'] as $n)exigirInterface(!isset($g['Cadastros'][$n])&&!isset($g['Configurações'][$n]),'Menu administrativo exposto');
 foreach([[],['modelos'=>'5'],['auditoria'=>'1']] as $q){
  $ativos=0;foreach(['/cadastros/usuarios','/cadastros/usuarios?modelos=0','/cadastros/usuarios?auditoria=1'] as $url)if($menu::ativo($url,'/cadastros/usuarios',$q))$ativos++;
  exigirInterface($ativos===1,'Seleção administrativa ambígua');
