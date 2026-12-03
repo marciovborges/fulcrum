@@ -22,7 +22,7 @@ final class Menu {
  public static function grupos(bool $plataforma,bool $admin,bool $cad,bool $fin,bool $comercial=false,bool $comercialEditar=false,bool $comercialFinanceiro=false,bool $estoque=false,bool $vendas=false,bool $formas=false,bool $caixas=false,bool $movimentar=false): array {
   $g=[];
   if(Ambiente::obter('PROVENTUS_HABILITADO','false')!=='true')foreach(self::ADMIN as $k=>$v)if(in_array($k,['usuarios','organizacoes','vinculos_organizacoes'],true)?$plataforma:$admin)$g['Administração'][$v[0]]='/administracao?secao='.$k;
-  if($admin){$g['Cadastros']['Usuários']='/cadastros/usuarios';$g['Cadastros']['Modelos de perfis']='/cadastros/usuarios?modelos=0';$g['Cadastros']['Auditoria administrativa']='/cadastros/usuarios?auditoria=1';}
+  if($admin){$g['Cadastros']['Usuários']='/cadastros/usuarios';$g['Configurações']['Modelos de perfis']='/cadastros/usuarios?modelos=0';$g['Configurações']['Auditoria administrativa']='/cadastros/usuarios?auditoria=1';}
   if($cad)foreach(CadastrosBasicos::TIPOS as $k=>$v)$g['Cadastros'][$v[0]]='/cadastros?tipo='.$k;
   if($fin){
    $g['Financeiro']=['Contas a pagar'=>'/financeiro?natureza=DESPESA','Contas a receber'=>'/financeiro?natureza=RECEITA','Disponibilidades'=>'/financeiro/disponibilidades','Fluxo de caixa'=>'/financeiro/fluxo','Extrato financeiro'=>'/financeiro/extrato','Conciliação bancária'=>'/financeiro/conciliacao','Fechamento contábil'=>'/financeiro/fechamento','Transferências financeiras'=>'/financeiro/transferencias'];
@@ -73,6 +73,7 @@ final class Menu {
   $path=match($nome){
    'Visão geral'=>'<path d="M3 10l9-7 9 7v10H3z"/><path d="M9 20v-7h6v7"/>',
    'Administração'=>'<circle cx="12" cy="8" r="3"/><path d="M5 21v-3a7 7 0 0114 0v3"/>',
+   'Configurações'=>'<circle cx="12" cy="12" r="3"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4M5 5l3 3m8 8l3 3M19 5l-3 3m-8 8l-3 3"/>',
    'Cadastros'=>'<path d="M3 7h7l2 2h9v11H3z"/>',
    'Financeiro'=>'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M21 10h-6v4h6"/>',
    'Contratos'=>'<rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V3h8v4"/>',
