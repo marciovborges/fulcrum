@@ -1,6 +1,6 @@
 # Aceitação operacional — Fulcrum e Proventus
 
-Referências verificadas: Fulcrum fb9a0e6 (CI 798, execução 46582885017); Proventus 5c63dea (CI 92, execução 46580585802). Não constituem autorização de produção.
+Código candidato para o ensaio conjunto: [Fulcrum `79a1588`](https://github.com/marciovborges/fulcrum/commit/79a15883d5767cb60df3e410a5e5dc0b7e6c2084), com [CI 1283 aprovada](https://github.com/marciovborges/fulcrum/actions/runs/47039420723), e [Proventus `54e6feb`](https://github.com/marciovborges/proventus/commit/54e6feb8c05edcbc097d1a0bf1696720782924cc), com [CI 94 aprovada](https://github.com/marciovborges/proventus/actions/runs/46584820695). A dupla ainda precisa passar pelo ensaio conjunto na Hostinger. Conferir os SHAs instalados antes de registrar evidências.
 
 ## Evidências automatizadas
 
@@ -8,7 +8,7 @@ Referências verificadas: Fulcrum fb9a0e6 (CI 798, execução 46582885017); Prov
 |---|---|---|
 | SaaS | Convite simulado, ativação, suspensão, reativação, quotas | Fluxo conjunto real pendente |
 | Financeiro | Baixas, estornos, concorrência, fechamento e isolamento | Conferência visual pendente |
-| Contratos | Emissão idempotente, concorrência, indicadores consolidados | Conferência visual pendente |
+| Contratos | Emissão idempotente, renovação antecipada com reversão em caso de erro e reajuste seletivo | Conferência visual pendente |
 | Estoque | Transferência e estorno entre empresas | Operação no navegador pendente |
 | Vendas | Finalização, rollback, pagamentos e cancelamento | Operação no navegador pendente |
 | PDV | Caixa, suprimento, sangria, troco, devolução e fechamento | Leitor, impressora e atalhos pendentes |
@@ -27,7 +27,9 @@ Usar exclusivamente ambiente isolado, dados fictícios, e-mail de teste, sem emi
 | E04 | Criar operador, atribuir perfil e exceção individual | Permissões efetivas corretas, limite respeitado | Pendente |
 | E05 | Alternar empresas e revogar vínculo em outra sessão | Sem acesso cruzado, revogação imediata | Pendente |
 | E06 | Lançar título, parcelar, baixar parcialmente, estornar | Saldos e relatórios coerentes | Pendente |
-| E07 | Faturar contrato duas vezes na mesma competência | Apenas uma cobrança | Pendente |
+| E07a | Faturar contrato recorrente duas vezes na mesma competência | Apenas uma cobrança | Pendente |
+| E07b | Renovar contrato antecipado com valor de R$ 100,01 dividido em duas parcelas | R$ 50,01 e R$ 50,00 no Contas a Receber a partir da competência seguinte ao término anterior. Parcelas originais preservadas. Um plano que ultrapasse o novo término é recusado e preserva a vigência anterior. | Pendente |
+| E07c | Simular e confirmar reajuste de 5% a partir da competência indicada em contrato com parcelas futuras, vencidas, parcialmente pagas, quitadas e canceladas | Prévia lista somente parcelas elegíveis e o impacto total. Uma parcela elegível de R$ 1.000,00 passa a R$ 1.050,00. As demais mantêm seus valores. A mesma confirmação reapresentada é recusada e a auditoria registra os valores anterior e novo. | Pendente |
 | E08 | Transferir estoque e estornar | Saldos de origem e destino recompostos | Pendente |
 | E09 | Abrir caixa, vender com pagamentos mistos, cancelar e fechar | Estoque, financeiro e caixa coerentes | Pendente |
 | E10 | Testar leitor, atalhos e impressão A4/58/80 conforme equipamento disponível | Comprovante não fiscal legível | Pendente |
@@ -57,7 +59,7 @@ CI 822, execução 46584325199, commit 37a117ed286807744959e0d2e81c6a2a3721a47b:
 
 ## Execução consolidada na Hostinger — E01
 
-Referências de código aprovadas: Fulcrum 327a51b69106ba28874d0917d7e0fad4213caef9 (CI 835, execução 46585282832); Proventus 54e6feb8c05edcbc097d1a0bf1696720782924cc (CI 94, execução 46584820695). A CI 835 confirma 15 cenários de backup, 10 de configuração e 6 de orquestração. Os dois últimos conjuntos usam fixtures, não instalações reais.
+A CI do Fulcrum inclui diagnóstico com fixtures, validação de pacotes, migrações e restauração de bancos descartáveis. E01 precisa rodar com a configuração efetiva da hospedagem. Para bancos de teste com migrações pendentes, conferir o inventário e seguir [Migração integrada de homologação](MIGRACAO-HOMOLOGACAO.md), que separa verificação, preparação de backup e aplicação.
 
 1. Identificar diretórios privados de homologação dos dois aplicativos, separados da produção, e confirmar os SHAs com git -C DIRETORIO rev-parse HEAD quando houver checkout Git. Não atualizar instalações existentes automaticamente.
 2. Confirmar PHP CLI 8.2+, dependências e configuração isolada. Usar bancos de teste e organização já registrada para E01; a organização nova do E02 será criada posteriormente. Não copiar segredos para logs ou conversas.
