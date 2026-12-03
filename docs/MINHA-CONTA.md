@@ -1,0 +1,2 @@
+# Minha conta
+Alteração de senha com confirmação, senha atual e TOTP quando ativo. Ativação opcional via MFA_HABILITADA=true e MFA_CHAVE privada, cadastro manual no autenticador, confirmação TOTP, dez códigos aleatórios de 128 bits exibidos uma vez. Desativação exige senha e TOTP. Todas as alterações revogam sessões. Não há QR code nem regeneração de códigos nesta etapa. Testar antes de habilitar. Não perder a chave de criptografia. 

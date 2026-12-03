@@ -1,0 +1,2 @@
+# Paginação financeira
+50 parcelas por página, ordenação vencimento/id, 51ª linha indica próxima página. Filtros de autorização mantidos. Baixas estornáveis da página carregadas em uma consulta em lote, em vez de uma por parcela. OFFSET pode ficar caro em páginas profundas; alterações concorrentes podem deslocar registros. Cadastros e listas de seleção ainda não paginados. Validar equivalência, permissões, primeira/última página e estornos antes da implantação.

@@ -1,0 +1,2 @@
+# Interface de documentos financeiros
+Acesso por Documentos e anexos na listagem financeira, inclusive títulos liquidados e cancelados. Upload individual com seleção do título, parcela, baixa ou estorno; consulta, download, arquivamento e restauração. POST protegido por CSRF. Upload integrado à criação e à baixa no mesmo formulário ainda pendente. Listagem limitada a 200 documentos. Testar em homologação antes de publicar.

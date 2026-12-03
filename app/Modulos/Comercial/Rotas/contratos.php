@@ -1,0 +1,424 @@
+<?php
+declare(strict_types=1);
+use Fulcrum\Nucleo\Autenticacao;
+use Fulcrum\Nucleo\BancoDados;
+use Fulcrum\Nucleo\ProtecaoCsrf;
+use Fulcrum\Modulos\Comercial\Servicos\Contratos;
+use Fulcrum\Modulos\Comercial\Servicos\Cobrancas;
+use Fulcrum\Modulos\Comercial\Servicos\ReajusteAntecipado;
+use Fulcrum\Modulos\Financeiro\Servicos\CadastrosBasicos;
+$r->adicionar('GET','/comercial/contratos/catalogo',static function():void{
+ header('Content-Type: application/json; charset=UTF-8');
+ header('Cache-Control: no-store');
+ try{
+ if(!Autenticacao::autenticado()){http_response_code(401);echo '{"erro":"Sessão expirada."}';return;}
+ if(\Fulcrum\Nucleo\Ambiente::obter('ESTOQUE_HABILITADO','false')!=='true')throw new DomainException('Catálogo indisponível.');
+ $e=filter_var($_GET['empresa']??null,FILTER_VALIDATE_INT);
+ $termo=$_GET['termo']??'';
+ if(!$e||$e<1||!is_string($termo))throw new DomainException('Pesquisa inválida.');
+ $dados=\Fulcrum\Modulos\Estoque\Servicos\Servicos::pesquisarParaContrato(BancoDados::central(),(int)$_SESSION['usuario_id'],(int)($_SESSION['organizacao_id']??0),$e,$termo);
+ echo json_encode(array_map(static fn($v)=>['id'=>(int)$v['id'],'nome'=>$v['nome'],'codigo'=>$v['codigo_interno'],'unidade'=>$v['unidade_cobranca'],'preco'=>$v['preco']],$dados),JSON_THROW_ON_ERROR);
+ }catch(DomainException $x){http_response_code(403);echo '{"erro":"Pesquisa indisponível."}';}
+ catch(Throwable $x){http_response_code(500);echo '{"erro":"Falha na pesquisa."}';}
+});
+$r->adicionar('GET','/comercial/contratos',static function():void{
+ if(!Autenticacao::autenticado())ir('/login');
+ try{
+ $c=BancoDados::central();$u=(int)$_SESSION['usuario_id'];$o=(int)($_SESSION['organizacao_id']??0);
+ [$db,$emp]=CadastrosBasicos::contexto($c,$u,$o,'comercial.consultar');
+ if(!$emp)throw new DomainException('Sem empresa autorizada.');
+ $secao=$_GET['secao']??'consulta';
+ if(!in_array($secao,['consulta','novo','editar','comerciais','financeiros','feriados'],true))throw new DomainException('Seção inválida.');
+ if(in_array($secao,['novo','editar','financeiros'],true)){
+ [, $autorizadas]=CadastrosBasicos::contexto($c,$u,$o,$secao!=='financeiros'?'comercial.editar':'financeiro.consultar');
+ $emp=array_values(array_filter($emp,static fn($x)=>in_array((int)$x['id'],array_map('intval',array_column($autorizadas,'id')),true)));
+ if(!$emp)throw new DomainException('Sem empresa autorizada para esta seção.');
+ }
+ $titulos=['consulta'=>'Gestão de contratos','novo'=>'Novo contrato','editar'=>'Editar contrato','comerciais'=>'Indicadores comerciais','financeiros'=>'Indicadores financeiros','feriados'=>'Feriados'];
+ if($secao==='consulta'&&!isset($_GET['contrato'])&&!isset($_GET['pendencias'])&&!isset($_GET['operacoes'])){
+ $esc=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
+ $nomes=array_column($emp,'nome','id');$ids=array_map('intval',array_keys($nomes));
+ $empresa=$_GET['empresa']??'todas';
+ if($empresa!=='todas'){$id=filter_var($empresa,FILTER_VALIDATE_INT);if(!in_array($id,$ids,true))throw new DomainException('Empresa não autorizada.');$ids=[$id];}
+ $busca=$_GET['busca']??'';$estado=$_GET['estado']??'';
+ if(!is_string($busca)||mb_strlen($busca)>100||!in_array($estado,['','ATIVO','SUSPENSO','ENCERRADO','CANCELADO'],true))throw new DomainException('Filtro inválido.');
+ $pg=filter_var($_GET['pagina']??1,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>100000]]);if($pg===false)throw new DomainException('Página inválida.');
+ [, $ed]=CadastrosBasicos::contexto($c,$u,$o,'comercial.editar');
+ $ed=array_values(array_intersect(array_map('intval',array_column($ed,'id')),array_map('intval',array_keys($nomes))));
+ $h='<div class="ui-cadastro"><div class="ui-acoes">'.($ed?'<a class="ui-acao ui-novo" href="/comercial/contratos?secao=novo">+ Novo contrato</a>':'').'<button type="button" class="ui-acao" data-ui-painel aria-controls="contratos-filtros" aria-expanded="false">Filtrar</button><a class="ui-acao" href="/comercial/contratos">Limpar filtros</a></div><section class="ui-painel ui-filtros" id="contratos-filtros"><form method="get">';
+ if(count($nomes)>1){$h.='<label>Empresa<select name="empresa"><option value="todas">Todas as autorizadas</option>';foreach($nomes as $id=>$nome)$h.='<option value="'.(int)$id.'"'.((string)$empresa===(string)$id?' selected':'').'>'.$esc($nome).'</option>';$h.='</select></label>';}
+ $h.='<label>Pesquisar<input name="busca" maxlength="100" value="'.$esc($busca).'"></label><label>Situação<select name="estado">';
+ foreach([''=>'Todas','ATIVO'=>'Ativo','SUSPENSO'=>'Suspenso','ENCERRADO'=>'Encerrado','CANCELADO'=>'Cancelado'] as $k=>$l)$h.='<option value="'.$k.'"'.($estado===$k?' selected':'').'>'.$l.'</option>';
+ $h.='</select></label><button>Aplicar filtros</button></form></section>';
+ $sql='SELECT c.id,c.empresa_id,c.numero,c.descricao,c.situacao,p.nome cliente FROM contratos c JOIN pessoas p ON p.empresa_id=c.empresa_id AND p.id=c.pessoa_id WHERE c.empresa_id IN ('.implode(',',array_fill(0,count($ids),'?')).')';$args=$ids;
+ if($estado!==''){$sql.=' AND c.situacao=?';$args[]=$estado;}
+ if($busca!==''){$sql.=' AND (CONVERT(c.numero USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE CONCAT(CHAR(37),REPLACE(REPLACE(REPLACE(CONVERT(? USING utf8mb4),CHAR(33),CHAR(33,33)),CHAR(37),CHAR(33,37)),CHAR(95),CHAR(33,95)),CHAR(37)) COLLATE utf8mb4_unicode_ci ESCAPE CHAR(33) OR CONVERT(c.descricao USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE CONCAT(CHAR(37),REPLACE(REPLACE(REPLACE(CONVERT(? USING utf8mb4),CHAR(33),CHAR(33,33)),CHAR(37),CHAR(33,37)),CHAR(95),CHAR(33,95)),CHAR(37)) COLLATE utf8mb4_unicode_ci ESCAPE CHAR(33) OR CONVERT(p.nome USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE CONCAT(CHAR(37),REPLACE(REPLACE(REPLACE(CONVERT(? USING utf8mb4),CHAR(33),CHAR(33,33)),CHAR(37),CHAR(33,37)),CHAR(95),CHAR(33,95)),CHAR(37)) COLLATE utf8mb4_unicode_ci ESCAPE CHAR(33))';array_push($args,$busca,$busca,$busca);}
+ $q=$db->prepare($sql.' ORDER BY c.id DESC,c.empresa_id LIMIT 21 OFFSET '.(($pg-1)*20));$q->execute($args);$linhas=$q->fetchAll(PDO::FETCH_ASSOC);
+ $h.='<div class="tabela-rolagem ui-listagem"><table><thead><tr><th>Número</th><th>Descrição</th><th>Cliente</th><th>Empresa</th><th>Situação</th><th>Ações</th></tr></thead><tbody>';
+ foreach(array_slice($linhas,0,20) as $v)$h.='<tr><td>'.$esc($v['numero']).'</td><td>'.$esc($v['descricao']).'</td><td>'.$esc($v['cliente']).'</td><td>'.$esc($nomes[$v['empresa_id']]).'</td><td>'.$esc($v['situacao']).'</td><td><a class="acao-icone" data-icone="ver" aria-label="Abrir contrato" href="/comercial/contratos?empresa='.(int)$v['empresa_id'].'&amp;contrato='.(int)$v['id'].'">Abrir contrato</a>'.(in_array((int)$v['empresa_id'],$ed,true)&&in_array($v['situacao'],['ATIVO','SUSPENSO'],true)?'<a class="acao-icone" data-icone="editar" title="Editar contrato" aria-label="Editar contrato" href="/comercial/contratos?secao=editar&amp;empresa='.(int)$v['empresa_id'].'&amp;contrato='.(int)$v['id'].'">Editar contrato</a>':'').'</td></tr>';
+ if(!$linhas)$h.='<tr><td colspan="6">Nenhum contrato encontrado.</td></tr>';
+ $h.='</tbody></table></div><p>';
+ foreach([$pg-1=>'Anterior',$pg+1=>'Próxima'] as $n=>$rotulo)if(($n>0&&$n<$pg)||($n>$pg&&count($linhas)>20))$h.='<a class="ui-acao" href="/comercial/contratos?'.$esc(http_build_query(['empresa'=>$empresa,'busca'=>$busca,'estado'=>$estado,'pagina'=>$n,'_ui_filtro'=>$_GET['_ui_filtro']??''])).'">'.$rotulo.'</a> ';
+ $h.='</p>';
+ foreach($emp as $x){try{Contratos::contexto($c,$u,$o,(int)$x['id'],'comercial.cobrar');Contratos::contexto($c,$u,$o,(int)$x['id'],'financeiro.editar');$h.='<p><a href="/comercial/contratos?operacoes=1&amp;empresa='.(int)$x['id'].'">Cobranças — '.$esc($x['nome']).'</a></p>';}catch(DomainException $ex){}}
+ pagina($titulos[$secao],$h.'</div>');return;
+ }
+ if(in_array($secao,['comerciais','financeiros'],true)){
+ $esc=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
+ $nomes=array_column($emp,'nome','id');$ids=array_map('intval',array_keys($nomes));$empresa=$_GET['empresa']??'todas';
+ if($empresa!=='todas'){$id=filter_var($empresa,FILTER_VALIDATE_INT);if(!in_array($id,$ids,true))throw new DomainException('Empresa não autorizada.');$ids=[$id];}
+ $h='<div class="ui-cadastro"><div class="ui-acoes">';
+ if(count($nomes)>1)$h.='<button type="button" class="ui-acao" data-ui-painel aria-controls="indicadores-filtros" aria-expanded="false">Filtrar</button><a class="ui-acao" href="/comercial/contratos?secao='.$secao.'">Limpar filtros</a>';
+ $h.='</div>';
+ if(count($nomes)>1){$h.='<section id="indicadores-filtros" class="ui-painel ui-filtros"><form method="get"><input type="hidden" name="secao" value="'.$secao.'"><label>Empresa<select name="empresa"><option value="todas">Todas as autorizadas</option>';foreach($nomes as $id=>$nome)$h.='<option value="'.(int)$id.'"'.((string)$empresa===(string)$id?' selected':'').'>'.$esc($nome).'</option>';$h.='</select></label><button>Aplicar filtros</button></form></section>';}
+ $h.='<section class="painel"><p>Empresas consideradas: '.$esc(implode(', ',array_intersect_key($nomes,array_flip($ids)))).'</p><dl>';
+ if($secao==='comerciais'){
+ foreach(\Fulcrum\Modulos\Comercial\Servicos\Indicadores::consultar($db,$ids,date('Y-m-d')) as $nome=>$valor)$h.='<dt>'.$esc($nome).'</dt><dd>'.$esc($valor).'</dd>';
+ $h.='</dl><p>Valores nominais contratados, não recebimentos.</p>';
+ }else{
+ $fin=\Fulcrum\Modulos\Comercial\Servicos\Indicadores::financeiros($db,$ids,date('Y-m-d'));
+ foreach($fin['resumo'] as $nome=>$valor)$h.='<dt>'.$esc($nome).'</dt><dd>'.$esc($valor).'</dd>';
+ $h.='</dl><div class="ui-listagem"><table><thead><tr><th>Competência</th><th>Títulos</th><th>Valor emitido</th></tr></thead><tbody>';
+ foreach($fin['historico'] as $x)$h.='<tr><td>'.$esc(substr($x['competencia'],0,7)).'</td><td>'.(int)$x['quantidade'].'</td><td>'.$esc($x['total']).'</td></tr>';
+ $h.='</tbody></table></div>';
+ }
+ pagina($titulos[$secao],$h.'</section></div>');return;
+ }
+ if($secao==='editar'&&(!isset($_GET['empresa'],$_GET['contrato'])||$_GET['empresa']==='todas'))throw new DomainException('Informe a empresa e o contrato.');
+ if($secao==='consulta'&&(isset($_GET['contrato'])||isset($_GET['pendencias'])||isset($_GET['operacoes']))&&(!isset($_GET['empresa'])||$_GET['empresa']==='todas'))throw new DomainException('Informe a empresa do registro.');
+ if($secao==='novo'&&count($emp)>1&&!isset($_GET['empresa'])){
+ $esc=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
+ $h='<div class="ui-cadastro"><section class="ui-painel ui-filtros" data-ui-aberto="true"><form method="get"><input type="hidden" name="secao" value="novo"><label>Empresa responsável<select name="empresa" required><option value="">Selecione</option>';
+ foreach($emp as $x)$h.='<option value="'.(int)$x['id'].'">'.$esc($x['nome']).'</option>';
+ pagina($titulos[$secao],$h.'</select></label><button>Continuar</button></form></section></div>');return;
+ }
+ $e=filter_var($secao==='feriados'&&($_GET['empresa']??'todas')==='todas'?$emp[0]['id']:($_GET['empresa']??$emp[0]['id']),FILTER_VALIDATE_INT);if(!$e||!in_array($e,array_map('intval',array_column($emp,'id')),true))throw new DomainException('Empresa inválida.');
+ Contratos::contexto($c,$u,$o,$e,'comercial.consultar');
+ $editar=false;try{Contratos::contexto($c,$u,$o,$e,'comercial.editar');$editar=true;}catch(DomainException $x){}
+ $cobrar=false;try{Contratos::contexto($c,$u,$o,$e,'comercial.cobrar');Contratos::contexto($c,$u,$o,$e,'financeiro.editar');$cobrar=true;}catch(DomainException $x){}
+ $esc=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
+ $h='<form method="get"><input type="hidden" name="secao" value="'.$secao.'"><label>Empresa<select name="empresa">';
+ foreach($emp as $x)$h.='<option value="'.(int)$x['id'].'"'.((int)$x['id']===$e?' selected':'').'>'.$esc($x['nome']).'</option>';
+ if(in_array($secao,['consulta','comerciais','financeiros'],true))$h.='<option value="todas">Consolidar empresas selecionadas</option>';
+ $h.='</select></label><button>Consultar</button></form>';
+ if(count($emp)===1)$h='';
+ $form=static fn($acao,$id=0)=>'<form method="post" enctype="multipart/form-data" action="/comercial/contratos"><input type="hidden" name="csrf" value="'.$esc(ProtecaoCsrf::token()).'"><input type="hidden" name="empresa" value="'.$e.'"><input type="hidden" name="acao" value="'.$acao.'"><input type="hidden" name="id" value="'.$id.'">';
+ if($secao==='consulta'){
+ if($cobrar)$h.='<details class="painel"><summary>Processar cobranças do mês</summary><p>Processa competências com geração prevista neste mês. Contratos com registro de suspensão desde a competência são ignorados para revisão manual. Cada cobrança é gravada separadamente.</p>'.$form('lote').'<label><input type="checkbox" name="confirmar" value="1" required> Confirmo a emissão em lote.</label><button>Processar cobranças</button></form></details>';
+ if($cobrar&&($_GET['pendencias']??'')==='1'){
+ $p=Cobrancas::pendencias($db,$e,date('Y-m-d'));
+ $h.='<section class="painel"><h3>Diagnóstico de cobranças do mês</h3><p>Consulta sem emissão; a elegibilidade será revalidada ao gerar.</p>';
+ if($p['limite'])$h.='<p>Carteira superior ao limite de mil contratos para diagnóstico.</p>';
+ else{
+ $rotulos=['EMITIDA'=>'Já vinculada a título','FORA_VIGENCIA'=>'Fora da vigência','AGUARDANDO'=>'Aguardando data','REVISAO'=>'Revisão de suspensão','ELEGIVEL'=>'Pendente de emissão (calendário)','FALHA'=>'Falha de validação'];
+ foreach($p['contagens'] as $k=>$n)$h.='<p>'.$esc($rotulos[$k]).': '.(int)$n.'</p>';
+ foreach($p['detalhes'] as $x)$h.='<p><a href="/comercial/contratos?empresa='.$e.'&amp;contrato='.$x['id'].'">'.$esc($x['numero']).'</a> — '.$esc($x['competencia']).' — '.$esc($rotulos[$x['estado']]).'</p>';
+ }
+ $h.='</section>';
+ }
+ if($cobrar)$h.='<p><a href="/comercial/contratos?empresa='.$e.'&amp;pendencias=1">Diagnosticar cobranças do mês</a></p>';
+ }
+ if($secao==='feriados'){
+ $nomes=array_column($emp,'nome','id');$ids=array_map('intval',array_keys($nomes));$empresa=$_GET['empresa']??'todas';
+ if($empresa!=='todas')$ids=[$e];
+ $ed=[];foreach($emp as $x){try{Contratos::contexto($c,$u,$o,(int)$x['id'],'comercial.editar');$ed[]=(int)$x['id'];}catch(DomainException $ex){}}
+ $formFeriado=static fn($acao)=>'<form method="post" action="/comercial/contratos"><input type="hidden" name="csrf" value="'.$esc(ProtecaoCsrf::token()).'"><input type="hidden" name="acao" value="'.$acao.'"><input type="hidden" name="id" value="0">';
+ $inicio=$_GET['inicio']??date('Y-01-01');$fim=$_GET['fim']??'';$busca=$_GET['busca']??'';
+ foreach([$inicio,$fim] as $dataFiltro)if(!is_string($dataFiltro)||($dataFiltro!==''&&(!preg_match('/^\d{4}-\d{2}-\d{2}$/D',$dataFiltro)||!checkdate((int)substr($dataFiltro,5,2),(int)substr($dataFiltro,8,2),(int)substr($dataFiltro,0,4)))))throw new DomainException('Data de filtro inválida.');
+ if(!is_string($busca)||mb_strlen($busca)>150||($inicio!==''&&$fim!==''&&$inicio>$fim))throw new DomainException('Filtro inválido.');
+ $sql='SELECT empresa_id,data,descricao FROM feriados_empresas WHERE empresa_id IN ('.implode(',',array_fill(0,count($ids),'?')).')';$args=$ids;
+ if($inicio!==''){$sql.=' AND data>=?';$args[]=$inicio;}
+ if($fim!==''){$sql.=' AND data<=?';$args[]=$fim;}
+ if($busca!==''){$sql.=' AND CONVERT(descricao USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE CONCAT(CHAR(37),REPLACE(REPLACE(REPLACE(CONVERT(? USING utf8mb4),CHAR(33),CHAR(33,33)),CHAR(37),CHAR(33,37)),CHAR(95),CHAR(33,95)),CHAR(37)) COLLATE utf8mb4_unicode_ci ESCAPE CHAR(33)';$args[]=$busca;}
+ $pg=filter_var($_GET['pagina']??1,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>100000]]);if($pg===false)throw new DomainException('Página inválida.');
+ $q=$db->prepare($sql.' ORDER BY data,empresa_id LIMIT 51 OFFSET '.(($pg-1)*50));$q->execute($args);$rows=$q->fetchAll(PDO::FETCH_ASSOC);
+ $h='<section class="painel ui-cadastro"><h3>Calendário de feriados</h3><p>Vencimentos são deslocados para o próximo dia útil. A consulta padrão inicia no primeiro dia deste ano.</p>';
+ $janelas='';
+ $h.='<div class="ui-acoes">'.($ed?'<button type="button" class="ui-acao ui-novo" data-ui-painel aria-controls="feriado-novo" aria-expanded="false">+ Novo feriado</button>':'').'<button type="button" class="ui-acao" data-ui-painel aria-controls="feriado-filtros" aria-expanded="false">Filtrar</button><a class="ui-acao" href="/comercial/contratos?secao=feriados">Limpar filtros</a></div>';
+ $h.='<section id="feriado-filtros" class="ui-painel ui-filtros" data-ui-aberto="'.(isset($_GET['inicio'])||isset($_GET['fim'])||isset($_GET['busca'])||$empresa!=='todas'?'true':'false').'"><h3>Filtros de consulta</h3><form method="get"><input type="hidden" name="secao" value="feriados">';if(count($nomes)>1){$h.='<label>Empresa<select name="empresa"><option value="todas">Todas as autorizadas</option>';foreach($nomes as $id=>$nome)$h.='<option value="'.(int)$id.'"'.((string)$empresa===(string)$id?' selected':'').'>'.$esc($nome).'</option>';$h.='</select></label>';}$h.='<label>Data inicial<input type="date" name="inicio" value="'.$esc($inicio).'"></label><label>Data final<input type="date" name="fim" value="'.$esc($fim).'"></label><label>Descrição<input name="busca" maxlength="150" value="'.$esc($busca).'"></label><button>Consultar</button></form></section>';
+ if($ed)$h.='<section id="feriado-novo" class="ui-painel"><h3>Novo feriado</h3>'.$formFeriado('feriado_salvar');if($ed){if(count($ed)===1)$h.='<input type="hidden" name="empresa" value="'.$ed[0].'">';else{$h.='<label>Empresa responsável<select name="empresa" required><option value="">Selecione</option>';foreach($ed as $id)$h.='<option value="'.$id.'">'.$esc($nomes[$id]).'</option>';$h.='</select></label>';}$h.='<label>Data<input type="date" name="data" required></label><label>Descrição<input name="descricao" maxlength="150" required></label><button>Salvar feriado</button><button type="button" class="ui-acao" data-ui-fechar>Cancelar</button></form></section>';}
+ $h.='<div class="tabela-rolagem ui-listagem"><table><thead><tr><th>Data</th><th>Descrição</th><th>Empresa</th><th>Ações</th></tr></thead><tbody>';
+ foreach(array_slice($rows,0,50) as $x){
+ $eid=(int)$x['empresa_id'];$janela='feriado-'.$eid.'-'.$esc($x['data']);
+ $h.='<tr><td>'.$esc($x['data']).'</td><td>'.$esc($x['descricao']).'</td><td>'.$esc($nomes[$eid]).'</td><td>';
+ if(in_array($eid,$ed,true)){
+ $h.='<button type="button" class="acao-icone" data-icone="cancelar" data-janela="'.$janela.'" title="Remover feriado" aria-label="Remover feriado" aria-haspopup="dialog">Remover feriado</button>';
+ $janelas.='<dialog id="'.$janela.'" class="janela-sobreposta" aria-labelledby="'.$janela.'-titulo"><header class="janela-sobreposta-cabecalho"><h3 id="'.$janela.'-titulo">Remover feriado</h3><button type="button" class="janela-fechar" aria-label="Fechar">×</button></header><section class="janela-sobreposta-corpo"><p>Confirme a remoção de '.$esc($x['data']).' — '.$esc($x['descricao']).'.</p>'.$formFeriado('feriado_remover').'<input type="hidden" name="empresa" value="'.$eid.'"><input type="hidden" name="data" value="'.$esc($x['data']).'"><button>Confirmar remoção</button></form></section></dialog>';
+ }
+ $h.='</td></tr>';
+ }
+ if(!$rows)$h.='<tr><td colspan="4">Nenhum feriado encontrado.</td></tr>';
+ $h.='</tbody></table></div>';
+ foreach([$pg-1=>'Anterior',$pg+1=>'Próxima'] as $n=>$rotulo)if(($n>0&&$n<$pg)||($n>$pg&&count($rows)>50))$h.='<a class="ui-acao" href="/comercial/contratos?'.$esc(http_build_query(['secao'=>'feriados','empresa'=>$empresa,'inicio'=>$inicio,'fim'=>$fim,'busca'=>$busca,'pagina'=>$n,'_ui_filtro'=>is_string($_GET['_ui_filtro']??null)?$_GET['_ui_filtro']:''])).'">'.$rotulo.'</a> ';
+ $h.='</section>'.$janelas;
+
+ pagina($titulos[$secao],$h);return;}
+ $campos=static function(array $v)use($db,$e,$esc):string{
+ $h='';$camposHtml=[];
+ foreach(['pessoa_id'=>['Cliente','pessoas','ativa=1 AND cliente=1'],'categoria_id'=>['Categoria de receita','categorias_financeiras',"ativa=1 AND natureza='RECEITA'"],'centro_custo_id'=>['Centro de custo','centros_custo','ativo=1']] as $k=>[$label,$tab,$where]){
+ $q=$db->prepare("SELECT id,nome FROM $tab WHERE empresa_id=? AND (($where) OR id=?) ORDER BY nome");$q->execute([$e,(int)($v[$k]??0)]);
+ $h='<label>'.$label.'<select name="'.$k.'"'.($k==='centro_custo_id'?'':' required').'><option value="">Selecione</option>';
+ foreach($q->fetchAll(PDO::FETCH_ASSOC) as $x)$h.='<option value="'.(int)$x['id'].'"'.((int)$x['id']===(int)($v[$k]??0)?' selected':'').'>'.$esc($x['nome']).'</option>';
+ $h.='</select></label>';$camposHtml[$k]=$h;
+ }
+ foreach(['numero'=>['Número','text',80],'descricao'=>['Descrição','text',180],'inicio'=>['Início','date',0],'termino'=>['Término (opcional)','date',0],'primeira_competencia'=>['Primeira competência (dia 01)','date',0],'dia_geracao'=>['Dia de geração','number',0],'dia_vencimento'=>['Dia de vencimento','number',0]] as $k=>[$label,$tipo,$max]){
+ $camposHtml[$k]='<label>'.$label.'<input name="'.$k.'" type="'.$tipo.'" value="'.$esc($v[$k]??'').'"'.($max?' maxlength="'.$max.'"':'').($tipo==='number'?' min="1" max="31"':'').($k==='termino'?'':' required').(isset($v['id'])&&in_array($k,['termino','primeira_competencia'],true)?' readonly':'').'></label>';
+ }
+ $h='<label>Mês de cobrança<select name="mes_cobranca" required>';
+ foreach(['PROPRIO'=>'Próprio mês','SEGUINTE'=>'Mês seguinte'] as $k=>$l)$h.='<option value="'.$k.'"'.(($v['mes_cobranca']??'PROPRIO')===$k?' selected':'').'>'.$l.'</option>';
+ $camposHtml['mes_cobranca']=$h.'</select></label>';
+ $camposHtml['proporcional']='<label><input type="checkbox" name="proporcional" value="1"'.(!empty($v['proporcional'])?' checked':'').'> Cobrança proporcional</label>';
+ return '<fieldset class="contrato-secao"><legend>1. Identificação do contrato</legend><div class="contrato-grade">'.$camposHtml['pessoa_id'].$camposHtml['numero'].$camposHtml['descricao'].$camposHtml['inicio'].$camposHtml['termino'].$camposHtml['primeira_competencia'].'</div></fieldset><fieldset class="contrato-secao"><legend>2. Configuração financeira</legend><div class="contrato-grade">'.$camposHtml['categoria_id'].$camposHtml['centro_custo_id'].$camposHtml['mes_cobranca'].$camposHtml['dia_geracao'].$camposHtml['dia_vencimento'].$camposHtml['proporcional'].'</div></fieldset>';
+ };
+ $anexo='<fieldset class="contrato-secao"><legend>4. Documentação (opcional)</legend><div class="contrato-grade contrato-documentacao"><label>Tipo<select name="anexo_tipo" required>';
+ foreach(['CONTRATO'=>'Contrato','ADITIVO'=>'Aditivo','PROPOSTA'=>'Proposta','RENOVACAO'=>'Renovação','DISTRATO'=>'Distrato','OUTRO'=>'Outro'] as $k=>$l)$anexo.='<option value="'.$k.'">'.$l.'</option>';
+ $anexo.='</select></label><label>Descrição<input name="anexo_descricao" maxlength="180"></label><label class="ui-anexo">Selecionar documento<input type="file" name="arquivo" accept=".pdf,.jpg,.jpeg,.png"><small>Formatos PDF, JPEG e PNG. Limite de 10 MiB. O envio é opcional.</small></label></div></fieldset>';
+ if($secao==='editar'){
+ if(!$editar)throw new DomainException('Sem autorização para editar contratos.');
+ $id=filter_var($_GET['contrato'],FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+ if(!$id)throw new DomainException('Contrato inválido.');
+ $q=$db->prepare("SELECT * FROM contratos WHERE empresa_id=? AND id=? AND situacao IN ('ATIVO','SUSPENSO')");$q->execute([$e,$id]);$v=$q->fetch(PDO::FETCH_ASSOC);
+ if(!$v)throw new DomainException('Contrato indisponível.');
+ $voltar='/comercial/contratos?empresa='.$e.'&amp;contrato='.$id;
+ $h='<div class="ui-cadastro contrato-formulario">'.$form('salvar',$id).$campos($v).'<fieldset class="contrato-secao"><legend>3. Serviços e valores</legend>';
+ if(\Fulcrum\Nucleo\Ambiente::obter('ESTOQUE_HABILITADO','false')==='true'){
+ $q=$db->prepare('SELECT nome,quantidade,preco,desconto,total FROM contratos_itens WHERE empresa_id=? AND contrato_id=? ORDER BY id');$q->execute([$e,$id]);$itens=$q->fetchAll(PDO::FETCH_ASSOC);
+ if($itens){$h.='<div class="tabela-rolagem ui-listagem"><table><thead><tr><th>Serviço</th><th>Quantidade</th><th>Preço</th><th>Desconto</th><th>Total</th></tr></thead><tbody>';foreach($itens as $item){$h.='<tr>';foreach($item as $valor)$h.='<td>'.$esc($valor).'</td>';$h.='</tr>';}$h.='</tbody></table></div>';}
+ }
+ $q=$db->prepare('SELECT competencia,valor FROM contratos_valores WHERE empresa_id=? AND contrato_id=? ORDER BY competencia DESC LIMIT 1');$q->execute([$e,$id]);$mensal=$q->fetch(PDO::FETCH_ASSOC);
+ if($mensal)$h.='<p>Último valor registrado: R$ '.$esc($mensal['valor']).' — competência '.$esc($mensal['competencia']).'</p>';
+ $h.='<p>A composição original é preservada. Para reajustes e renovação, utilize as operações na visualização do contrato.</p></fieldset>'.$anexo.'<div class="ui-acoes contrato-acoes ui-rodape-formulario"><a class="ui-acao" href="'.$voltar.'">Cancelar</a><button class="ui-acao ui-novo">Salvar alterações</button></div></form></div>';
+ pagina($titulos[$secao],$h);return;
+ }
+ if($secao==='novo'){
+ $pagamento='';
+ if($editar&&$cobrar){
+ $q=$db->prepare('SELECT id,nome FROM vendas_formas_pagamento WHERE empresa_id=? AND ativo=1 ORDER BY nome');$q->execute([$e]);
+ $pagamento='<fieldset class="contrato-secao"><legend>4. Pagamento e parcelas</legend><div class="contrato-grade"><label>Modalidade<select name="modalidade_cobranca"><option value="RECORRENTE">Recorrente por competência</option><option value="ANTECIPADA">Gerar parcelas ao salvar</option></select></label><label>Forma de pagamento<select name="plano_parcelas[forma_pagamento_id]"><option value="">Selecione</option>';
+ foreach($q->fetchAll(PDO::FETCH_ASSOC) as $f)$pagamento.='<option value="'.(int)$f['id'].'">'.$esc($f['nome']).'</option>';
+ $pagamento.='</select></label><label>Quantidade de parcelas<input type="number" min="1" max="120" name="plano_parcelas[quantidade]" value="12"></label><label>Primeiro vencimento<input type="date" name="plano_parcelas[primeiro_vencimento]"></label><label>Intervalo em dias (0 = mensal)<input type="number" min="0" max="365" name="plano_parcelas[intervalo]" value="0"></label><label>Distribuição<select name="plano_parcelas[modo]"><option value="REPETIR">Repetir valor</option><option value="DIVIDIR">Dividir valor</option></select></label></div><p>Os campos de parcelamento são utilizados somente na modalidade antecipada. O contrato deve ter prazo determinado.</p><div data-previa-parcelas hidden><h3>Prévia das parcelas</h3><button type="button" data-restaurar-parcelas>Restaurar prévia</button> <button type="button" data-adicionar-parcela>Adicionar parcela</button><p data-estado-parcelas role="status"></p><div class="ui-listagem"><table><thead><tr><th>Parcela</th><th>Vencimento</th><th>Valor</th><th>Forma de pagamento</th><th>Plano de contas</th><th>Centro de custo</th><th>Observação</th><th>Ações</th></tr></thead><tbody data-linhas-parcelas></tbody></table></div><p>Total: <output data-total-parcelas></output></p><small>Edite vencimentos, valores, formas de pagamento, plano de contas, centro de custo e observações. Após personalizar, alterações no plano geral exigem restaurar a prévia com confirmação. O total deve ser preservado.</small></div></fieldset>';
+ }
+ $itensHtml='';
+ if($editar&&\Fulcrum\Nucleo\Ambiente::obter('ESTOQUE_HABILITADO','false')==='true'){
+ $termoServico=$_GET['busca_servico']??'';
+ if(!is_string($termoServico))throw new DomainException('Pesquisa inválida.');
+ $catalogo=\Fulcrum\Modulos\Estoque\Servicos\Servicos::pesquisarParaContrato($c,$u,$o,$e,$termoServico);
+
+ $itensHtml='<fieldset class="contrato-secao contrato-catalogo" data-catalogo-contrato="'.$e.'"><legend>Serviços contratados (opcional)</legend><div class="contrato-busca"><label>Pesquisar serviço por nome ou código<input type="search" class="busca-catalogo-contrato" maxlength="180"></label><button type="button" class="pesquisar-catalogo-contrato">Pesquisar</button></div><p class="estado-catalogo-contrato" role="status"></p><p>Selecione os serviços e informe os valores negociados. Quando houver itens, a mensalidade será calculada pelo servidor.</p><div class="contrato-itens-cabecalho" aria-hidden="true"><span>Serviço</span><span>Quantidade</span><span>Valor unitário</span><span>Desconto</span><span>Total</span><span>Ações</span></div><p data-contrato-vazio hidden role="status">Nenhum serviço adicionado.</p>';
+ for($n=0;$n<10;$n++){
+ $prefixo='linhas_servicos['.$n.']';
+ $itensHtml.='<div class="contrato-item" data-contrato-item><label>Serviço '.($n+1).'<select name="'.$prefixo.'[servico_id]"><option value="">Não utilizar</option>';
+ foreach($catalogo as $servico)$itensHtml.='<option data-preco="'.$esc($servico['preco']).'" value="'.(int)$servico['id'].'">'.$esc(($servico['codigo_interno']??'').' '.$servico['nome'].' / '.$servico['unidade_cobranca']).' — R$ '.$esc($servico['preco']).'</option>';
+ $itensHtml.='</select></label><label>Quantidade<input type="number" min="0.0001" step="0.0001" name="'.$prefixo.'[quantidade]" value="1"></label><label>Preço negociado (vazio: catálogo)<input type="number" min="0" step="0.01" name="'.$prefixo.'[preco]"></label><label>Desconto<input type="number" min="0" step="0.01" name="'.$prefixo.'[desconto]" value="0"></label><label>Total do serviço<output data-contrato-item-total>—</output></label><button type="button" class="ui-acao" data-contrato-remover hidden>Remover serviço</button></div>';
+ }
+ $itensHtml.='<div class="ui-acoes"><button type="button" class="ui-acao" data-contrato-adicionar hidden>+ Adicionar serviço</button></div><div class="contrato-grade"><label>Acréscimo global (R$)<input name="acrescimo_global" type="number" min="0" step="0.01" value="0"></label><label>Acréscimo percentual (%) — alternativo<input name="acrescimo_percentual" type="number" min="0" max="100" step="0.01"></label><label>Desconto global (R$)<input name="desconto_global" type="number" min="0" step="0.01" value="0"></label><label>Desconto percentual (%) — alternativo<input name="desconto_percentual" type="number" min="0" max="100" step="0.01"></label></div><p>Para cada ajuste, informe valor em reais ou percentual sobre o subtotal, não ambos.</p></fieldset>';
+ }
+ if($editar)$h.='<div class="ui-cadastro contrato-formulario">'.$form('salvar').$campos(['dia_geracao'=>1,'dia_vencimento'=>10]).'<fieldset class="contrato-secao"><legend>3. Serviços e valores</legend><label>Mensalidade fixa (quando não houver serviços)<input name="valor" type="number" min="0.01" step="0.01"></label>'.$itensHtml.'<div class="contrato-resumo"><strong>Valor mensal estimado</strong><output data-contrato-total aria-live="polite">Informe os valores</output><small>O servidor confirma os valores ao salvar.</small></div></fieldset>'.$pagamento.str_replace('4. Documentação','5. Documentação',$anexo).'<div class="ui-acoes contrato-acoes ui-rodape-formulario"><a class="ui-acao" href="/comercial/contratos?secao=consulta">Cancelar</a><button class="ui-acao ui-novo">Salvar contrato</button></div></form></div>';
+ else $h.='<p>Sem autorização para cadastrar contratos nesta empresa.</p>';
+ pagina($titulos[$secao],$h);return;}
+ $pagina=filter_var($_GET['pagina']??1,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>100000]]);
+ if($pagina===false)throw new DomainException('Página inválida.');
+ $busca=trim((string)($_GET['busca']??''));$estado=(string)($_GET['estado']??'');
+ if(mb_strlen($busca)>100||!in_array($estado,['','ATIVO','SUSPENSO','ENCERRADO','CANCELADO'],true))throw new DomainException('Filtro inválido.');
+ $detalhe=filter_var($_GET['contrato']??0,FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);
+ if($detalhe===false)throw new DomainException('Contrato inválido.');
+ $base='/comercial/contratos?'.http_build_query(['empresa'=>$e,'busca'=>$busca,'estado'=>$estado,'pagina'=>$pagina]);
+ $h.='<div class="ui-cadastro"><div class="ui-acoes">'.($editar?'<a class="ui-acao ui-novo" href="/comercial/contratos?secao=novo&amp;empresa='.$e.'">+ Novo contrato</a>':'').'<button type="button" class="ui-acao" data-ui-painel aria-controls="contratos-filtros" aria-expanded="false">Filtrar</button><a class="ui-acao" href="/comercial/contratos?secao=consulta&amp;empresa='.$e.'">Limpar filtros</a></div><section class="ui-painel ui-filtros" id="contratos-filtros" data-ui-aberto="'.($busca!==''||$estado!==''?'true':'false').'"><form method="get"><input type="hidden" name="empresa" value="'.$e.'"><label>Pesquisar contrato ou cliente<input name="busca" maxlength="100" value="'.$esc($busca).'"></label><label>Situação<select name="estado">';
+ foreach([''=>'Todas','ATIVO'=>'Ativo','SUSPENSO'=>'Suspenso','ENCERRADO'=>'Encerrado','CANCELADO'=>'Cancelado'] as $k=>$l)$h.='<option value="'.$k.'"'.($estado===$k?' selected':'').'>'.$l.'</option>';
+ $h.='</select></label><button>Pesquisar</button></form></section>';
+ $sql='SELECT c.*,p.nome cliente FROM contratos c JOIN pessoas p ON p.empresa_id=c.empresa_id AND p.id=c.pessoa_id WHERE c.empresa_id=?';$args=[$e];
+ if($detalhe){$sql.=' AND c.id=?';$args[]=$detalhe;}
+ else{
+ if($estado!==''){$sql.=' AND c.situacao=?';$args[]=$estado;}
+ if($busca!==''){$sql.=' AND (CONVERT(c.numero USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE CONCAT(CHAR(37),REPLACE(REPLACE(REPLACE(CONVERT(? USING utf8mb4),CHAR(33),CHAR(33,33)),CHAR(37),CHAR(33,37)),CHAR(95),CHAR(33,95)),CHAR(37)) COLLATE utf8mb4_unicode_ci ESCAPE CHAR(33) OR CONVERT(c.descricao USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE CONCAT(CHAR(37),REPLACE(REPLACE(REPLACE(CONVERT(? USING utf8mb4),CHAR(33),CHAR(33,33)),CHAR(37),CHAR(33,37)),CHAR(95),CHAR(33,95)),CHAR(37)) COLLATE utf8mb4_unicode_ci ESCAPE CHAR(33) OR CONVERT(p.nome USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE CONCAT(CHAR(37),REPLACE(REPLACE(REPLACE(CONVERT(? USING utf8mb4),CHAR(33),CHAR(33,33)),CHAR(37),CHAR(33,37)),CHAR(95),CHAR(33,95)),CHAR(37)) COLLATE utf8mb4_unicode_ci ESCAPE CHAR(33))';array_push($args,$busca,$busca,$busca);}
+ }
+ $offset=$detalhe?0:($pagina-1)*20;
+ $q=$db->prepare($sql.' ORDER BY c.id DESC LIMIT 21 OFFSET '.$offset);$q->execute($args);$linhas=$q->fetchAll(PDO::FETCH_ASSOC);
+ if($detalhe)$h.='<p><a href="'.$esc($base).'">Voltar à carteira</a></p>';
+ if(!$linhas)$h.='<p>Nenhum contrato encontrado.</p>';
+ if(!$detalhe&&$linhas)$h.='<div class="tabela-rolagem ui-listagem"><table><thead><tr><th>Número</th><th>Descrição</th><th>Cliente</th><th>Situação</th><th>Ações</th></tr></thead><tbody>';
+ foreach(array_slice($linhas,0,20) as $v){
+ if(!$detalhe){
+ $h.='<tr><td>'.$esc($v['numero']).'</td><td>'.$esc($v['descricao']).'</td><td>'.$esc($v['cliente']).'</td><td>'.$esc($v['situacao']).'</td><td><a class="acao-icone" data-icone="ver" title="Abrir contrato" aria-label="Abrir contrato" href="'.$esc($base.'&contrato='.(int)$v['id']).'">Abrir contrato</a></td></tr>';continue;
+ }
+ $id=(int)$v['id'];$h.='<section class="painel"><h3>'.$esc($v['numero']).' — '.$esc($v['descricao']).'</h3><p>'.$esc($v['cliente']).' | '.$esc($v['situacao']).' | '.$esc($v['inicio']).' a '.$esc($v['termino']??'prazo indeterminado').'</p>';
+ if(\Fulcrum\Nucleo\Ambiente::obter('ESTOQUE_HABILITADO','false')==='true'){
+ $si=$db->prepare('SELECT nome,descricao,quantidade,preco,desconto,total FROM contratos_itens WHERE empresa_id=? AND contrato_id=? ORDER BY id');
+ $si->execute([$e,$id]);$itens=$si->fetchAll(PDO::FETCH_ASSOC);
+ if($itens){
+ $h.='<details open><summary>Composição original dos serviços contratados</summary><div class="tabela-rolagem"><table><thead><tr><th>Serviço</th><th>Quantidade</th><th>Preço (R$)</th><th>Desconto (R$)</th><th>Total (R$)</th></tr></thead><tbody>';
+ foreach($itens as $item)$h.='<tr><td>'.$esc($item['nome']).'<p>'.$esc($item['descricao']??'').'</p></td><td>'.$esc($item['quantidade']).'</td><td>'.$esc($item['preco']).'</td><td>'.$esc($item['desconto']).'</td><td>'.$esc($item['total']).'</td></tr>';
+ $h.='</tbody></table></div><p>Acréscimo original: R$ '.$esc($v['acrescimo_original']).($v['acrescimo_percentual_original']!==null?' ('.$esc($v['acrescimo_percentual_original']).'%)':'').' | Desconto original: R$ '.$esc($v['desconto_original']).($v['desconto_percentual_original']!==null?' ('.$esc($v['desconto_percentual_original']).'%)':'').'</p><p>Os valores originais não substituem o histórico de mensalidades e reajustes.</p></details>';
+ }
+ }
+ $s=$db->prepare('SELECT competencia,valor FROM contratos_valores WHERE empresa_id=? AND contrato_id=? ORDER BY competencia DESC LIMIT 24');$s->execute([$e,$id]);$h.='<details><summary>Histórico de mensalidades (até 24)</summary>';
+ foreach($s->fetchAll(PDO::FETCH_ASSOC) as $x)$h.='<p>'.$esc($x['competencia']).' — R$ '.$esc($x['valor']).'</p>';
+ $h.='</details>';
+ if($editar&&in_array($v['situacao'],['ATIVO','SUSPENSO'],true)){
+ $h.='<p><a class="ui-acao" href="/comercial/contratos?secao=editar&amp;empresa='.$e.'&amp;contrato='.$id.'">Editar contrato</a></p>'; if(($v['modalidade_cobranca']??'RECORRENTE')==='RECORRENTE')$h.='<details><summary>Reajustar mensalidade</summary>'.$form('reajustar',$id).'<label>Competência (dia 01)<input type="date" name="competencia" required></label><label>Novo valor<input type="number" name="valor" min="0.01" step="0.01" required></label><button>Registrar reajuste</button></form></details>';
+ elseif($cobrar)$h.='<details><summary>Reajustar parcelas antecipadas</summary>'.$form('prever_reajuste_antecipado',$id)
+ .'<label>Primeira competência (dia 01)<input type="date" name="competencia" required></label>'
+ .'<label>Reajuste (%)<input name="taxa" type="number" min="0.01" max="100" step="0.01" required></label>'
+ .'<label>Motivo<textarea name="motivo" maxlength="250" required></textarea></label>'
+ .'<p>O reajuste inclui parcelas a vencer, em aberto e sem histórico de baixa.</p><button>Conferir reajuste</button></form></details>';
+ }
+ if($cobrar&&$v['situacao']==='ATIVO'&&$v['modalidade_cobranca']==='RECORRENTE')$h.='<details><summary>Gerar cobrança</summary>'.$form('cobrar',$id).'<label>Competência (dia 01)<input type="date" name="competencia" required></label><button>Gerar cobrança</button></form></details>';
+ $s=$db->prepare('SELECT anterior,nova,motivo,criado_em FROM contratos_situacoes WHERE empresa_id=? AND contrato_id=? ORDER BY id DESC LIMIT 50');$s->execute([$e,$id]);
+ $h.='<details><summary>Histórico de situações (até 50)</summary>';
+ foreach($s->fetchAll(PDO::FETCH_ASSOC) as $x)$h.='<p>'.$esc($x['criado_em']).' — '.$esc($x['anterior']).' → '.$esc($x['nova']).' — '.$esc($x['motivo']).'</p>';
+ $h.='</details>';
+ if($editar&&in_array($v['situacao'],['ATIVO','SUSPENSO'],true)){
+ $h.='<details><summary>Alterar situação</summary>'.$form('situacao',$id).'<label>Nova situação<select name="situacao" required>';
+ foreach(['ATIVO'=>'Reativar','SUSPENSO'=>'Suspender','ENCERRADO'=>'Encerrar','CANCELADO'=>'Cancelar'] as $k=>$l)if(Contratos::transicao($v['situacao'],$k))$h.='<option value="'.$k.'">'.$l.'</option>';
+ $h.='</select></label><label>Motivo<textarea name="motivo" maxlength="250" required></textarea></label><p>Encerramento e cancelamento são definitivos. Cobranças já emitidas não são alteradas.</p><label><input type="checkbox" name="confirmar" value="1" required> Confirmo a alteração de situação.</label><button>Alterar situação</button></form></details>';
+ }
+ if(($v['modalidade_cobranca']??'RECORRENTE')==='ANTECIPADA'){
+ $s=$db->prepare('SELECT cp.numero,cp.observacao,f.nome AS forma_pagamento,p.vencimento,p.valor,p.titulo_id,t.cancelado,COALESCE((SELECT SUM(CASE WHEN b.estorno_de IS NULL THEN b.principal ELSE -b.principal END) FROM baixas_financeiras b WHERE b.empresa_id=p.empresa_id AND b.parcela_id=p.id),0) AS liquidado FROM contratos_parcelas cp JOIN vendas_formas_pagamento f ON f.empresa_id=cp.empresa_id AND f.id=cp.forma_pagamento_id JOIN parcelas_financeiras p ON p.empresa_id=cp.empresa_id AND p.id=cp.parcela_id JOIN titulos_financeiros t ON t.empresa_id=p.empresa_id AND t.id=p.titulo_id WHERE cp.empresa_id=? AND cp.contrato_id=? ORDER BY cp.numero');
+ $s->execute([$e,$id]);$parcelas=$s->fetchAll(PDO::FETCH_ASSOC);
+ $emitido=0;$liquidado=0;$vencido=0;$cancelado=0;
+ foreach($parcelas as $p){
+ $pv=\Fulcrum\Modulos\Financeiro\Servicos\Titulos::centavos((string)$p['valor']);
+ $pl=\Fulcrum\Modulos\Financeiro\Servicos\Titulos::centavos((string)$p['liquidado']);
+ if($p['cancelado']){$cancelado+=$pv;continue;}
+ $emitido+=$pv;$liquidado+=$pl;
+ if($p['vencimento']<date('Y-m-d'))$vencido+=max(0,$pv-$pl);
+ }
+ $h.='<section class="contrato-secao"><h3>Resumo financeiro das parcelas</h3><div class="contrato-grade">';
+ foreach(['Emitido (sem cancelados)'=>$emitido,'Principal liquidado'=>$liquidado,'Saldo em aberto'=>max(0,$emitido-$liquidado),'Saldo vencido'=>$vencido,'Cancelado'=>$cancelado] as $rotulo=>$montante)$h.='<div><strong>'.$esc($rotulo).'</strong><p>R$ '.$esc(\Fulcrum\Modulos\Financeiro\Servicos\Titulos::decimal($montante)).'</p></div>';
+ $h.='</div></section>';
+ $h.='<section class="contrato-secao"><h3>Parcelas antecipadas</h3><div class="tabela-rolagem ui-listagem"><table><thead><tr><th>Parcela</th><th>Vencimento</th><th>Valor</th><th>Título</th><th>Forma de pagamento</th><th>Principal liquidado</th><th>Situação</th><th>Observação</th></tr></thead><tbody>';
+ foreach($parcelas as $p)$h.='<tr><td>'.(int)$p['numero'].'</td><td>'.$esc($p['vencimento']).'</td><td>R$ '.$esc($p['valor']).'</td><td>#'.(int)$p['titulo_id'].'</td><td>'.$esc($p['forma_pagamento']).'</td><td>R$ '.$esc($p['liquidado']).'</td><td>'.($p['cancelado']?'Cancelado':($p['liquidado']>=$p['valor']?'Liquidado':($p['liquidado']>0?($p['vencimento']<date('Y-m-d')?'Parcial vencido':'Parcial'):($p['vencimento']<date('Y-m-d')?'Vencido':'Em aberto')))).'</td><td>'.$esc($p['observacao']??'').'</td></tr>';
+ if(!$parcelas)$h.='<tr><td colspan="8">Nenhuma parcela vinculada.</td></tr>';
+ $h.='</tbody></table></div></section>';
+ }
+ $s=$db->prepare('SELECT cc.competencia,cc.titulo_id,cc.criado_em,t.valor,t.cancelado FROM contratos_cobrancas cc JOIN titulos_financeiros t ON t.empresa_id=cc.empresa_id AND t.id=cc.titulo_id WHERE cc.empresa_id=? AND cc.contrato_id=? ORDER BY cc.competencia DESC LIMIT 60');$s->execute([$e,$id]);
+ $h.='<details><summary>Histórico de cobranças (até 60)</summary>';
+ foreach($s->fetchAll(PDO::FETCH_ASSOC) as $x)$h.='<p>'.$esc($x['competencia']).' — título #'.(int)$x['titulo_id'].' — R$ '.$esc($x['valor']).' — '.($x['cancelado']?'Cancelado':'Emitido').'</p>';
+ $h.='</details>';
+ $s=$db->prepare('SELECT termino_anterior,termino_novo,motivo,criado_em FROM contratos_renovacoes WHERE empresa_id=? AND contrato_id=? ORDER BY id DESC LIMIT 50');$s->execute([$e,$id]);
+ $h.='<details><summary>Histórico de renovações</summary>';
+ foreach($s->fetchAll(PDO::FETCH_ASSOC) as $x)$h.='<p>'.$esc($x['criado_em']).' — '.$esc($x['termino_anterior']).' → '.$esc($x['termino_novo']??'Indeterminado').' — '.$esc($x['motivo']).'</p>';
+ $h.='</details>';
+ if($editar&&($v['modalidade_cobranca']??'RECORRENTE')==='RECORRENTE'&&$v['termino']!==null&&in_array($v['situacao'],['ATIVO','SUSPENSO'],true)){
+ $h.='<details><summary>Renovar contrato</summary>'.$form('renovar',$id).'<label>Novo término (vazio para prazo indeterminado)<input type="date" name="termino_novo"></label><label>Motivo<textarea name="motivo" maxlength="250" required></textarea></label>'.$anexo.'<p>A renovação não reativa contratos suspensos nem altera cobranças emitidas.</p><label><input type="checkbox" name="confirmar" value="1" required> Confirmo a nova vigência.</label><button>Renovar</button></form></details>';
+ }
+ if($editar&&$cobrar&&$v['modalidade_cobranca']==='ANTECIPADA'&&$v['situacao']==='ATIVO'&&$v['termino']!==null){
+ $q=$db->prepare('SELECT id,nome FROM vendas_formas_pagamento WHERE empresa_id=? AND ativo=1 ORDER BY nome');
+ $q->execute([$e]);
+ $h.='<details><summary>Renovar com novo plano de parcelas</summary>'.$form('renovar',$id);
+ $h.='<input type="hidden" name="plano_parcelas[termino_anterior]" value="'.$esc($v['termino']).'">';
+ $h.='<div class="contrato-grade"><label>Novo término<input type="date" name="termino_novo" required></label>';
+ $h.='<label>Valor a dividir ou repetir<input type="number" name="plano_parcelas[valor]" min="0.01" step="0.01" required></label>';
+ $h.='<label>Distribuição<select name="plano_parcelas[modo]"><option value="DIVIDIR">Dividir valor</option><option value="REPETIR">Repetir valor</option></select></label>';
+ $h.='<label>Quantidade<input type="number" name="plano_parcelas[quantidade]" value="1" min="1" max="120" required></label>';
+ $h.='<label>Primeiro vencimento<input type="date" name="plano_parcelas[primeiro_vencimento]" required></label>';
+ $h.='<label>Intervalo em dias (0 = mensal)<input type="number" name="plano_parcelas[intervalo]" value="0" min="0" max="365" required></label>';
+ $h.='<label>Forma de pagamento<select name="plano_parcelas[forma_pagamento_id]" required><option value="">Selecione</option>';
+ foreach($q->fetchAll(PDO::FETCH_ASSOC) as $f)$h.='<option value="'.(int)$f['id'].'">'.$esc($f['nome']).'</option>';
+ $h.='</select></label></div><p>As novas competências começam no mês seguinte ao término anterior. As parcelas já emitidas são preservadas.</p>';
+ $h.='<label>Motivo<textarea name="motivo" maxlength="250" required></textarea></label>'.$anexo;
+ $h.='<label><input type="checkbox" name="confirmar" value="1" required> Confirmo a renovação e a geração das novas parcelas.</label><button>Renovar e gerar parcelas</button></form></details>';
+ }
+ $h.='<details><summary>Documentos e anexos</summary>';
+ foreach(\Fulcrum\Modulos\Comercial\Servicos\Documentos::listar($c,$u,$o,$e,$id) as $doc){
+ $did=(int)$doc['id'];$h.='<p>'.$esc($doc['nome_original']).' — '.$esc($doc['tipo']).' — '.$esc($doc['descricao']).' — '.($doc['arquivado_em']?'Arquivado':'Ativo').' <a class="acao-icone" data-icone="baixar" title="Baixar documento" aria-label="Baixar documento" href="/comercial/documentos/baixar?empresa='.$e.'&amp;contrato='.$id.'&amp;documento='.$did.'">Baixar</a></p>';
+ if($editar){
+ $acaoDoc=$doc['arquivado_em']?'restaurar':'arquivar';$rotuloDoc=$doc['arquivado_em']?'Restaurar':'Arquivar';$janelaDoc='doc-contrato-'.$id.'-'.$did;
+ $h.='<button type="button" class="acao-icone" data-icone="'.$acaoDoc.'" data-janela="'.$janelaDoc.'" title="'.$rotuloDoc.' documento" aria-label="'.$rotuloDoc.' documento" aria-haspopup="dialog">'.$rotuloDoc.'</button>';
+ $h.='<dialog id="'.$janelaDoc.'" class="janela-sobreposta" aria-labelledby="'.$janelaDoc.'-titulo"><header class="janela-sobreposta-cabecalho"><h3 id="'.$janelaDoc.'-titulo">'.$rotuloDoc.' documento</h3><button type="button" class="janela-fechar" aria-label="Fechar">×</button></header><section class="janela-sobreposta-corpo"><p>Confirme a operação para '.$esc($doc['nome_original']).'.</p>'.$form($acaoDoc,$id).'<input type="hidden" name="documento" value="'.$did.'"><button>Confirmar '.$rotuloDoc.'</button></form></section></dialog>';
+ }
+ }
+ if($editar)$h.=$form('anexar',$id).str_replace(['name="arquivo"','name="anexo_descricao"','Documento opcional'],['name="arquivo" required','name="anexo_descricao" required','Documento'],$anexo).'<button>Anexar documento</button></form>';
+ $h.='</details></section>';
+ }
+ if(!$detalhe){
+ if($linhas)$h.='</tbody></table></div>';
+ $h.='<p>Página '.$pagina.'</p>';
+ if($pagina>1)$h.='<a href="'.$esc('/comercial/contratos?'.http_build_query(['empresa'=>$e,'busca'=>$busca,'estado'=>$estado,'pagina'=>$pagina-1])).'">Anterior</a> ';
+ if(count($linhas)>20)$h.='<a href="'.$esc('/comercial/contratos?'.http_build_query(['empresa'=>$e,'busca'=>$busca,'estado'=>$estado,'pagina'=>$pagina+1])).'">Próxima</a>';
+ }
+ pagina('Contratos',$h.'</div>');
+ }catch(DomainException $x){http_response_code(403);pagina('Consulta indisponível','<a href="/">Voltar</a>');}
+});
+$r->adicionar('POST','/comercial/contratos',static function():void{
+ if(!Autenticacao::autenticado())ir('/login');
+ if(!ProtecaoCsrf::validar(is_string($_POST['csrf']??null)?$_POST['csrf']:null)){http_response_code(403);return;}
+ $e=filter_var($_POST['empresa']??null,FILTER_VALIDATE_INT);$id=filter_var($_POST['id']??null,FILTER_VALIDATE_INT);
+ if(!$e||$e<1||$id===false||$id<0){http_response_code(400);return;}
+ try{
+ $c=BancoDados::central();$u=(int)$_SESSION['usuario_id'];$o=(int)($_SESSION['organizacao_id']??0);
+ Contratos::contexto($c,$u,$o,$e,'comercial.consultar');
+ $acao=$_POST['acao']??'';
+ if($acao==='salvar'){
+ $dados=$_POST;unset($dados['itens']);
+ foreach(['acrescimo_percentual','desconto_percentual'] as $campo)if(($dados[$campo]??null)==='')unset($dados[$campo]);
+ if(isset($_POST['linhas_servicos'])){
+ if($id||\Fulcrum\Nucleo\Ambiente::obter('ESTOQUE_HABILITADO','false')!=='true'||!is_array($_POST['linhas_servicos'])||count($_POST['linhas_servicos'])>10)throw new DomainException('Itens indisponíveis.');
+ $itens=[];
+ foreach($_POST['linhas_servicos'] as $linha){
+ if(!is_array($linha)||!is_string($linha['servico_id']??null))throw new DomainException('Item inválido.');
+ if($linha['servico_id']==='')continue;
+ foreach(['quantidade','preco','desconto'] as $campo)if(!is_string($linha[$campo]??null))throw new DomainException('Item inválido.');
+ if($linha['preco']==='')unset($linha['preco']);
+ $itens[]=$linha;
+ }
+ if($itens)$dados['itens']=$itens;
+ }
+ Contratos::salvar($c,$u,$o,$e,$dados,$id?:null,\Fulcrum\Modulos\Comercial\Servicos\Documentos::opcional($_FILES['arquivo']??[],$_POST));
+ }
+ elseif($acao==='anexar'&&$id)\Fulcrum\Modulos\Comercial\Servicos\Documentos::anexar($c,$u,$o,$e,$id,$_FILES['arquivo']??[],(string)($_POST['anexo_tipo']??''),(string)($_POST['anexo_descricao']??''));
+ elseif(in_array($acao,['arquivar','restaurar'],true)&&$id){
+ $did=filter_var($_POST['documento']??null,FILTER_VALIDATE_INT);if(!$did||$did<1)throw new DomainException('Documento inválido.');
+ \Fulcrum\Modulos\Comercial\Servicos\Documentos::arquivar($c,$u,$o,$e,$id,$did,$acao==='arquivar');
+ }
+ elseif(in_array($acao,['feriado_salvar','feriado_remover'],true)){
+ $db=Contratos::contexto($c,$u,$o,$e,'comercial.editar');
+ $data=\Fulcrum\Modulos\Comercial\Servicos\CalendarioContratual::data((string)($_POST['data']??''))->format('Y-m-d');
+ $desc=trim((string)($_POST['descricao']??''));
+ if($acao==='feriado_salvar'&&($desc===''||!mb_check_encoding($desc,'UTF-8')||mb_strlen($desc)>150))throw new DomainException('Descrição inválida.');
+ $db->beginTransaction();
+ try{
+ if($acao==='feriado_salvar')$db->prepare('INSERT INTO feriados_empresas(empresa_id,data,descricao) VALUES(?,?,?) ON DUPLICATE KEY UPDATE descricao=VALUES(descricao)')->execute([$e,$data,$desc]);
+ else $db->prepare('DELETE FROM feriados_empresas WHERE empresa_id=? AND data=?')->execute([$e,$data]);
+ \Fulcrum\Nucleo\Permissoes::auditar($db,$u,'comercial.'.$acao,'empresa='.$e.' data='.$data);
+ $db->commit();
+ }catch(\Throwable $x){if($db->inTransaction())$db->rollBack();throw $x;}
+ }
+ elseif($acao==='lote'){
+ if(($_POST['confirmar']??'')!=='1')throw new DomainException('Confirme o processamento.');
+ $res=Cobrancas::lote($c,$u,$o,$e);
+ $h='<p>Emitidos: '.(int)$res['emitidos'].' | Ignorados: '.(int)$res['ignorados'].' | Falhas: '.count($res['falhas']).'</p>';
+ foreach($res['falhas'] as $f)$h.='<p>Contrato #'.(int)$f['contrato'].' — '.htmlspecialchars($f['motivo'],ENT_QUOTES,'UTF-8').'</p>';
+ pagina('Resultado do processamento',$h.'<a href="/comercial/contratos?empresa='.$e.'">Voltar</a>');return;
+ }
+ elseif($acao==='renovar'&&$id){
+ if(($_POST['confirmar']??'')!=='1')throw new DomainException('Confirme a renovação.');
+ $fim=(string)($_POST['termino_novo']??'');
+ Contratos::renovar($c,$u,$o,$e,$id,$fim===''?null:$fim,(string)($_POST['motivo']??''),\Fulcrum\Modulos\Comercial\Servicos\Documentos::opcional($_FILES['arquivo']??[],$_POST),$_POST['plano_parcelas']??null);
+ }
+ elseif($acao==='situacao'&&$id){if(($_POST['confirmar']??'')!=='1')throw new DomainException('Confirme a alteração.');Contratos::situacao($c,$u,$o,$e,$id,(string)($_POST['situacao']??''),(string)($_POST['motivo']??''));}
+ elseif($id&&in_array($acao,['prever_reajuste_antecipado','aplicar_reajuste_antecipado'],true)){
+ $aplicar=$acao==='aplicar_reajuste_antecipado';
+ $competencia=$_POST['competencia']??null;$taxa=$_POST['taxa']??null;$motivo=$_POST['motivo']??null;
+ $chave=$aplicar?($_POST['chave']??''):null;
+ if(!is_string($competencia)||!is_string($taxa)||!is_string($motivo)||($aplicar&&(!is_string($chave)||($_POST['confirmar']??'')!=='1')))throw new DomainException('Confira os dados e confirme o reajuste.');
+ $r=ReajusteAntecipado::executar($c,$u,$o,$e,$id,$competencia,$taxa,$motivo,$chave);
+ if(!$aplicar){
+ $esc=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
+ $voltar='<a href="/comercial/contratos?empresa='.$e.'&amp;contrato='.$id.'">Voltar ao contrato</a>';
+ if(!$r['linhas']){pagina('Prévia do reajuste','<p>Nenhuma parcela elegível com alteração de valor.</p>'.$voltar);return;}
+ $h='<p>Reajuste de '.$esc($r['taxa']).'% a partir de '.$esc($competencia).'. Impacto total de R$ '.$esc($r['impacto']).'.</p><p>Motivo: '.$esc($r['motivo']).'</p>';
+ $h.='<div class="tabela-rolagem ui-listagem"><table><thead><tr><th>Parcela</th><th>Competência</th><th>Vencimento</th><th>Valor atual</th><th>Novo valor</th></tr></thead><tbody>';
+ foreach($r['linhas'] as $l)$h.='<tr><td>'.(int)$l['numero'].'</td><td>'.$esc($l['competencia']).'</td><td>'.$esc($l['vencimento']).'</td><td>R$ '.$esc($l['antes']).'</td><td>R$ '.$esc($l['depois']).'</td></tr>';
+ $h.='</tbody></table></div><form method="post" action="/comercial/contratos">';
+ foreach(['csrf'=>ProtecaoCsrf::token(),'empresa'=>$e,'id'=>$id,'acao'=>'aplicar_reajuste_antecipado','competencia'=>$competencia,'taxa'=>$r['taxa'],'motivo'=>$r['motivo'],'chave'=>$r['chave']] as $k=>$valor)$h.='<input type="hidden" name="'.$k.'" value="'.$esc($valor).'">';
+ $h.='<label><input type="checkbox" name="confirmar" value="1" required> Confirmo os valores apresentados.</label><button>Aplicar reajuste</button></form>';
+ pagina('Prévia do reajuste',$h.$voltar);return;
+ }
+ }
+ elseif($acao==='reajustar'&&$id)Contratos::reajustar($c,$u,$o,$e,$id,(string)($_POST['competencia']??''),(string)($_POST['valor']??''));
+ elseif($acao==='cobrar'&&$id){$t=Cobrancas::gerar($c,$u,$o,$e,$id,(string)($_POST['competencia']??''));pagina('Resultado da cobrança','<p>'.($t===null?'Nenhuma nova cobrança elegível.':'Título financeiro #'.(int)$t).'</p><a href="/comercial/contratos?empresa='.$e.'">Voltar</a>');return;}
+ else throw new DomainException('Operação inválida.');
+ ir('/comercial/contratos?empresa='.$e.(in_array($acao,['feriado_salvar','feriado_remover'],true)?'&secao=feriados':($id?'&contrato='.$id:'')));
+ }catch(DomainException $x){http_response_code(400);pagina('Operação recusada','<p>'.htmlspecialchars($x->getMessage(),ENT_QUOTES,'UTF-8').'</p><a href="/comercial/contratos?empresa='.$e.'">Voltar</a>');}
+});

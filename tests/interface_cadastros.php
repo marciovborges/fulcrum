@@ -1,0 +1,125 @@
+<?php
+declare(strict_types=1);
+require dirname(__DIR__).'/bootstrap/iniciar.php';
+use Fulcrum\Modulos\Administracao\Visoes\Tabelas;
+use Fulcrum\Modulos\Financeiro\Visoes\Cadastros;
+$_SESSION=[];
+function exigirInterface(bool $ok,string $mensagem):void{if(!$ok)throw new RuntimeException($mensagem);}
+$lista=['Empresas'=>[['id'=>7,'nome'=>'A & B','ativa'=>1]]];
+$h=Tabelas::renderizar($lista,['editar_empresa'=>['id','nome'],'estado_empresa'=>['id','ativo']]);
+exigirInterface(str_contains($h,'data-janela="admin-editar_empresa-7"'),'Edição administrativa ausente');
+exigirInterface(str_contains($h,'data-janela="admin-estado-7"'),'Alteração de situação ausente');
+exigirInterface(str_contains($h,'name="ativo" value="0"'),'Inativação incorreta');
+exigirInterface(str_contains($h,'A &amp; B'),'Escape incorreto');
+exigirInterface(!str_contains(Tabelas::renderizar($lista),'data-janela='),'Ação sem autorização');
+$emp=[['id'=>7,'nome'=>'Empresa']];
+$cad=['centros_custo'=>[['id'=>3,'empresa_id'=>7,'nome'=>'Centro','ativo'=>0]]];
+$h=Cadastros::renderizar($cad,$emp,$emp);
+exigirInterface(str_contains($h,'data-janela="cad-centros_custo-7-3-estado"'),'Janela de cadastro ausente');
+exigirInterface(str_contains($h,'name="ativo" value="1"'),'Reativação incorreta');
+exigirInterface(!str_contains(Cadastros::renderizar($cad,$emp,[]),'data-janela='),'Cadastro sem autorização');
+echo "Interface de cadastros OK\n";
+
+$entrada=file_get_contents(dirname(__DIR__).'/public/index.php');
+preg_match_all('~<title>(.*?)</title>~s',$entrada,$titulos);
+exigirInterface(count($titulos[1])===2&&array_unique($titulos[1])===['Fulcrum'],'Título da aba deve permanecer Fulcrum');
+
+exigirInterface(substr_count($entrada,'rel="icon"')===2&&is_file(dirname(__DIR__).'/public/assets/favicon.svg'),'Favicon ausente');
+
+$h=Cadastros::renderizar($cad,$emp,$emp);
+foreach(['ui-cadastro','data-ui-painel','Limpar filtros','name="busca"','ui-listagem','id="cad-ui-centros_custo-novo"'] as $marca)exigirInterface(str_contains($h,$marca),'Componente ausente: '.$marca);
+$somenteLeitura=Cadastros::renderizar($cad,$emp,[]);
+exigirInterface(!str_contains($somenteLeitura,'ui-novo')&&!str_contains($somenteLeitura,'id="cad-ui-centros_custo-novo"'),'Inclusão exposta sem autorização');
+exigirInterface(str_contains($somenteLeitura,'name="busca"'),'Pesquisa indisponível em leitura');
+$h=Tabelas::renderizar($lista);
+exigirInterface(str_contains($h,'data-ui-limpar')&&str_contains($h,'ui-listagem'),'Padrão administrativo ausente');
+echo "Componentes Fulcrum UI 1.0 OK\n";
+
+$css=file_get_contents(dirname(__DIR__).'/public/assets/css/estilo.css');
+exigirInterface(preg_match('~\\.ui-cadastro \\.ui-acao\\{[^}]*width:auto~',$css)===1,'Botões compartilhados devem ter largura automática');
+exigirInterface(str_contains($entrada,'class="ui-titulo-pagina"'),'Cabeçalho compartilhado ausente');
+$financeiro=file_get_contents(dirname(__DIR__).'/app/Modulos/Financeiro/Visoes/Financeiro.php');
+exigirInterface(str_contains($financeiro,'\'.$botoes.$filtros.\''),'Barra financeira deve reunir inclusão e filtros');
+echo "Regressao visual compartilhada OK\\n";
+
+$estoque=file_get_contents(dirname(__DIR__).'/app/Modulos/Estoque/Rotas/consulta.php');
+// As consultas consolidada e operacional são caminhos mutuamente exclusivos.
+$limite=strpos($estoque,'<!--ui-acoes-estoque-->');
+exigirInterface($limite!==false,'Barra operacional ausente');
+$consolidado=substr($estoque,0,$limite);
+$operacional=substr($estoque,$limite);
+exigirInterface(substr_count($consolidado,'class="ui-acoes"')===1&&substr_count($operacional,'class="ui-acoes"')===1,'Cada caminho de estoque deve reunir ações em uma barra');
+exigirInterface(str_contains($consolidado,"pagina(\$titulos[\$sec],\$h.'</div>');return;"),'Consulta consolidada deve encerrar antes da tela operacional');
+exigirInterface(str_contains($consolidado,'estoque-escolher-empresa')&&str_contains($consolidado,"'estoque.editar'"),'Inclusão consolidada deve respeitar empresas editáveis');
+$vendas=file_get_contents(dirname(__DIR__).'/app/Modulos/Vendas/Rotas/vendas.php');
+$limiteVendas=strpos($vendas,'$modoPdv){');
+exigirInterface($limiteVendas!==false,'Fluxo PDV ausente');
+exigirInterface(substr_count(substr($vendas,0,$limiteVendas),'class="ui-acoes"')===1&&substr_count(substr($vendas,$limiteVendas),'class="ui-acoes"')===1,'Cada fluxo de vendas deve reunir ações em uma barra');
+exigirInterface(str_contains($vendas,'v.empresa_id IN (')&&str_contains($vendas,'vendas-empresa-nova'),'Consulta multiempresa de vendas ausente');
+exigirInterface(str_contains($css,'overflow-wrap:anywhere')&&str_contains($css,'.ui-cadastro .ui-listagem{max-width:100%;min-width:0;overflow-x:auto}'),'Proteções responsivas ausentes');
+echo "Barras operacionais e responsividade OK\n";
+
+$js=file_get_contents(dirname(__DIR__).'/public/assets/js/interface.js');
+$contratos=file_get_contents(dirname(__DIR__).'/app/Modulos/Comercial/Rotas/contratos.php');
+exigirInterface(str_contains($js,"destino.searchParams.set('_ui_filtro'")&&str_contains($js,"destino.origin!==location.origin"),'Persistência segura de filtros ausente');
+exigirInterface(str_contains($estoque,"'editar_fornecedor','produto'"),'Consulta individual de preço deve preservar produto');
+exigirInterface(str_contains($estoque,'Informe a empresa responsável pelo registro.'),'Empresa explícita em estoque ausente');
+exigirInterface(str_contains($vendas,'Informe a empresa responsável.')&&str_contains($vendas,'ORDER BY v.id DESC,v.empresa_id ASC'),'Escopo e cursor de vendas ausentes');
+exigirInterface(str_contains($contratos,'ORDER BY data,empresa_id LIMIT 51 OFFSET')&&str_contains($contratos,'in_array($eid,$ed,true)'),'Paginação e autorização de feriados ausentes');
+echo "Regressao estrutural multiempresa OK\n";
+
+$caixas=file_get_contents(dirname(__DIR__).'/app/Modulos/Vendas/Rotas/caixas.php');
+exigirInterface(str_contains($caixas,"isset(\$_GET['novo'],\$_GET['operar'])"),'Operacoes de caixa ambiguas devem ser rejeitadas');
+exigirInterface(str_contains($caixas,'Caixa indisponível.'),'Caixa inexistente deve ser rejeitado');
+exigirInterface(str_contains($vendas,"\$modoPdv&&count(\$ids)>1")&&str_contains($vendas,'Empresa responsável<select'),'PDV deve exigir escolha de empresa');
+echo "Regressao estrutural PDV e caixa OK\n";
+
+$consultaFinanceira=file_get_contents(dirname(__DIR__).'/app/Modulos/Financeiro/Servicos/ConsultasFinanceiras.php');
+exigirInterface(str_contains($consultaFinanceira,'in_array($empresa,$ids,true)')&&str_contains($consultaFinanceira,'ORDER BY p.vencimento,p.id,p.empresa_id'),'Filtro financeiro deve validar empresa e ordenar de modo estavel');
+exigirInterface(str_contains($financeiro,'name="empresa"')&&str_contains($financeiro,"count(\$empresas)>1"),'Filtro empresarial financeiro ausente');
+exigirInterface(str_contains($entrada,'::parcelas($c,$u,$o,$n,$pg,$anexos,$empresa)'),'Filtro empresarial nao encaminhado ao servico');
+echo "Regressao estrutural filtro financeiro OK\n";
+
+$p=['centros_custo'=>['total'=>151,'pagina'=>2,'limite'=>50]];
+$h=Cadastros::renderizar($cad,$emp,$emp,$p,['busca'=>'Centro','situacao'=>'0']);
+exigirInterface(str_contains($h,'Exibindo 51–51 de 151 registros'),'Contagem paginada ausente');
+exigirInterface(str_contains($h,'busca=Centro&amp;situacao=0')&&str_contains($h,'pagina=3'),'Filtros não preservados');
+exigirInterface(!str_contains($h,'<select name="empresa_id"'),'Empresa única deve ser automática');
+exigirInterface(str_contains(Cadastros::renderizar(['centros_custo'=>[]],$emp,[]),'Nenhum registro encontrado.'),'Tabela vazia sem mensagem');
+$h=Cadastros::renderizar($cad,$emp,$emp,['centros_custo'=>['total'=>51,'pagina'=>2,'limite'=>50]],[]);
+exigirInterface(str_contains($h,'>Primeira</a>')&&str_contains($h,'>Anterior</a>'),'Ações de paginação com destino coincidente devem permanecer disponíveis');
+echo "Regressao de cadastros paginados OK\n";
+
+$menu=\Fulcrum\Nucleo\Menu::class;
+$g=$menu::grupos(false,true,false,false);
+exigirInterface(isset($g['Cadastros']['Usuários']),'Menu de usuários ausente');
+foreach(['Modelos de perfis','Auditoria administrativa'] as $n)exigirInterface(isset($g['Configurações'][$n])&&!isset($g['Cadastros'][$n]),'Configuração administrativa fora do grupo correto');
+$g=$menu::grupos(false,false,true,false);
+foreach(['Usuários','Modelos de perfis','Auditoria administrativa'] as $n)exigirInterface(!isset($g['Cadastros'][$n])&&!isset($g['Configurações'][$n]),'Menu administrativo exposto');
+foreach([[],['modelos'=>'5'],['auditoria'=>'1']] as $q){
+ $ativos=0;foreach(['/cadastros/usuarios','/cadastros/usuarios?modelos=0','/cadastros/usuarios?auditoria=1'] as $url)if($menu::ativo($url,'/cadastros/usuarios',$q))$ativos++;
+ exigirInterface($ativos===1,'Seleção administrativa ambígua');
+}
+exigirInterface(str_contains($entrada,'id="contexto-empresarial"')&&str_contains($entrada,'data-janela="contexto-empresarial"'),'Seletor empresarial ausente');
+exigirInterface(!str_contains($entrada,'<summary>Organização e empresas</summary>'),'Painel empresarial duplicado');
+$d=['data'=>'2026-12-02','empresas'=>[['nome'=>'A & B']],'saldos'=>[['saldo'=>null]],'abertos'=>['RECEITA'=>['aberto'=>10,'vencido'=>5]],'real'=>[],'previsao'=>['RECEITA'=>0,'DESPESA'=>0],'meses'=>[]];
+$h=\Fulcrum\Modulos\Financeiro\Visoes\Painel::renderizar($d);
+exigirInterface(str_contains($h,'Alertas financeiros')&&str_contains($h,'Recebíveis vencidos: R$ 5,00')&&str_contains($h,'A &amp; B'),'Alertas financeiros incorretos');
+echo "Regressao de menus, contexto e alertas OK\n";
+
+$rel=['empresas'=>[['id'=>1,'nome'=>'Empresa A']],'empresas_autorizadas'=>[['id'=>1,'nome'=>'Empresa A'],['id'=>2,'nome'=>'Empresa B']],'empresa_filtro'=>1,'linhas'=>[['empresa_id'=>1,'empresa'=>'Empresa A','natureza'=>'RECEITA','categoria'=>'Mensalidade','valor'=>'123.45']]];
+$h=\Fulcrum\Modulos\Financeiro\Visoes\Relatorios::renderizar($rel,'2026-01-01','2026-01-31');
+exigirInterface(str_contains($h,'formato=csv&amp;empresa=1')&&str_contains($h,'value="1" selected'),'Exportação deve preservar filtro empresarial');
+exigirInterface(str_contains($h,'R$ 123,45')&&!str_contains($h,'<td>Empresa B</td>'),'Relatório deve exibir apenas empresas filtradas');
+$rel['empresas_autorizadas']=$rel['empresas'];
+exigirInterface(!str_contains(\Fulcrum\Modulos\Financeiro\Visoes\Relatorios::renderizar($rel,'2026-01-01','2026-01-31'),'name="empresa"'),'Filtro dispensado para empresa única');
+exigirInterface(str_contains($js,"document.querySelectorAll('[data-janela]')")&&str_contains($js,'d.showModal()'),'Abertura compartilhada de janela ausente');
+echo "Regressao de relatorios e janela empresarial OK\n";
+
+foreach(['contrato-formulario','contrato-grade','data-contrato-adicionar','data-contrato-remover','data-contrato-total','data-preco'] as $marcador)
+ exigirInterface(str_contains($contratos,$marcador),'Componente contratual ausente: '.$marcador);
+exigirInterface(str_contains($contratos,'$n<10')&&str_contains($contratos,"count(\$_POST['linhas_servicos'])>10"),'Limite de linhas contratuais inconsistente');
+exigirInterface(!str_contains($contratos,'Pesquisar catálogo antes de preencher'),'Pesquisa contratual redundante');
+exigirInterface(str_contains($js,'opcao.dataset.preco')&&str_contains($js,'fixo.required=!n')&&str_contains($js,'(q*p+5000n)/10000n'),'Prévia contratual incompleta');
+exigirInterface(str_contains($css,'.contrato-formulario form{max-width:none')&&str_contains($css,'.contrato-resumo'),'Estilos contratuais ausentes');
+echo "Regressao estrutural do formulario contratual OK\n";

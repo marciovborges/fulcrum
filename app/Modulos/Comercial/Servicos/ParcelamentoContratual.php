@@ -1,0 +1,96 @@
+<?php
+declare(strict_types=1);
+namespace Fulcrum\Modulos\Comercial\Servicos;
+use PDO;
+use DomainException;
+use Fulcrum\Modulos\Financeiro\Servicos\Titulos;
+use Fulcrum\Nucleo\Permissoes;
+final class ParcelamentoContratual {
+    public static function calcular(string $valor,int $quantidade,string $modo):array {
+        $base=Titulos::centavos($valor);
+        if($base<=0||$quantidade<1||$quantidade>120||!in_array($modo,['DIVIDIR','REPETIR'],true))throw new DomainException('Parcelamento inválido.');
+        if($modo==='DIVIDIR'&&$base<$quantidade)throw new DomainException('Valor insuficiente para dividir.');
+        $r=[];
+        for($i=0;$i<$quantidade;$i++)$r[]=Titulos::decimal($modo==='REPETIR'?$base:intdiv($base,$quantidade)+($i<$base%$quantidade?1:0));
+        return $r;
+    }
+    public static function planejar(string $valor,int $quantidade,string $modo,string $primeiro,string $competencia,int $forma,int $intervalo=0):array {
+        $inicio=CalendarioContratual::data($primeiro);
+        $mes=CalendarioContratual::data($competencia);
+        if($mes->format('d')!=='01'||$forma<1||$intervalo<0||$intervalo>365)throw new DomainException('Configuração de parcelas inválida.');
+        $dia=(int)$inicio->format('d');$base=$inicio->modify('first day of this month');$r=[];
+        foreach(self::calcular($valor,$quantidade,$modo) as $i=>$v){
+            $m=$base->modify('+'.$i.' months');
+            $r[]=['valor'=>$v,'vencimento'=>$intervalo>0?$inicio->modify('+'.($i*$intervalo).' days')->format('Y-m-d'):$m->setDate((int)$m->format('Y'),(int)$m->format('m'),min($dia,(int)$m->format('t')))->format('Y-m-d'),'competencia'=>$mes->modify('+'.$i.' months')->format('Y-m-d'),'forma_pagamento_id'=>$forma];
+        }
+        return $r;
+    }
+    public static function configurar(string $valor, string $competencia, array $plano): array {
+        $quantidade = filter_var($plano['quantidade'] ?? null, FILTER_VALIDATE_INT);
+        $forma = filter_var($plano['forma_pagamento_id'] ?? null, FILTER_VALIDATE_INT);
+        $intervalo = filter_var($plano['intervalo'] ?? 0, FILTER_VALIDATE_INT);
+        $modo = $plano['modo'] ?? null;
+        $primeiro = $plano['primeiro_vencimento'] ?? null;
+        if (!$quantidade || !$forma || $intervalo === false || !is_string($modo) || !is_string($primeiro)) {
+            throw new DomainException('Plano de parcelas inválido.');
+        }
+        return self::planejar($valor, $quantidade, $modo, $primeiro, $competencia, $forma, $intervalo);
+    }
+
+    // Personalização mantém quantidade, competências e total calculados pelo servidor.
+    public static function personalizar(array $plano,array $ajustes):array {
+        if(count($plano)!==count($ajustes)||!array_is_list($ajustes))throw new DomainException('Quantidade de parcelas divergente.');
+        $esperado=0;$informado=0;
+        foreach($plano as $i=>$p){
+            $a=$ajustes[$i];
+            if(!is_array($a)||array_diff(array_keys($a),['valor','vencimento','forma_pagamento_id','categoria_id','centro_custo_id','observacao']))throw new DomainException('Personalização inválida.');
+            $esperado+=Titulos::centavos($p['valor']);
+            $p=array_replace($p,$a);
+            if(!is_string($p['valor'])||!is_string($p['vencimento']))throw new DomainException('Valor ou vencimento inválido.');
+            $v=Titulos::centavos($p['valor']);
+            if($v<=0)throw new DomainException('Parcela deve ter valor positivo.');
+            CalendarioContratual::data($p['vencimento']);
+            $informado+=$v;$plano[$i]=$p;
+        }
+        if($esperado!==$informado)throw new DomainException('Total das parcelas diverge do plano contratual.');
+        return $plano;
+    }
+    // Chamador valida permissões comercial.cobrar e financeiro.editar e controla a transação.
+    public static function inserirNaTransacao(PDO $db,int $u,int $empresa,int $contrato,array $parcelas, ?string $terminoAnterior = null):void {
+        if(!$db->inTransaction())throw new \LogicException('Transação obrigatória.');
+        if(!$parcelas||count($parcelas)>120||!array_is_list($parcelas))throw new DomainException('Quantidade de parcelas inválida.');
+        $s=$db->prepare("SELECT * FROM contratos WHERE empresa_id=? AND id=? AND situacao='ATIVO' AND modalidade_cobranca='ANTECIPADA' FOR UPDATE");
+        $s->execute([$empresa,$contrato]);$c=$s->fetch(PDO::FETCH_ASSOC);
+        if(!$c||$c['termino']===null)throw new DomainException('Parcelamento exige contrato ativo com prazo determinado.');
+        $s = $db->prepare('SELECT 1 FROM contratos_cobrancas WHERE empresa_id=? AND contrato_id=? LIMIT 1');
+        $s->execute([$empresa, $contrato]);
+        if ($s->fetchColumn()) throw new DomainException('Contrato já possui cobranças recorrentes.');
+        $s = $db->prepare('SELECT COALESCE(MAX(numero),0) FROM contratos_parcelas WHERE empresa_id=? AND contrato_id=?');
+        $s->execute([$empresa, $contrato]);
+        $numero = (int)$s->fetchColumn();
+        if ($numero && $terminoAnterior === null) throw new DomainException('Contrato já possui parcelas.');
+        $primeira = $terminoAnterior === null ? $c['primeira_competencia']
+            : CalendarioContratual::data($terminoAnterior)->modify('first day of next month')->format('Y-m-d');
+        foreach($parcelas as $p){
+            $numero++;
+            if(!is_array($p))throw new DomainException('Parcela inválida.');
+            $forma=filter_var($p['forma_pagamento_id']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+            $categoria=filter_var($p['categoria_id']??$c['categoria_id'],FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+            $centro=filter_var(($p['centro_custo_id']??$c['centro_custo_id'])?:0,FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);
+            $obs=$p['observacao']??'';
+            if(!$forma||!$categoria||$centro===false||!is_string($obs)||!mb_check_encoding($obs,'UTF-8')||mb_strlen($obs)>250)throw new DomainException('Dados da parcela inválidos.');
+            $s=$db->prepare('SELECT id FROM vendas_formas_pagamento WHERE empresa_id=? AND id=? AND ativo=1 FOR UPDATE');$s->execute([$empresa,$forma]);
+            if(!$s->fetchColumn())throw new DomainException('Forma de pagamento inválida.');
+            $v=$p['valor']??null;$data=$p['vencimento']??null;$competencia=$p['competencia']??null;
+            if(!is_string($v)||!is_string($data)||!is_string($competencia))throw new DomainException('Valor ou data inválidos.');
+            CalendarioContratual::data($data);
+            if(CalendarioContratual::data($competencia)->format('d')!=='01'||$competencia<max($primeira,$c['primeira_competencia'])||substr($competencia,0,7)>substr($c['termino'],0,7))throw new DomainException('Competência fora da vigência.');
+            $rotulo = $terminoAnterior === null ? $numero.'/'.count($parcelas) : (string)$numero;
+            $id=Titulos::inserirNaTransacao($db,$u,$empresa,['natureza'=>'RECEITA','descricao'=>mb_substr('Contrato '.$c['numero'].' - parcela '.$rotulo.' - '.$c['descricao'],0,250),'pessoa_id'=>$c['pessoa_id'],'categoria_id'=>$categoria,'centro_custo_id'=>$centro,'valor'=>$v,'data_emissao'=>date('Y-m-d'),'data_competencia'=>$competencia,'observacoes'=>$obs],[['valor'=>$v,'vencimento'=>$data]]);
+            $s=$db->prepare('SELECT id FROM parcelas_financeiras WHERE empresa_id=? AND titulo_id=? AND numero=1');$s->execute([$empresa,$id]);$pid=$s->fetchColumn();
+            if(!$pid)throw new \LogicException('Parcela financeira não localizada.');
+            $db->prepare('INSERT INTO contratos_parcelas(empresa_id,contrato_id,numero,parcela_id,forma_pagamento_id,observacao) VALUES(?,?,?,?,?,?)')->execute([$empresa,$contrato,$numero,$pid,$forma,$obs===''?null:$obs]);
+        }
+        Permissoes::auditar($db,$u,'comercial.parcelamento','empresa='.$empresa.' contrato='.$contrato.' parcelas='.count($parcelas));
+    }
+}
