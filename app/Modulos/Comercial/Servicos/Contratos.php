@@ -86,7 +86,9 @@ final class Contratos {
                         $f=filter_var($plano['forma_pagamento_id']??null,FILTER_VALIDATE_INT);
                         $modo=$plano['modo']??null;$primeiro=$plano['primeiro_vencimento']??null;
                         if(!$q||!$f||!is_string($modo)||!is_string($primeiro))throw new DomainException('Plano de parcelas inválido.');
-                        $parcelas=ParcelamentoContratual::planejar(Titulos::decimal($valor),$q,$modo,$primeiro,$dados[7],$f);
+                        $intervalo=filter_var($plano['intervalo']??0,FILTER_VALIDATE_INT,['options'=>['min_range'=>0,'max_range'=>365]]);
+                        if($intervalo===false)throw new DomainException('Intervalo de vencimentos inválido.');
+                        $parcelas=ParcelamentoContratual::planejar(Titulos::decimal($valor),$q,$modo,$primeiro,$dados[7],$f,$intervalo);
                     }else throw new DomainException('Informe o plano de parcelas.');
                     ParcelamentoContratual::inserirNaTransacao($db,$u,$empresa,$id,$parcelas);
                 }
