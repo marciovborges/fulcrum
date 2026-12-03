@@ -53,7 +53,7 @@ final class Cadastros {
                     $rotulo=$r[$estado]?'Inativar':'Reativar';
                     $html.='<div class="acoes-registro"><button type="button" class="acao-icone" data-icone="editar" data-janela="'.$base.'-editar" title="Editar" aria-label="Editar" aria-haspopup="dialog">Editar</button><button type="button" class="acao-icone" data-icone="'.($r[$estado]?'cancelar':'restaurar').'" data-janela="'.$base.'-estado" title="'.$rotulo.'" aria-label="'.$rotulo.'" aria-haspopup="dialog">'.$rotulo.'</button></div>';
                     $janelas.=self::janela($base.'-editar',($tipo==='pessoas'?'Editar pessoa — ':'Editar — ').$r['nome'],self::formulario($tipo,$campos,$editaveis,$r));
-                    $janelas.=self::janela($base.'-estado',$rotulo.' — '.$r['nome'],'<p>Confirme a alteração da situação deste registro.</p><form method="post" action="/cadastros">'.self::oculto('csrf',ProtecaoCsrf::token()).self::oculto('tipo_cadastro',$tipo).self::oculto('empresa_id',$r['empresa_id']).self::oculto('id',$r['id']).self::oculto('operacao','estado').self::oculto('ativo',$r[$estado]?'0':'1').'<button>Confirmar '.$rotulo.'</button></form>');
+                    $janelas.=self::janela($base.'-estado',$rotulo.' — '.$r['nome'],'<p>Confirme a alteração da situação deste registro.</p><form method="post" action="/cadastros">'.self::oculto('csrf',ProtecaoCsrf::token()).self::oculto('tipo_cadastro',$tipo).self::oculto('empresa_id',$r['empresa_id']).self::oculto('id',$r['id']).self::oculto('operacao','estado').self::oculto('ativo',$r[$estado]?'0':'1').'<div class="ui-acoes ui-rodape-formulario"><button>Confirmar '.$rotulo.'</button></div></form>');
 
                 }
                 $html.='</td></tr>';
