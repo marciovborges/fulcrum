@@ -190,6 +190,13 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  pagina($titulos[$secao],$h);return;
  }
  if($secao==='novo'){
+ $pagamento='';
+ if($editar&&$cobrar){
+ $q=$db->prepare('SELECT id,nome FROM vendas_formas_pagamento WHERE empresa_id=? AND ativo=1 ORDER BY nome');$q->execute([$e]);
+ $pagamento='<fieldset class="contrato-secao"><legend>4. Pagamento e parcelas</legend><div class="contrato-grade"><label>Modalidade<select name="modalidade_cobranca"><option value="RECORRENTE">Recorrente por competência</option><option value="ANTECIPADA">Gerar parcelas ao salvar</option></select></label><label>Forma de pagamento<select name="plano_parcelas[forma_pagamento_id]"><option value="">Selecione</option>';
+ foreach($q->fetchAll(PDO::FETCH_ASSOC) as $f)$pagamento.='<option value="'.(int)$f['id'].'">'.$esc($f['nome']).'</option>';
+ $pagamento.='</select></label><label>Quantidade de parcelas<input type="number" min="1" max="120" name="plano_parcelas[quantidade]" value="12"></label><label>Primeiro vencimento<input type="date" name="plano_parcelas[primeiro_vencimento]"></label><label>Distribuição<select name="plano_parcelas[modo]"><option value="REPETIR">Repetir valor</option><option value="DIVIDIR">Dividir valor</option></select></label></div><p>Os campos de parcelamento são utilizados somente na modalidade antecipada. O contrato deve ter prazo determinado.</p></fieldset>';
+ }
  $itensHtml='';
  if($editar&&\Fulcrum\Nucleo\Ambiente::obter('ESTOQUE_HABILITADO','false')==='true'){
  $termoServico=$_GET['busca_servico']??'';
@@ -205,7 +212,7 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  }
  $itensHtml.='<div class="ui-acoes"><button type="button" class="ui-acao" data-contrato-adicionar hidden>+ Adicionar serviço</button></div><div class="contrato-grade"><label>Acréscimo global (R$)<input name="acrescimo_global" type="number" min="0" step="0.01" value="0"></label><label>Acréscimo percentual (%) — alternativo<input name="acrescimo_percentual" type="number" min="0" max="100" step="0.01"></label><label>Desconto global (R$)<input name="desconto_global" type="number" min="0" step="0.01" value="0"></label><label>Desconto percentual (%) — alternativo<input name="desconto_percentual" type="number" min="0" max="100" step="0.01"></label></div><p>Para cada ajuste, informe valor em reais ou percentual sobre o subtotal, não ambos.</p></fieldset>';
  }
- if($editar)$h.='<div class="ui-cadastro contrato-formulario">'.$form('salvar').$campos(['dia_geracao'=>1,'dia_vencimento'=>10]).'<fieldset class="contrato-secao"><legend>3. Serviços e valores</legend><label>Mensalidade fixa (quando não houver serviços)<input name="valor" type="number" min="0.01" step="0.01"></label>'.$itensHtml.'<div class="contrato-resumo"><strong>Valor mensal estimado</strong><output data-contrato-total aria-live="polite">Informe os valores</output><small>O servidor confirma os valores ao salvar.</small></div></fieldset>'.$anexo.'<div class="ui-acoes contrato-acoes"><a class="ui-acao" href="/comercial/contratos?secao=consulta">Cancelar</a><button class="ui-acao ui-novo">Salvar contrato</button></div></form></div>';
+ if($editar)$h.='<div class="ui-cadastro contrato-formulario">'.$form('salvar').$campos(['dia_geracao'=>1,'dia_vencimento'=>10]).'<fieldset class="contrato-secao"><legend>3. Serviços e valores</legend><label>Mensalidade fixa (quando não houver serviços)<input name="valor" type="number" min="0.01" step="0.01"></label>'.$itensHtml.'<div class="contrato-resumo"><strong>Valor mensal estimado</strong><output data-contrato-total aria-live="polite">Informe os valores</output><small>O servidor confirma os valores ao salvar.</small></div></fieldset>'.$pagamento.str_replace('4. Documentação','5. Documentação',$anexo).'<div class="ui-acoes contrato-acoes"><a class="ui-acao" href="/comercial/contratos?secao=consulta">Cancelar</a><button class="ui-acao ui-novo">Salvar contrato</button></div></form></div>';
  else $h.='<p>Sem autorização para cadastrar contratos nesta empresa.</p>';
  pagina($titulos[$secao],$h);return;}
  $pagina=filter_var($_GET['pagina']??1,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>100000]]);
