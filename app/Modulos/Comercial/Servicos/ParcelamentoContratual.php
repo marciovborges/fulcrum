@@ -1,0 +1,48 @@
+<?php
+declare(strict_types=1);
+namespace Fulcrum\Modulos\Comercial\Servicos;
+use PDO;
+use DomainException;
+use Fulcrum\Modulos\Financeiro\Servicos\Titulos;
+use Fulcrum\Nucleo\Permissoes;
+final class ParcelamentoContratual {
+    public static function calcular(string $valor,int $quantidade,string $modo):array {
+        $base=Titulos::centavos($valor);
+        if($base<=0||$quantidade<1||$quantidade>120||!in_array($modo,['DIVIDIR','REPETIR'],true))throw new DomainException('Parcelamento inválido.');
+        if($modo==='DIVIDIR'&&$base<$quantidade)throw new DomainException('Valor insuficiente para dividir.');
+        $r=[];
+        for($i=0;$i<$quantidade;$i++)$r[]=Titulos::decimal($modo==='REPETIR'?$base:intdiv($base,$quantidade)+($i<$base%$quantidade?1:0));
+        return $r;
+    }
+    // Chamador valida permissões comercial.cobrar e financeiro.editar e controla a transação.
+    public static function inserirNaTransacao(PDO $db,int $u,int $empresa,int $contrato,array $parcelas):void {
+        if(!$db->inTransaction())throw new \LogicException('Transação obrigatória.');
+        if(!$parcelas||count($parcelas)>120||!array_is_list($parcelas))throw new DomainException('Quantidade de parcelas inválida.');
+        $s=$db->prepare("SELECT * FROM contratos WHERE empresa_id=? AND id=? AND situacao='ATIVO' AND modalidade_cobranca='ANTECIPADA' FOR UPDATE");
+        $s->execute([$empresa,$contrato]);$c=$s->fetch(PDO::FETCH_ASSOC);
+        if(!$c||$c['termino']===null)throw new DomainException('Parcelamento exige contrato ativo com prazo determinado.');
+        foreach(['contratos_parcelas','contratos_cobrancas'] as $t){
+            $s=$db->prepare("SELECT 1 FROM $t WHERE empresa_id=? AND contrato_id=? LIMIT 1");$s->execute([$empresa,$contrato]);
+            if($s->fetchColumn())throw new DomainException('Contrato já possui cobranças.');
+        }
+        foreach($parcelas as $i=>$p){
+            if(!is_array($p))throw new DomainException('Parcela inválida.');
+            $forma=filter_var($p['forma_pagamento_id']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+            $categoria=filter_var($p['categoria_id']??$c['categoria_id'],FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+            $centro=filter_var(($p['centro_custo_id']??$c['centro_custo_id'])?:0,FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);
+            $obs=$p['observacao']??'';
+            if(!$forma||!$categoria||$centro===false||!is_string($obs)||!mb_check_encoding($obs,'UTF-8')||mb_strlen($obs)>250)throw new DomainException('Dados da parcela inválidos.');
+            $s=$db->prepare('SELECT id FROM vendas_formas_pagamento WHERE empresa_id=? AND id=? AND ativo=1 FOR UPDATE');$s->execute([$empresa,$forma]);
+            if(!$s->fetchColumn())throw new DomainException('Forma de pagamento inválida.');
+            $v=$p['valor']??null;$data=$p['vencimento']??null;$competencia=$p['competencia']??null;
+            if(!is_string($v)||!is_string($data)||!is_string($competencia))throw new DomainException('Valor ou data inválidos.');
+            CalendarioContratual::data($data);
+            if(CalendarioContratual::data($competencia)->format('d')!=='01'||$competencia<$c['primeira_competencia']||substr($competencia,0,7)>substr($c['termino'],0,7))throw new DomainException('Competência fora da vigência.');
+            $id=Titulos::inserirNaTransacao($db,$u,$empresa,['natureza'=>'RECEITA','descricao'=>mb_substr('Contrato '.$c['numero'].' - parcela '.($i+1).'/'.count($parcelas).' - '.$c['descricao'],0,250),'pessoa_id'=>$c['pessoa_id'],'categoria_id'=>$categoria,'centro_custo_id'=>$centro,'valor'=>$v,'data_emissao'=>date('Y-m-d'),'data_competencia'=>$competencia,'observacoes'=>$obs],[['valor'=>$v,'vencimento'=>$data]]);
+            $s=$db->prepare('SELECT id FROM parcelas_financeiras WHERE empresa_id=? AND titulo_id=? AND numero=1');$s->execute([$empresa,$id]);$pid=$s->fetchColumn();
+            if(!$pid)throw new \LogicException('Parcela financeira não localizada.');
+            $db->prepare('INSERT INTO contratos_parcelas(empresa_id,contrato_id,numero,parcela_id,forma_pagamento_id,observacao) VALUES(?,?,?,?,?,?)')->execute([$empresa,$contrato,$i+1,$pid,$forma,$obs===''?null:$obs]);
+        }
+        Permissoes::auditar($db,$u,'comercial.parcelamento','empresa='.$empresa.' contrato='.$contrato.' parcelas='.count($parcelas));
+    }
+}
