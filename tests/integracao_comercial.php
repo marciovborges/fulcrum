@@ -992,6 +992,28 @@ echo "Integracao comercial: OK\n";
  }finally{$db->rollBack();}
  echo "Integracao de consultas paginadas OK\n";
 
+ // Documentos sintéticos: unicidade por empresa, inativos e pesquisa literal.
+ $db->beginTransaction();
+ try{
+  $ins=$db->prepare("INSERT INTO pessoas(empresa_id,nome,tipo,documento,ativa) VALUES(?,?,'FISICA',?,?)");
+  $ins->execute([1,'Pessoa CI %_!', '52998224725',0]);
+  $ins->execute([2,'Pessoa CI externa','52998224725',1]);
+  try{
+   $ins->execute([1,'Duplicada CI','52998224725',1]);
+   throw new RuntimeException('Documento duplicado aceito');
+  }catch(PDOException $e){conferir((int)($e->errorInfo[1]??0)===1062,'Restricao documental por empresa');}
+  $ins->execute([1,'Sem documento CI A',null,1]);
+  $ins->execute([1,'Sem documento CI B',null,1]);
+  $p=$svc::paginar($db,'pessoas',[['id'=>1]],['busca'=>'529.982.247-25']);
+  conferir($p['total']===1&&(int)$p['registros'][0]['ativa']===0,'Pesquisa documental isolada inclui inativos');
+  $p=$svc::paginar($db,'pessoas',[['id'=>1],['id'=>2]],['busca'=>'52998224725']);
+  conferir($p['total']===2,'Documento permitido em empresas distintas');
+  $p=$svc::paginar($db,'pessoas',[['id'=>1]],['busca'=>'%_!']);
+  conferir($p['total']===1&&$p['registros'][0]['nome']==='Pessoa CI %_!','Pesquisa literal de caracteres especiais');
+ }finally{$db->rollBack();}
+ echo "Integracao documental multiempresa OK\n";
+
+
  conferir(!$central->inTransaction(),'Sem transacao residual apos negativas');
 
  $master::alterarEstado($central,99,2,$operador,false);
