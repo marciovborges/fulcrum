@@ -5,6 +5,18 @@ use Fulcrum\Modulos\Financeiro\Servicos\CadastrosBasicos;
 use Fulcrum\Nucleo\ProtecaoCsrf;
 final class Cadastros {
     private static function e($v):string{return htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');}
+    private static function identificacaoComplementar(array $r):string{
+        $vistos=[mb_strtolower(trim((string)($r['nome']??'')),'UTF-8')=>true];
+        $partes=[];
+        foreach(['nome_fantasia','apelido'] as $campo){
+            $valor=trim((string)($r[$campo]??''));
+            $chave=mb_strtolower($valor,'UTF-8');
+            if($valor===''||isset($vistos[$chave]))continue;
+            $vistos[$chave]=true;
+            $partes[]=$valor;
+        }
+        return $partes?'<br><small><em>('.self::e(implode(' — ',$partes)).')</em></small>':'';
+    }
     private static function documento(?string $valor):string{
         $v=trim($valor??'');
         if(preg_match('/^\d{11}$/D',$v))return substr($v,0,3).'.'.substr($v,3,3).'.'.substr($v,6,3).'-'.substr($v,9);
@@ -35,7 +47,7 @@ final class Cadastros {
             if($p){$inicio=$p['total']?($p['pagina']-1)*$p['limite']+1:0;$fim=$inicio?($inicio+count($listas[$tipo])-1):0;$html.='<p class="ui-listagem-info">Exibindo '.$inicio.'–'.$fim.' de '.$p['total'].' registros</p>';}
             $html.='<div id="'.$baseUi.'-lista" class="tabela-rolagem ui-listagem"><table><thead><tr><th>Empresa</th><th>Nome</th>'.($tipo==='pessoas'?'<th>CPF/CNPJ</th><th>Funcionário</th>':'').'<th>Situação</th><th>Ações</th></tr></thead><tbody>';
             foreach($listas[$tipo]??[] as $r){
-                $html.='<tr><td>'.self::e($nomes[$r['empresa_id']]??'').'</td><td>'.self::e($r['nome']).($tipo==='pessoas'&&trim((string)($r['apelido']??''))!==''?'<br><small><em>('.self::e($r['apelido']).')</em></small>':'').'</td>'.($tipo==='pessoas'?'<td>'.self::e(self::documento($r['documento']??'')).'</td><td>'.(!empty($r['funcionario'])?'Funcionário':'Não').'</td>':'').'<td>'.($r[$estado]?'Ativo':'Inativo').'</td><td>';
+                $html.='<tr><td>'.self::e($nomes[$r['empresa_id']]??'').'</td><td>'.self::e($r['nome']).($tipo==='pessoas'?self::identificacaoComplementar($r):'').'</td>'.($tipo==='pessoas'?'<td>'.self::e(self::documento($r['documento']??'')).'</td><td>'.(!empty($r['funcionario'])?'Funcionário':'Não').'</td>':'').'<td>'.($r[$estado]?'Ativo':'Inativo').'</td><td>';
                 if(in_array((int)$r['empresa_id'],$ed,true)){
                     $base='cad-'.$tipo.'-'.(int)$r['empresa_id'].'-'.(int)$r['id'];
                     $rotulo=$r[$estado]?'Inativar':'Reativar';
