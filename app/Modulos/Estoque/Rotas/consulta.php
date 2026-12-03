@@ -62,11 +62,11 @@ $r->adicionar('GET','/estoque/consulta',static function():void{
  if($sec!=='posicao'&&count($empEd)>1){$h.='<section id="estoque-escolher-empresa" class="ui-painel" data-ui-aberto="false"><form method="get"><input type="hidden" name="secao" value="'.$sec.'"><input type="hidden" name="novo" value="1"><label>Empresa responsável<select name="empresa" required><option value="">Selecione</option>';foreach($empEd as $x)$h.='<option value="'.(int)$x['id'].'">'.$e($x['nome']).'</option>';$h.='</select></label><button>Continuar</button></form></section>';}
  $h.='<div class="tabela-rolagem ui-listagem"><table><thead><tr><th>Código</th>';
  foreach($cols as $v)$h.='<th>'.$e($v).'</th>';
- $h.='<th>Empresa</th><th>Ativo</th><th>Ações</th></tr></thead><tbody>';
+ $h.='<th>Empresa</th><th>Situação</th><th>Ações</th></tr></thead><tbody>';
  $pagina=array_slice($rows,0,50);
- foreach($pagina as $l){$eid=(int)$l['empresa_id'];$h.='<tr><td>'.(int)$l['id'].'</td>';foreach($cols as $k=>$v)$h.='<td>'.$e($k==='comercializavel_pdv'?(!empty($l[$k])?'Sim':'Não'):($l[$k]??'—')).'</td>';$h.='<td>'.$e($nomes[$eid]).'</td><td>'.($l['ativo']?'Sim':'Não').'</td><td><a href="'.$base.'&amp;empresa='.$eid.'&amp;'.($sec==='posicao'?'historico':'editar').'='.(int)$l['id'].'">Detalhes</a></td></tr>';}
+ foreach($pagina as $l){$eid=(int)$l['empresa_id'];$h.='<tr><td>'.(int)$l['id'].'</td>';foreach($cols as $k=>$v)$h.='<td>'.$e($k==='comercializavel_pdv'?(!empty($l[$k])?'Sim':'Não'):($l[$k]??'—')).'</td>';$h.='<td>'.$e($nomes[$eid]).'</td><td>'.($l['ativo']?'Ativo':'Inativo').'</td><td><a href="'.$base.'&amp;empresa='.$eid.'&amp;'.($sec==='posicao'?'historico':'editar').'='.(int)$l['id'].'">Detalhes</a></td></tr>';}
  if(!$pagina)$h.='<tr><td colspan="'.(count($cols)+4).'">Nenhum registro encontrado.</td></tr>';
- $h.='</tbody></table></div>';
+ $h.='</tbody></table></div><p class="ui-listagem-info">'.count($pagina).' registros nesta página.</p>';
  if(count($rows)>50){$ultimo=end($pagina);$h.='<a href="'.$base.'&amp;'.$e(http_build_query(['empresa'=>$empresaFiltro,'apos'=>$ultimo['id'],'cursor_empresa'=>$ultimo['empresa_id'],'busca'=>$busca,'filtro'=>$filtro,'_ui_filtro'=>$_GET['_ui_filtro']??''])).'">Próxima página</a>';}
  if($sec==='posicao')foreach($emp as $x)if(\Fulcrum\Nucleo\Permissoes::empresa($c,$u,$o,(int)$x['id'],'estoque.movimentar')||\Fulcrum\Nucleo\Permissoes::empresa($c,$u,$o,(int)$x['id'],'estoque.configurar'))$h.='<p><a href="'.$base.'&amp;empresa='.(int)$x['id'].'&amp;novo=1">Operações — '.$e($x['nome']).'</a></p>';
  pagina($titulos[$sec],$h.'</div>');return;
@@ -297,7 +297,7 @@ $r->adicionar('GET','/estoque/consulta',static function():void{
  $h.='<div class="tabela-rolagem ui-listagem"><table><thead><tr>';foreach($campos as $k=>$rotulo)$h.='<th>'.$e($k==='ativo'?'Situação':$rotulo).'</th>';if($editar)$h.='<th>Ações</th>';$h.='</tr></thead><tbody>';
  foreach($linhas as $l){$h.='<tr>';foreach($campos as $k=>$rotulo){$v=$l[$k]??'—';if($k==='ativo')$v=(int)$v?'Ativo':'Inativo';elseif($k==='comercializavel_pdv')$v=(int)$v?'Sim':'Não';$h.='<td>'.$e($v).'</td>';}if($editar)$h.='<td><a href="/estoque/consulta?secao='.$e($sec).'&amp;empresa='.$id.'&amp;editar='.(int)$l['id'].'">Editar</a></td>';$h.='</tr>';}
  if(!$linhas)$h.='<tr><td colspan="'.(count($campos)+($editar?1:0)).'">Nenhum registro encontrado.</td></tr>';
- $h.='</tbody></table></div>';
+ $h.='</tbody></table></div><p class="ui-listagem-info">'.count($linhas).' registros nesta página.</p>';
  if(count($linhas)===200)$h.='<a href="/estoque/consulta?'.$e(http_build_query(['secao'=>$sec,'empresa'=>$id,'filtro'=>$filtro,'busca'=>$busca,'apos'=>(int)end($linhas)['id']])).'">Próxima página</a>';
  $h=str_replace('<!--ui-acoes-estoque-->',($novoEstoque.$acoesEstoque)!==''?'<div class="ui-acoes">'.$novoEstoque.$acoesEstoque.'</div>':'',$h);
  pagina($titulosOperacoes[$tela]??$titulos[$sec],$h.'</div>');
