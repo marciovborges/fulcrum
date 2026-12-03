@@ -18,12 +18,12 @@ final class Financeiro {
     private static function periodicidade():string{return '<label>Periodicidade<select name="modo"><option value="mensal">Mensal</option><option value="semanal">Semanal</option><option value="quinzenal">Quinzenal (15 dias)</option><option value="intervalo">Intervalo personalizado</option><option value="prazos">Prazos negociados</option><option value="datas">Datas e valores individuais</option></select></label><label>Intervalo personalizado (dias)<input name="intervalo" type="number" min="1" max="365" value="30"></label><label>Prazos em dias a partir da data-base (ex.: 30/60/90)<input name="prazos"></label><label>Parcelas individuais (uma por linha: AAAA-MM-DD;valor)<textarea name="parcelas_personalizadas" rows="5" placeholder="2026-12-10;500,00"></textarea></label><div class="previa-parcelas"></div><button type="button" class="gerar-previa">Gerar prévia editável</button>'; }
     public static function renderizar(\PDO $db,array $empresas,array $editaveis,array $parcelas,string $natureza,int $pagina=1,bool $mais=false,string $anexos='todos',?int $empresa=null):string{
         $botoes='';
-        $filtros='<button type="button" class="ui-acao" data-ui-painel aria-controls="financeiro-filtros" aria-expanded="false">Filtrar</button><a class="ui-acao" href="/financeiro?natureza='.$natureza.'">Limpar filtros</a>';
+        $filtros='<button type="button" class="ui-acao" data-ui-painel aria-controls="financeiro-filtros" aria-expanded="false">Filtrar</button>';
         $h='<section class="ui-painel ui-filtros filtros-financeiros" id="financeiro-filtros" data-ui-aberto="'.($anexos!=='todos'||$empresa!==null?'true':'false').'"><form method="get" action="/financeiro"><input type="hidden" name="natureza" value="'.$natureza.'"><label>Documentos:<select name="anexos">';
         foreach(['todos'=>'Todos','com'=>'Com anexos','sem'=>'Sem anexos'] as $k=>$rotulo)$h.='<option value="'.$k.'"'.($anexos===$k?' selected':'').'>'.$rotulo.'</option>';
         $h.='</select></label>';
         if(count($empresas)>1){$h.='<label>Empresa<select name="empresa"><option value="todas">Todas as autorizadas</option>';foreach($empresas as $x)$h.='<option value="'.(int)$x['id'].'"'.($empresa===(int)$x['id']?' selected':'').'>'.self::e($x['nome']).'</option>';$h.='</select></label>';}
-        $h.='<button type="submit" class="ui-acao ui-novo">Aplicar filtros</button></form></section>';
+        $h.='<div class="ui-acoes ui-rodape-formulario"><a class="ui-acao" href="/financeiro?natureza='.$natureza.'">Limpar filtros</a><button type="submit" class="ui-acao">Aplicar filtros</button></div></form></section>';
         $nomes=array_column($empresas,'nome','id');$ids=array_map('intval',array_column($editaveis,'id'));$contas=[];
         foreach($editaveis as $e){
             $id=(int)$e['id'];$listas=[];
