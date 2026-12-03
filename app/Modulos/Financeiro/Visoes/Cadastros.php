@@ -42,7 +42,7 @@ final class Cadastros {
             }
             $html.='<label>Situação<select name="situacao">';
             foreach([''=>'Todas','1'=>'Ativo','0'=>'Inativo'] as $v=>$l)$html.='<option value="'.$v.'"'.((string)$v===($filtros['situacao']??'')?' selected':'').'>'.$l.'</option>';
-            $html.='</select></label><div class="ui-acoes ui-rodape-formulario"><a class="ui-acao" href="/cadastros?tipo='.self::e($tipo).'">Limpar filtros</a><button class="ui-acao ui-novo">Aplicar filtros</button></div></form></section>';
+            $html.='</select></label><div class="ui-acoes ui-rodape-formulario"><a class="ui-acao" href="/cadastros?tipo='.self::e($tipo).'">Limpar filtros</a><button class="ui-acao">Aplicar filtros</button></div></form></section>';
             $p=$paginacao[$tipo]??null;
             if($p){$inicio=$p['total']?($p['pagina']-1)*$p['limite']+1:0;$fim=$inicio?($inicio+count($listas[$tipo])-1):0;$html.='<p class="ui-listagem-info">Exibindo '.$inicio.'–'.$fim.' de '.$p['total'].' registros</p>';}
             $html.='<div id="'.$baseUi.'-lista" class="tabela-rolagem ui-listagem"><table><thead><tr><th>Empresa</th><th>'.($tipo==='pessoas'?'Nome / Razão social':'Nome').'</th>'.($tipo==='pessoas'?'<th>CPF/CNPJ</th><th>Classificação</th>':'').'<th>Situação</th><th>Ações</th></tr></thead><tbody>';
