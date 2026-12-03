@@ -406,7 +406,7 @@ document.querySelectorAll('.contrato-formulario form').forEach(form=>{
  let esperado=0n;
  const atualizar=()=>{
   painel.hidden=campo('modalidade_cobranca').value!=='ANTECIPADA';
-  if(personalizado){estado.textContent='Plano alterado. Restaure a prévia para aplicar os novos parâmetros.';return;}
+  if(personalizado&&painel.hidden){painel.hidden=false;estado.textContent='Confirme a restauração para mudar a modalidade.';return;}
   if(painel.hidden){corpo.replaceChildren();assinatura='';return;}
   try{
    const q=Number(plano('quantidade').value),intervalo=Number(plano('intervalo').value);
@@ -417,7 +417,8 @@ document.querySelectorAll('.contrato-formulario form').forEach(form=>{
    const dividir=plano('modo').value==='DIVIDIR',n=BigInt(q);
    if(dividir&&base<n)throw Error();
    const chave=[q,intervalo,data,String(base),dividir,plano('forma_pagamento_id').value,campo('categoria_id').value,campo('centro_custo_id').value].join('|');
-   if(chave===assinatura)return;
+   if(chave===assinatura){conferir();return;}
+   if(personalizado){estado.textContent='Plano alterado. Restaure a prévia para aplicar os novos parâmetros.';return;}
    assinatura=chave;corpo.replaceChildren();estado.textContent='';esperado=dividir?base:base*n;
    for(let i=0;i<q;i++){
     const d=new Date(inicio);
@@ -441,7 +442,12 @@ document.querySelectorAll('.contrato-formulario form').forEach(form=>{
     corpo.append(tr);
    }
    conferir();
-  }catch(e){assinatura='';corpo.replaceChildren();total.textContent='';estado.textContent='Informe valores, quantidade e primeiro vencimento válidos.';}
+  }catch(e){if(personalizado){estado.textContent='Plano inválido. Corrija os parâmetros antes de restaurar.';return;}assinatura='';corpo.replaceChildren();total.textContent='';estado.textContent='Informe valores, quantidade e primeiro vencimento válidos.';}
  };
- form.addEventListener('input',e=>{if(corpo.contains(e.target)){personalizado=true;conferir();}else atualizar();});form.addEventListener('change',e=>{if(corpo.contains(e.target)){personalizado=true;conferir();}else atualizar();});form.addEventListener('submit',e=>{if(!painel.hidden&&(!corpo.children.length||!conferir()))e.preventDefault();});form.addEventListener('click',e=>{if(e.target.closest('[data-contrato-remover],[data-contrato-adicionar]'))atualizar();});atualizar();
+ form.addEventListener('input',e=>{if(corpo.contains(e.target)){personalizado=true;conferir();}else atualizar();});form.addEventListener('change',e=>{if(corpo.contains(e.target)){personalizado=true;conferir();}else atualizar();});restaurar.addEventListener('click',()=>{if(personalizado&&!window.confirm('Descartar as personalizações das parcelas?'))return;personalizado=false;assinatura='';atualizar();});
+ form.addEventListener('submit',e=>{
+  const antecipada=campo('modalidade_cobranca').value==='ANTECIPADA';
+  const chave=[Number(plano('quantidade').value),Number(plano('intervalo').value),plano('primeiro_vencimento').value,form.querySelector('[data-contrato-total]').dataset.centavos||'0',plano('modo').value==='DIVIDIR',plano('forma_pagamento_id').value,campo('categoria_id').value,campo('centro_custo_id').value].join('|');
+  if((!antecipada&&corpo.children.length)||(antecipada&&(chave!==assinatura||!corpo.children.length||!conferir()))){e.preventDefault();painel.hidden=false;estado.textContent='Confira o plano e restaure a prévia se os parâmetros foram alterados.';}
+ });form.addEventListener('click',e=>{if(e.target.closest('[data-contrato-remover],[data-contrato-adicionar]'))atualizar();});atualizar();
 });
