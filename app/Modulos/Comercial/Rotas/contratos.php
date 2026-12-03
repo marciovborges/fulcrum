@@ -254,7 +254,8 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  foreach($s->fetchAll(PDO::FETCH_ASSOC) as $x)$h.='<p>'.$esc($x['competencia']).' — R$ '.$esc($x['valor']).'</p>';
  $h.='</details>';
  if($editar&&in_array($v['situacao'],['ATIVO','SUSPENSO'],true)){
- $h.='<p><a class="ui-acao" href="/comercial/contratos?secao=editar&amp;empresa='.$e.'&amp;contrato='.$id.'">Editar contrato</a></p><details><summary>Reajustar mensalidade</summary>'.$form('reajustar',$id).'<label>Competência (dia 01)<input type="date" name="competencia" required></label><label>Novo valor<input type="number" name="valor" min="0.01" step="0.01" required></label><button>Registrar reajuste</button></form></details>';
+ $h.='<p><a class="ui-acao" href="/comercial/contratos?secao=editar&amp;empresa='.$e.'&amp;contrato='.$id.'">Editar contrato</a></p>'; if(($v['modalidade_cobranca']??'RECORRENTE')==='RECORRENTE')$h.='<details><summary>Reajustar mensalidade</summary>'.$form('reajustar',$id).'<label>Competência (dia 01)<input type="date" name="competencia" required></label><label>Novo valor<input type="number" name="valor" min="0.01" step="0.01" required></label><button>Registrar reajuste</button></form></details>';
+ else $h.='<p>Reajustes de contratos antecipados exigem revisão do plano financeiro. As parcelas emitidas permanecem preservadas.</p>';
  }
  if($cobrar&&$v['situacao']==='ATIVO')$h.='<details><summary>Gerar cobrança</summary>'.$form('cobrar',$id).'<label>Competência (dia 01)<input type="date" name="competencia" required></label><button>Gerar cobrança</button></form></details>';
  $s=$db->prepare('SELECT anterior,nova,motivo,criado_em FROM contratos_situacoes WHERE empresa_id=? AND contrato_id=? ORDER BY id DESC LIMIT 50');$s->execute([$e,$id]);
@@ -293,9 +294,10 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  $h.='<details><summary>Histórico de renovações</summary>';
  foreach($s->fetchAll(PDO::FETCH_ASSOC) as $x)$h.='<p>'.$esc($x['criado_em']).' — '.$esc($x['termino_anterior']).' → '.$esc($x['termino_novo']??'Indeterminado').' — '.$esc($x['motivo']).'</p>';
  $h.='</details>';
- if($editar&&$v['termino']!==null&&in_array($v['situacao'],['ATIVO','SUSPENSO'],true)){
+ if($editar&&($v['modalidade_cobranca']??'RECORRENTE')==='RECORRENTE'&&$v['termino']!==null&&in_array($v['situacao'],['ATIVO','SUSPENSO'],true)){
  $h.='<details><summary>Renovar contrato</summary>'.$form('renovar',$id).'<label>Novo término (vazio para prazo indeterminado)<input type="date" name="termino_novo"></label><label>Motivo<textarea name="motivo" maxlength="250" required></textarea></label>'.$anexo.'<p>A renovação não reativa contratos suspensos nem altera cobranças emitidas.</p><label><input type="checkbox" name="confirmar" value="1" required> Confirmo a nova vigência.</label><button>Renovar</button></form></details>';
  }
+ if($editar&&($v['modalidade_cobranca']??'RECORRENTE')==='ANTECIPADA'&&in_array($v['situacao'],['ATIVO','SUSPENSO'],true))$h.='<p>A renovação antecipada exige um novo plano financeiro e ainda não está disponível.</p>';
  $h.='<details><summary>Documentos e anexos</summary>';
  foreach(\Fulcrum\Modulos\Comercial\Servicos\Documentos::listar($c,$u,$o,$e,$id) as $doc){
  $did=(int)$doc['id'];$h.='<p>'.$esc($doc['nome_original']).' — '.$esc($doc['tipo']).' — '.$esc($doc['descricao']).' — '.($doc['arquivado_em']?'Arquivado':'Ativo').' <a class="acao-icone" data-icone="baixar" title="Baixar documento" aria-label="Baixar documento" href="/comercial/documentos/baixar?empresa='.$e.'&amp;contrato='.$id.'&amp;documento='.$did.'">Baixar</a></p>';
