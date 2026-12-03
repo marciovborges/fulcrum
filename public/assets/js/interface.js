@@ -385,7 +385,42 @@ document.querySelectorAll('.contrato-formulario form').forEach(form=>{
    const total=bruto-(n?ajuste('desconto'):0n);
    if(total<=0n||bruto>limite)throw Error('Informe uma mensalidade válida');
    saida.textContent=moeda(total);
-  }catch(e){saida.textContent='Confira os valores informados';}
+   saida.dataset.centavos=String(total);
+  }catch(e){delete saida.dataset.centavos;saida.textContent='Confira os valores informados';}
+ };
+ form.addEventListener('input',atualizar);form.addEventListener('change',atualizar);form.addEventListener('click',e=>{if(e.target.closest('[data-contrato-remover],[data-contrato-adicionar]'))atualizar();});atualizar();
+});
+
+/* Prévia de parcelas: sem confiar em valores enviados pelo navegador. */
+document.querySelectorAll('.contrato-formulario form').forEach(form=>{
+ const painel=form.querySelector('[data-previa-parcelas]');if(!painel)return;
+ const campo=n=>form.elements.namedItem(n);
+ const plano=n=>campo('plano_parcelas['+n+']');
+ const corpo=painel.querySelector('[data-linhas-parcelas]'),estado=painel.querySelector('[data-estado-parcelas]'),total=painel.querySelector('[data-total-parcelas]');
+ const moeda=v=>'R$ '+(v/100n).toLocaleString('pt-BR')+','+String(v%100n).padStart(2,'0');
+ const atualizar=()=>{
+  painel.hidden=campo('modalidade_cobranca').value!=='ANTECIPADA';
+  corpo.replaceChildren();total.textContent='';estado.textContent='';
+  if(painel.hidden)return;
+  try{
+   const q=Number(plano('quantidade').value),intervalo=Number(plano('intervalo').value);
+   const data=plano('primeiro_vencimento').value;
+   const base=BigInt(form.querySelector('[data-contrato-total]').dataset.centavos||'0');
+   if(!Number.isInteger(q)||q<1||q>120||!Number.isInteger(intervalo)||intervalo<0||intervalo>365||!data||base<=0n)throw Error();
+   const inicio=new Date(data+'T00:00:00Z');if(!Number.isFinite(inicio.getTime()))throw Error();
+   const dividir=plano('modo').value==='DIVIDIR',n=BigInt(q);
+   if(dividir&&base<n)throw Error();
+   for(let i=0;i<q;i++){
+    const d=new Date(inicio);
+    if(intervalo)d.setUTCDate(d.getUTCDate()+i*intervalo);
+    else {d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+i);const fim=new Date(d);fim.setUTCMonth(fim.getUTCMonth()+1,0);d.setUTCDate(Math.min(inicio.getUTCDate(),fim.getUTCDate()));}
+    const v=dividir?base/n+(BigInt(i)<base%n?1n:0n):base;
+    const tr=document.createElement('tr');
+    for(const texto of [String(i+1),d.toLocaleDateString('pt-BR',{timeZone:'UTC'}),moeda(v)]){const td=document.createElement('td');td.textContent=texto;tr.append(td);}
+    corpo.append(tr);
+   }
+   total.textContent=moeda(dividir?base:base*n);
+  }catch(e){corpo.replaceChildren();estado.textContent='Informe valores, quantidade e primeiro vencimento válidos.';}
  };
  form.addEventListener('input',atualizar);form.addEventListener('change',atualizar);form.addEventListener('click',e=>{if(e.target.closest('[data-contrato-remover],[data-contrato-adicionar]'))atualizar();});atualizar();
 });
