@@ -54,11 +54,11 @@ $r->adicionar('GET','/estoque/consulta',static function():void{
  else $novo='<button type="button" class="ui-acao ui-novo" data-ui-painel aria-controls="estoque-escolher-empresa" aria-expanded="false">+ Novo registro</button>';
  }
 
- $h='<div class="ui-cadastro"><div class="ui-acoes">'.$novo.'<button type="button" class="ui-acao" data-ui-painel aria-controls="estoque-filtros" aria-expanded="false">Filtrar</button><a class="ui-acao" href="'.$base.'">Limpar filtros</a></div><section id="estoque-filtros" class="ui-painel ui-filtros"><form method="get"><input type="hidden" name="secao" value="'.$sec.'">';
+ $h='<div class="ui-cadastro"><div class="ui-acoes">'.$novo.'<button type="button" class="ui-acao" data-ui-painel aria-controls="estoque-filtros" aria-expanded="false">Filtrar</button></div><section id="estoque-filtros" class="ui-painel ui-filtros"><form method="get"><input type="hidden" name="secao" value="'.$sec.'">';
  if(count($ids)>1){$h.='<label>Empresa<select name="empresa"><option value="todas">Todas as autorizadas</option>';foreach($nomes as $eid=>$nome)$h.='<option value="'.(int)$eid.'"'.((string)$eid===(string)$empresaFiltro?' selected':'').'>'.$e($nome).'</option>';$h.='</select></label>';}
  if(in_array($sec,['produtos','locais','servicos','grupos_servicos','tabelas_precos'],true))$h.='<label>Pesquisar<input name="busca" maxlength="180" value="'.$e($busca).'"></label>';
  if($sec==='posicao'){$h.='<label>Situação<select name="filtro">';foreach($filtros as $k=>$v)$h.='<option value="'.$e($k).'"'.($k===$filtro?' selected':'').'>'.$e($v).'</option>';$h.='</select></label>';}
- $h.='<button>Aplicar filtros</button></form></section>';
+ $h.='<div class="ui-acoes ui-rodape-formulario"><a class="ui-acao" href="'.$base.'">Limpar filtros</a><button class="ui-acao">Aplicar filtros</button></div></form></section>';
  if($sec!=='posicao'&&count($empEd)>1){$h.='<section id="estoque-escolher-empresa" class="ui-painel" data-ui-aberto="false"><form method="get"><input type="hidden" name="secao" value="'.$sec.'"><input type="hidden" name="novo" value="1"><label>Empresa responsável<select name="empresa" required><option value="">Selecione</option>';foreach($empEd as $x)$h.='<option value="'.(int)$x['id'].'">'.$e($x['nome']).'</option>';$h.='</select></label><button>Continuar</button></form></section>';}
  $h.='<div class="tabela-rolagem ui-listagem"><table><thead><tr><th>Código</th>';
  foreach($cols as $v)$h.='<th>'.$e($v).'</th>';
@@ -85,12 +85,12 @@ $r->adicionar('GET','/estoque/consulta',static function():void{
  $h.='</select></label><button>Consultar</button></form>'; if(count($emp)===1||in_array($sec,['grupos','unidades'],true))$h='<div class="ui-cadastro">'; $h.='<!--ui-acoes-estoque-->';
  $acoesEstoque=''; $novoEstoque='';
  if(in_array($tela,['posicao','produtos','grupos','unidades','locais','servicos','grupos_servicos','tabelas_precos'],true)){
- $acoesEstoque='<button type="button" class="ui-acao" data-ui-painel aria-controls="estoque-filtros" aria-expanded="false">Filtrar</button><a class="ui-acao" href="/estoque/consulta?secao='.$e($sec).'&amp;empresa='.$id.'">Limpar filtros</a>';
+ $acoesEstoque='<button type="button" class="ui-acao" data-ui-painel aria-controls="estoque-filtros" aria-expanded="false">Filtrar</button>';
  $h.='<section id="estoque-filtros" class="ui-painel ui-filtros" data-ui-aberto="'.($busca!==''||$filtro!==''?'true':'false').'"><h3>Filtros de consulta</h3><form method="get"><input type="hidden" name="secao" value="'.$e($sec).'"><input type="hidden" name="empresa" value="'.$id.'">';
  if($sec==='posicao'){$h.='<label>Filtro<select name="filtro">';foreach($filtros as $k=>$v)$h.='<option value="'.$e($k).'"'.($k===$filtro?' selected':'').'>'.$e($v).'</option>';$h.='</select></label>';}
  if(in_array($sec,['grupos','unidades','locais','servicos','grupos_servicos','tabelas_precos'],true))$h.='<label>Pesquisar<input name="busca" maxlength="180" value="'.$e($busca).'"></label>';
  if($sec==='produtos')$h.='<label>Pesquisar produto<input name="busca" maxlength="180" placeholder="Nome, referência ou código de barras" value="'.$e($busca).'"></label>';
- $h.='<button>Consultar</button></form></section>';
+ $h.='<div class="ui-acoes ui-rodape-formulario"><a class="ui-acao" href="/estoque/consulta?secao='.$e($sec).'&amp;empresa='.$id.'">Limpar filtros</a><button class="ui-acao">Consultar</button></div></form></section>';
  }
  if($sec==='posicao'&&isset($_SESSION['estoque_resultado'])){$h.='<p role="status">'.$e($_SESSION['estoque_resultado']).'</p>';unset($_SESSION['estoque_resultado']);}
  $linhas=match($sec){'posicao'=>Consultas::posicao($c,$u,$o,$id,$filtro,$apos),'produtos'=>Produtos::listar($c,$u,$o,$id,$apos,$busca),'servicos'=>Servicos::listar($c,$u,$o,$id,$apos,false,$busca),'grupos_servicos'=>Servicos::grupos($c,$u,$o,$id,$apos,$busca),'tabelas_precos'=>TabelasPrecos::listar($c,$u,$o,$id,$apos,$busca),default=>Auxiliares::listar($c,$u,$o,$id,$sec,$apos,$busca)};
