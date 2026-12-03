@@ -34,6 +34,7 @@ final class Cobrancas {
     }
 
     private static function avaliar(PDO $db,array $c,string $competencia,string $hoje,bool $lote):array {
+        if(($c['modalidade_cobranca']??'RECORRENTE')==='ANTECIPADA')return ['estado'=>'FORA_VIGENCIA'];
         $empresa=(int)$c['empresa_id'];$contrato=(int)$c['id'];
         $s=$db->prepare('SELECT titulo_id FROM contratos_cobrancas WHERE empresa_id=? AND contrato_id=? AND competencia=?');
         $s->execute([$empresa,$contrato,$competencia]);
@@ -58,7 +59,7 @@ final class Cobrancas {
     }
     public static function pendencias(PDO $db,int $empresa,string $hoje):array {
         $mes=CalendarioContratual::data($hoje)->modify('first day of this month');
-        $s=$db->prepare("SELECT * FROM contratos WHERE empresa_id=? AND situacao='ATIVO' AND primeira_competencia<=? ORDER BY id LIMIT 1001");
+        $s=$db->prepare("SELECT * FROM contratos WHERE empresa_id=? AND situacao='ATIVO' AND modalidade_cobranca='RECORRENTE' AND primeira_competencia<=? ORDER BY id LIMIT 1001");
         $s->execute([$empresa,$mes->format('Y-m-d')]);$linhas=$s->fetchAll(PDO::FETCH_ASSOC);
         if(count($linhas)>1000)return ['limite'=>true,'contagens'=>[],'detalhes'=>[]];
         $contagens=array_fill_keys(['EMITIDA','FORA_VIGENCIA','AGUARDANDO','REVISAO','ELEGIVEL','FALHA'],0);$detalhes=[];
@@ -77,7 +78,7 @@ final class Cobrancas {
         $hoje=date('Y-m-d');
         $mes=CalendarioContratual::data($hoje)->modify('first day of this month');
         $atual=$mes->format('Y-m-d');$anterior=$mes->modify('-1 month')->format('Y-m-d');
-        $s=$db->prepare("SELECT id,mes_cobranca FROM contratos WHERE empresa_id=? AND situacao='ATIVO' AND primeira_competencia<=? ORDER BY id LIMIT 1001");
+        $s=$db->prepare("SELECT id,mes_cobranca FROM contratos WHERE empresa_id=? AND situacao='ATIVO' AND modalidade_cobranca='RECORRENTE' AND primeira_competencia<=? ORDER BY id LIMIT 1001");
         $s->execute([$empresa,$atual]);$linhas=$s->fetchAll(PDO::FETCH_ASSOC);
         if(count($linhas)>1000)throw new DomainException('Limite de mil contratos por lote; utilize a geração individual.');
         $resultado=['emitidos'=>0,'ignorados'=>0,'falhas'=>[]];
