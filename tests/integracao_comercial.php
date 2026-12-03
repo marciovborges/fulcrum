@@ -61,6 +61,9 @@ conferir($parcelamento::calcular('100.00',3,'DIVIDIR')===['33.34','33.33','33.33
 conferir($parcelamento::calcular('1500.00',3,'REPETIR')===['1500.00','1500.00','1500.00'],'Repeticao do valor');
 $plano=$parcelamento::planejar('100.00',3,'DIVIDIR','2028-01-31','2028-01-01',1);
 conferir(array_column($plano,'vencimento')===['2028-01-31','2028-02-29','2028-03-31'],'Calendario mensal bissexto');
+$plano=$parcelamento::planejar('100.00',3,'DIVIDIR','2028-01-31','2028-01-01',1,30);
+conferir(array_column($plano,'vencimento')===['2028-01-31','2028-03-01','2028-03-31'],'Intervalo fixo de trinta dias');
+conferir(array_column($plano,'competencia')===['2028-01-01','2028-02-01','2028-03-01'],'Competencias mensais independentes do vencimento');
 $db->beginTransaction();
 try{
  $db->exec("UPDATE pessoas SET apelido='Apelido CI 123',nome_fantasia='Fantasia CI 123' WHERE empresa_id=1 AND id=1");

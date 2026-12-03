@@ -266,6 +266,14 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  foreach(['ATIVO'=>'Reativar','SUSPENSO'=>'Suspender','ENCERRADO'=>'Encerrar','CANCELADO'=>'Cancelar'] as $k=>$l)if(Contratos::transicao($v['situacao'],$k))$h.='<option value="'.$k.'">'.$l.'</option>';
  $h.='</select></label><label>Motivo<textarea name="motivo" maxlength="250" required></textarea></label><p>Encerramento e cancelamento são definitivos. Cobranças já emitidas não são alteradas.</p><label><input type="checkbox" name="confirmar" value="1" required> Confirmo a alteração de situação.</label><button>Alterar situação</button></form></details>';
  }
+ if(($v['modalidade_cobranca']??'RECORRENTE')==='ANTECIPADA'){
+ $s=$db->prepare('SELECT cp.numero,cp.observacao,cp.forma_pagamento_id,p.vencimento,p.valor,p.titulo_id,t.cancelado FROM contratos_parcelas cp JOIN parcelas_financeiras p ON p.empresa_id=cp.empresa_id AND p.id=cp.parcela_id JOIN titulos_financeiros t ON t.empresa_id=p.empresa_id AND t.id=p.titulo_id WHERE cp.empresa_id=? AND cp.contrato_id=? ORDER BY cp.numero');
+ $s->execute([$e,$id]);$parcelas=$s->fetchAll(PDO::FETCH_ASSOC);
+ $h.='<section class="contrato-secao"><h3>Parcelas antecipadas</h3><div class="tabela-rolagem ui-listagem"><table><thead><tr><th>Parcela</th><th>Vencimento</th><th>Valor</th><th>Título</th><th>Forma de pagamento (ID)</th><th>Situação do título</th><th>Observação</th></tr></thead><tbody>';
+ foreach($parcelas as $p)$h.='<tr><td>'.(int)$p['numero'].'</td><td>'.$esc($p['vencimento']).'</td><td>R$ '.$esc($p['valor']).'</td><td>#'.(int)$p['titulo_id'].'</td><td>'.(int)$p['forma_pagamento_id'].'</td><td>'.($p['cancelado']?'Cancelado':'Emitido').'</td><td>'.$esc($p['observacao']??'').'</td></tr>';
+ if(!$parcelas)$h.='<tr><td colspan="7">Nenhuma parcela vinculada.</td></tr>';
+ $h.='</tbody></table></div></section>';
+ }
  $s=$db->prepare('SELECT cc.competencia,cc.titulo_id,cc.criado_em,t.valor,t.cancelado FROM contratos_cobrancas cc JOIN titulos_financeiros t ON t.empresa_id=cc.empresa_id AND t.id=cc.titulo_id WHERE cc.empresa_id=? AND cc.contrato_id=? ORDER BY cc.competencia DESC LIMIT 60');$s->execute([$e,$id]);
  $h.='<details><summary>Histórico de cobranças (até 60)</summary>';
  foreach($s->fetchAll(PDO::FETCH_ASSOC) as $x)$h.='<p>'.$esc($x['competencia']).' — título #'.(int)$x['titulo_id'].' — R$ '.$esc($x['valor']).' — '.($x['cancelado']?'Cancelado':'Emitido').'</p>';
