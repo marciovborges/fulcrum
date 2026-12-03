@@ -7,7 +7,7 @@ use Fulcrum\Nucleo\ContextoEmpresa;
 use Fulcrum\Nucleo\Permissoes;
 final class CadastrosBasicos {
     public const TIPOS=[
-        'pessoas'=>['Pessoas','ativa',['nome','tipo','documento','email','telefone','nome_fantasia','cep','logradouro','numero','complemento','bairro','municipio','uf','inscricao_estadual','inscricao_municipal','cliente','fornecedor','funcionario']],
+        'pessoas'=>['Pessoas','ativa',['nome','apelido','tipo','documento','email','telefone','nome_fantasia','cep','logradouro','numero','complemento','bairro','municipio','uf','inscricao_estadual','inscricao_municipal','cliente','fornecedor','funcionario']],
         'contas_financeiras'=>['Contas financeiras','ativa',['nome','tipo']],
         'categorias_financeiras'=>['Categorias financeiras','ativa',['nome','natureza']],
         'centros_custo'=>['Centros de custo','ativo',['nome']]
@@ -47,6 +47,7 @@ final class CadastrosBasicos {
             $condicoes=['CONVERT(nome USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE CONCAT(CHAR(37),REPLACE(REPLACE(REPLACE(CONVERT(? USING utf8mb4),CHAR(33),CHAR(33,33)),CHAR(37),CHAR(33,37)),CHAR(95),CHAR(33,95)),CHAR(37)) COLLATE utf8mb4_unicode_ci ESCAPE CHAR(33)'];$args[]=$termo;
             if($tipo==='pessoas'){
                 $condicoes[]='CONVERT(nome_fantasia USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE CONCAT(CHAR(37),REPLACE(REPLACE(REPLACE(CONVERT(? USING utf8mb4),CHAR(33),CHAR(33,33)),CHAR(37),CHAR(33,37)),CHAR(95),CHAR(33,95)),CHAR(37)) COLLATE utf8mb4_unicode_ci ESCAPE CHAR(33)';$args[]=$termo;
+                $condicoes[]='CONVERT(apelido USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE CONCAT(CHAR(37),REPLACE(REPLACE(REPLACE(CONVERT(? USING utf8mb4),CHAR(33),CHAR(33,33)),CHAR(37),CHAR(33,37)),CHAR(95),CHAR(33,95)),CHAR(37)) COLLATE utf8mb4_unicode_ci ESCAPE CHAR(33)';$args[]=$termo;
                 $doc=preg_replace('/[.\/\-\s]/','',$termo);
                 if(preg_match('/^\d+$/D',$doc)){
                     $condicoes[]="CONVERT(documento USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE CONVERT(? USING utf8mb4) COLLATE utf8mb4_unicode_ci";
@@ -94,7 +95,7 @@ final class CadastrosBasicos {
                     if($campo==='documento'){$v=preg_replace('/[.\-\/\s]/','',$v);if($v!==''&&!preg_match('/^\d{11}$|^\d{14}$/D',$v))throw new DomainException('Documento inválido.');}
                     if($campo==='email'&&$v!==''&&(!filter_var($v,FILTER_VALIDATE_EMAIL)||mb_strlen($v)>190))throw new DomainException('E-mail inválido.');
                     if($campo==='telefone'&&mb_strlen($v)>40)throw new DomainException('Telefone inválido.');
-                    $limites=['nome_fantasia'=>180,'logradouro'=>180,'numero'=>30,'complemento'=>120,'bairro'=>120,'municipio'=>120,'inscricao_estadual'=>30,'inscricao_municipal'=>30];
+                    $limites=['apelido'=>120,'nome_fantasia'=>180,'logradouro'=>180,'numero'=>30,'complemento'=>120,'bairro'=>120,'municipio'=>120,'inscricao_estadual'=>30,'inscricao_municipal'=>30];
                     if(isset($limites[$campo])&&(!mb_check_encoding($v,'UTF-8')||mb_strlen($v)>$limites[$campo]))throw new DomainException('Campo inválido: '.$campo);
                     if($campo==='cep'){$v=str_replace('-','',$v);if($v!==''&&!preg_match('/^\d{8}$/D',$v))throw new DomainException('CEP inválido.');}
                     if($campo==='uf'){$v=strtoupper($v);if($v!==''&&!in_array($v,explode(' ','AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'),true))throw new DomainException('UF inválida.');}
