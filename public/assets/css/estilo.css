@@ -232,3 +232,16 @@ dialog.janela-sobreposta::backdrop{background:rgba(15,28,42,.62);}
 .contrato-item [data-contrato-remover]{grid-column:1/-1;justify-self:end}
 .contrato-formulario label:has(input[type=file]){grid-column:1/-1;padding:12px;border:1px dashed #94a3b8;border-radius:6px}
 @media(max-width:540px){.contrato-resumo{grid-template-columns:1fr}.contrato-resumo output{font-size:1.25rem}}
+
+
+/* Formulários complexos: alinhamento e densidade compartilhados. */
+form.contrato-formulario{max-width:none;width:100%;margin:0}
+.contrato-formulario .contrato-secao{padding:14px;margin-bottom:14px}
+.contrato-formulario .contrato-grade{gap:10px 16px}
+.contrato-formulario label:has(input[name=proporcional]){display:flex;align-items:center;gap:8px;align-self:end;min-height:40px}
+.contrato-formulario input[name=proporcional]{flex:0 0 auto;width:auto;margin:0}
+.contrato-formulario input[name=valor]{max-width:250px}
+.contrato-formulario input[type=number]{text-align:right;font-variant-numeric:tabular-nums}
+.contrato-formulario .contrato-grade:has(input[name=acrescimo_global]){grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:900px){.contrato-formulario .contrato-grade:has(input[name=acrescimo_global]){grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:540px){.contrato-formulario .contrato-grade:has(input[name=acrescimo_global]){grid-template-columns:minmax(0,1fr)}.contrato-formulario .contrato-secao{padding:12px}}
