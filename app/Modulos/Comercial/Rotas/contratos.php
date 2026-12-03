@@ -325,10 +325,10 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  if($editar){
  $acaoDoc=$doc['arquivado_em']?'restaurar':'arquivar';$rotuloDoc=$doc['arquivado_em']?'Restaurar':'Arquivar';$janelaDoc='doc-contrato-'.$id.'-'.$did;
  $h.='<button type="button" class="acao-icone" data-icone="'.$acaoDoc.'" data-janela="'.$janelaDoc.'" title="'.$rotuloDoc.' documento" aria-label="'.$rotuloDoc.' documento" aria-haspopup="dialog">'.$rotuloDoc.'</button>';
- $h.='<dialog id="'.$janelaDoc.'" class="janela-sobreposta" aria-labelledby="'.$janelaDoc.'-titulo"><header class="janela-sobreposta-cabecalho"><h3 id="'.$janelaDoc.'-titulo">'.$rotuloDoc.' documento</h3><button type="button" class="janela-fechar" aria-label="Fechar">×</button></header><section class="janela-sobreposta-corpo"><p>Confirme a operação para '.$esc($doc['nome_original']).'.</p>'.$form($acaoDoc,$id).'<input type="hidden" name="documento" value="'.$did.'"><button>Confirmar '.$rotuloDoc.'</button></form></section></dialog>';
+ $h.='<dialog id="'.$janelaDoc.'" class="janela-sobreposta" aria-labelledby="'.$janelaDoc.'-titulo"><header class="janela-sobreposta-cabecalho"><h3 id="'.$janelaDoc.'-titulo">'.$rotuloDoc.' documento</h3><button type="button" class="janela-fechar" aria-label="Fechar">×</button></header><section class="janela-sobreposta-corpo"><p>Confirme a operação para '.$esc($doc['nome_original']).'.</p>'.$form($acaoDoc,$id).'<input type="hidden" name="documento" value="'.$did.'"><div class="ui-acoes ui-rodape-formulario"><button>Confirmar '.$rotuloDoc.'</button></div></form></section></dialog>';
  }
  }
- if($editar)$h.=$form('anexar',$id).str_replace(['name="arquivo"','name="anexo_descricao"','Documento opcional'],['name="arquivo" required','name="anexo_descricao" required','Documento'],$anexo).'<button>Anexar documento</button></form>';
+ if($editar)$h.=$form('anexar',$id).str_replace(['name="arquivo"','name="anexo_descricao"','Documento opcional','O envio é opcional.'],['name="arquivo" required','name="anexo_descricao" required','Documento','O envio é obrigatório.'],$anexo).'<div class="ui-acoes ui-rodape-formulario"><button class="ui-acao ui-novo">Anexar documento</button></div></form>';
  $h.='</details></section>';
  }
  if(!$detalhe){
