@@ -84,8 +84,8 @@ $r->adicionar('GET','/vendas',static function():void{
  $h.=$form('criar_pdv').'<input type="hidden" name="chave" value="'.bin2hex(random_bytes(32)).'"><button>Nova venda PDV sem identificação</button></form>';
  $h.='</section>';
  if(\Fulcrum\Nucleo\Permissoes::empresa($c,$u,$o,$e,'cadastros.editar')&&\Fulcrum\Nucleo\Permissoes::empresa($c,$u,$o,$e,'financeiro.editar')){
- if(\Fulcrum\Nucleo\Permissoes::empresa($c,$u,$o,$e,'estoque.movimentar'))$h.=$form('configurar_pdv').'<fieldset><legend>Parâmetros padrão do PDV</legend>'.$seletor('local','Local de estoque','SELECT id,nome FROM estoque_locais WHERE empresa_id=? AND ativo=1 ORDER BY nome,id',[$e],isset($padrao['local_id'])?(int)$padrao['local_id']:null).$seletor('categoria','Categoria financeira',"SELECT id,nome FROM categorias_financeiras WHERE empresa_id=? AND ativa=1 AND natureza='RECEITA' ORDER BY nome,id",[$e],isset($padrao['categoria_id'])?(int)$padrao['categoria_id']:null).'<button>Salvar parâmetros</button></fieldset></form>';
- $h.=$form('configurar_consumidor').'<fieldset><legend>Referência financeira para consumidor não identificado</legend><p>Selecione um cadastro genérico próprio da empresa, nunca um cliente real.</p>'.$seletor('cliente','Cadastro genérico','SELECT id,nome FROM pessoas WHERE empresa_id=? AND ativa=1 AND cliente=1 ORDER BY nome,id LIMIT 200',[$e]).'<button>Salvar referência</button></fieldset></form>';
+ if(\Fulcrum\Nucleo\Permissoes::empresa($c,$u,$o,$e,'estoque.movimentar'))$h.=$form('configurar_pdv').'<fieldset><legend>Parâmetros padrão do PDV</legend>'.$seletor('local','Local de estoque','SELECT id,nome FROM estoque_locais WHERE empresa_id=? AND ativo=1 ORDER BY nome,id',[$e],isset($padrao['local_id'])?(int)$padrao['local_id']:null).$seletor('categoria','Categoria financeira',"SELECT id,nome FROM categorias_financeiras WHERE empresa_id=? AND ativa=1 AND natureza='RECEITA' ORDER BY nome,id",[$e],isset($padrao['categoria_id'])?(int)$padrao['categoria_id']:null).'<div class="ui-acoes ui-rodape-formulario"><button class="ui-acao ui-novo">Salvar parâmetros</button></div></fieldset></form>';
+ $h.=$form('configurar_consumidor').'<fieldset><legend>Referência financeira para consumidor não identificado</legend><p>Selecione um cadastro genérico próprio da empresa, nunca um cliente real.</p>'.$seletor('cliente','Cadastro genérico','SELECT id,nome FROM pessoas WHERE empresa_id=? AND ativa=1 AND cliente=1 ORDER BY nome,id LIMIT 200',[$e]).'<div class="ui-acoes ui-rodape-formulario"><button class="ui-acao ui-novo">Salvar referência</button></div></fieldset></form>';
  }
  }
  $situacoes=match($secao){'realizadas'=>['FINALIZADA'],'rascunhos'=>['RASCUNHO'],'canceladas'=>['CANCELADA'],default=>['RASCUNHO','FINALIZADA','CANCELADA']};
@@ -108,7 +108,7 @@ $r->adicionar('GET','/vendas',static function():void{
  $h.=$form('identificar_cliente').'<label>Cliente<select name="cliente"><option value="">Sem identificação</option>';
  $encontrado=false;foreach($q->fetchAll(PDO::FETCH_ASSOC) as $p){$sel=(int)$p['id']===(int)$dados['venda']['pessoa_id'];$encontrado=$encontrado||$sel;$h.='<option value="'.(int)$p['id'].'"'.($sel?' selected':'').'>'.$esc($p['nome']).'</option>';}
  if(!$encontrado&&$dados['venda']['pessoa_id']!==null)$h.='<option selected disabled>Cliente atual #'.(int)$dados['venda']['pessoa_id'].' — selecione para alterar</option>';
- $h.='</select></label><button>Atualizar consumidor</button></form>';
+ $h.='</select></label><div class="ui-acoes ui-rodape-formulario"><button class="ui-acao ui-novo">Atualizar consumidor</button></div></form>';
  }
  if($dados['venda']['origem']==='PDV')$h.='<p>F2: código de barras | F4: pagamentos</p>'.(\Fulcrum\Nucleo\Permissoes::empresa($c,$u,$o,$e,'financeiro.editar')?'<p><a href="/vendas/caixas?empresa='.$e.'">Operações de caixa</a></p>':'').$form('incluir_codigo').'<label>Código de barras<input name="codigo" maxlength="180" autocomplete="off" required data-pdv-codigo></label><button>Adicionar produto</button></form>';
  $tipo=$_GET['tipo']??'PRODUTO';$termo=$_GET['busca']??'';if(!is_string($tipo)||!is_string($termo))throw new DomainException('Pesquisa inválida.');
@@ -118,7 +118,7 @@ $r->adicionar('GET','/vendas',static function():void{
  $h.='</select></label><label>Quantidade<input name="quantidade" type="number" min="0.0001" step="0.0001" value="1" required></label><button>Incluir</button></form>';
  if($pdv)$h.='</section><section class="pdv-pagamento">';
  if(\Fulcrum\Nucleo\Permissoes::empresa($c,$u,$o,$e,'financeiro.editar')&&\Fulcrum\Nucleo\Permissoes::empresa($c,$u,$o,$e,'estoque.movimentar')){
- if($dados['venda']['pessoa_id']!==null)$h.=$form('finalizar').''.$seletor('local','Local de estoque','SELECT id,nome FROM estoque_locais WHERE empresa_id=? AND ativo=1 ORDER BY nome,id',[$e],$pdv&&isset($padrao['local_id'])?(int)$padrao['local_id']:null).$seletor('categoria','Categoria financeira',"SELECT id,nome FROM categorias_financeiras WHERE empresa_id=? AND ativa=1 AND natureza='RECEITA' ORDER BY nome,id",[$e],$pdv&&isset($padrao['categoria_id'])?(int)$padrao['categoria_id']:null).'<label>Emissão<input name="emissao" type="date" required value="'.date('Y-m-d').'"></label><label>Vencimento<input name="vencimento" type="date" required></label><button>Finalizar a prazo</button></form>';
+ if($dados['venda']['pessoa_id']!==null)$h.=$form('finalizar').''.$seletor('local','Local de estoque','SELECT id,nome FROM estoque_locais WHERE empresa_id=? AND ativo=1 ORDER BY nome,id',[$e],$pdv&&isset($padrao['local_id'])?(int)$padrao['local_id']:null).$seletor('categoria','Categoria financeira',"SELECT id,nome FROM categorias_financeiras WHERE empresa_id=? AND ativa=1 AND natureza='RECEITA' ORDER BY nome,id",[$e],$pdv&&isset($padrao['categoria_id'])?(int)$padrao['categoria_id']:null).'<label>Emissão<input name="emissao" type="date" required value="'.date('Y-m-d').'"></label><label>Vencimento<input name="vencimento" type="date" required></label><div class="ui-acoes ui-rodape-formulario"><button class="ui-acao ui-novo">Finalizar a prazo</button></div></form>';
  $formas=FormasPagamento::listar($c,$u,$o,$e);
  if($dados['venda']['pessoa_id']===null)$formas=array_filter($formas,static fn($p)=>in_array($p['modalidade'],['DINHEIRO','PIX','TRANSFERENCIA'],true));
  if($formas){
@@ -133,7 +133,7 @@ $r->adicionar('GET','/vendas',static function():void{
  foreach($formas as $fp)$h.='<option data-modalidade="'.$esc($fp['modalidade']).'" value="'.(int)$fp['id'].'">'.$esc($fp['nome'].' — '.$fp['modalidade']).'</option>';
  $h.='</select></td><td><input aria-label="Valor '.($j+1).'" name="pagamentos['.$j.'][valor]" type="number" min="0.01" step="0.01"></td><td><input aria-label="Vencimento '.($j+1).'" name="pagamentos['.$j.'][vencimento]" type="date"></td><td><input aria-label="Dinheiro entregue '.($j+1).'" name="pagamentos['.$j.'][valor_entregue]" type="number" min="0.01" step="0.01"></td><td><button type="button" data-pagar-restante>Restante</button></td></tr>';
  }
- $h.='</tbody></table><p role="status" aria-live="polite" data-resumo-pagamentos></p><button data-confirmar-pagamentos>Finalizar com pagamentos</button></fieldset></form>';
+ $h.='</tbody></table><p role="status" aria-live="polite" data-resumo-pagamentos></p><div class="ui-acoes ui-rodape-formulario"><button class="ui-acao ui-novo" data-confirmar-pagamentos>Finalizar com pagamentos</button></div></fieldset></form>';
  }
  }
  $h.=$form('cancelar').'<button>Cancelar rascunho</button></form>';
