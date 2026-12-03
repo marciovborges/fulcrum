@@ -60,7 +60,7 @@ $r->adicionar('GET','/cadastros/formas-pagamento',static function():void{
  foreach(FormasPagamento::MODALIDADES as $m)$h.='<option'.($m===$f['modalidade']?' selected':'').'>'.$esc($m).'</option>';
  $h.='</select></label><label>Conta financeira<select name="conta"><option value="">Sem vínculo</option>';
  foreach($contas as $x)$h.='<option value="'.(int)$x['id'].'"'.((int)$x['id']===(int)$f['conta_id']?' selected':'').'>'.$esc($x['nome'].($x['ativa']?'':' (inativa)')).'</option>';
- $h.='</select></label><label>Situação<select name="ativo"><option value="1"'.($f['ativo']?' selected':'').'>Ativa</option><option value="0"'.(!$f['ativo']?' selected':'').'>Inativa</option></select></label><button>Salvar</button></fieldset></form><a href="/cadastros/formas-pagamento?empresa='.$e.'">Cancelar</a></section>';
+ $h.='</select></label><label>Situação<select name="ativo"><option value="1"'.($f['ativo']?' selected':'').'>Ativa</option><option value="0"'.(!$f['ativo']?' selected':'').'>Inativa</option></select></label><div class="ui-acoes ui-rodape-formulario"><button class="ui-acao ui-novo">Salvar</button></div></fieldset></form><a href="/cadastros/formas-pagamento?empresa='.$e.'">Cancelar</a></section>';
  }
  $h.='</div>';
  pagina('Formas de pagamento',$h);
