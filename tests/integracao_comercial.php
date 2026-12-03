@@ -45,6 +45,24 @@ $db->exec("INSERT INTO pessoas(id,empresa_id,nome,tipo,cliente) VALUES(1,1,'Clie
 $db->exec("INSERT INTO categorias_financeiras(id,empresa_id,nome,natureza) VALUES(1,1,'Mensalidades','RECEITA'),(2,2,'Mensalidades','RECEITA')");
 $db->exec("INSERT INTO contratos(id,empresa_id,pessoa_id,categoria_id,numero,descricao,inicio,primeira_competencia,dia_geracao,dia_vencimento,mes_cobranca) VALUES(1,1,1,1,'A1','Teste A','2026-01-01','2026-01-01',1,10,'PROPRIO'),(2,2,2,2,'B1','Teste B','2026-01-01','2026-01-01',1,10,'PROPRIO')");
 $db->exec("INSERT INTO contratos_valores VALUES(1,1,'2026-01-01',100.00),(2,2,'2026-01-01',250.00)");
+
+$parcelamento=\Fulcrum\Modulos\Comercial\Servicos\ParcelamentoContratual::class;
+conferir($parcelamento::calcular('100.00',3,'DIVIDIR')===['33.34','33.33','33.33'],'Divisao exata em centavos');
+conferir($parcelamento::calcular('1500.00',3,'REPETIR')===['1500.00','1500.00','1500.00'],'Repeticao do valor');
+$plano=$parcelamento::planejar('100.00',3,'DIVIDIR','2028-01-31','2028-01-01',1);
+conferir(array_column($plano,'vencimento')===['2028-01-31','2028-02-29','2028-03-31'],'Calendario mensal bissexto');
+$db->beginTransaction();
+try{
+ $db->exec("UPDATE pessoas SET apelido='Apelido CI 123',nome_fantasia='Fantasia CI 123' WHERE empresa_id=1 AND id=1");
+ $db->exec("UPDATE pessoas SET apelido='Apelido CI 123' WHERE empresa_id=2 AND id=2");
+ $svc=\Fulcrum\Modulos\Financeiro\Servicos\CadastrosBasicos::class;
+ foreach(['Apelido CI 123','Fantasia CI 123'] as $busca){
+  $p=$svc::paginar($db,'pessoas',[['id'=>1,'nome'=>'A']],['busca'=>$busca]);
+  conferir($p['total']===1&&(int)$p['registros'][0]['id']===1,'Pesquisa complementar e isolamento');
+ }
+}finally{$db->rollBack();}
+echo "Calculo de parcelas e pesquisa complementar OK\n";
+
 $hoje='2026-01-20';$mes='2026-01-01';
 conferir(Cobrancas::pendencias($db,1,$hoje)['contagens']['ELEGIVEL']===1,'Diagnostico inicial');
 $id=Cobrancas::processar($db,1,1,1,$mes,$hoje,true);
