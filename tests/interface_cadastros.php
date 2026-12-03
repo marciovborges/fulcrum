@@ -123,3 +123,27 @@ exigirInterface(!str_contains($contratos,'Pesquisar catálogo antes de preencher
 exigirInterface(str_contains($js,'opcao.dataset.preco')&&str_contains($js,'fixo.required=!n')&&str_contains($js,'(q*p+5000n)/10000n'),'Prévia contratual incompleta');
 exigirInterface(str_contains($css,'.contrato-formulario form{max-width:none')&&str_contains($css,'.contrato-resumo'),'Estilos contratuais ausentes');
 echo "Regressao estrutural do formulario contratual OK\n";
+
+/* Rodapés compartilhados: a classe não depende de ui-cadastro. */
+foreach([
+ 'app/Modulos/Estoque/Rotas/consulta.php',
+ 'app/Modulos/Financeiro/Rotas/edicao.php',
+ 'app/Modulos/Financeiro/Rotas/documentos.php',
+ 'app/Modulos/Vendas/Rotas/vendas.php',
+ 'app/Modulos/Vendas/Rotas/caixas.php',
+ 'app/Modulos/Vendas/Rotas/formas_pagamento.php',
+ 'app/Modulos/Administracao/Rotas/conta.php',
+ 'app/Modulos/Administracao/Rotas/usuarios.php',
+ 'app/Modulos/Administracao/Visoes/Tabelas.php',
+ 'app/Modulos/Financeiro/Visoes/Cadastros.php',
+ 'app/Modulos/Comercial/Rotas/contratos.php'
+] as $arquivo){
+ $fonte=file_get_contents(dirname(__DIR__).'/'.$arquivo);
+ exigirInterface(str_contains($fonte,'ui-rodape-formulario'),'Rodape compartilhado ausente: '.$arquivo);
+}
+foreach(['.ui-rodape-formulario .ui-acao{','.ui-rodape-formulario .ui-acao.ui-novo{','.ui-rodape-formulario .ui-acao:focus-visible{','.ui-rodape-formulario .ui-acao:disabled{'] as $seletor)
+ exigirInterface(str_contains($css,$seletor),'Estilo compartilhado ausente: '.$seletor);
+exigirInterface(str_contains($contratos,'class="ui-anexo"')&&str_contains($contratos,'O envio é opcional.'),'Anexo contratual opcional ausente');
+$documentos=file_get_contents(dirname(__DIR__).'/app/Modulos/Financeiro/Rotas/documentos.php');
+exigirInterface(str_contains($documentos,'accept=".pdf,.jpg,.jpeg,.png" required')&&str_contains($documentos,'Envio obrigatório.'),'Anexo financeiro obrigatório ausente');
+echo "Regressao estrutural de rodapes e anexos OK\n";
