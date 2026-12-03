@@ -5,6 +5,7 @@ use Fulcrum\Nucleo\BancoDados;
 use Fulcrum\Nucleo\ProtecaoCsrf;
 use Fulcrum\Modulos\Comercial\Servicos\Contratos;
 use Fulcrum\Modulos\Comercial\Servicos\Cobrancas;
+use Fulcrum\Modulos\Comercial\Servicos\ReajusteAntecipado;
 use Fulcrum\Modulos\Financeiro\Servicos\CadastrosBasicos;
 $r->adicionar('GET','/comercial/contratos/catalogo',static function():void{
  header('Content-Type: application/json; charset=UTF-8');
@@ -255,7 +256,11 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  $h.='</details>';
  if($editar&&in_array($v['situacao'],['ATIVO','SUSPENSO'],true)){
  $h.='<p><a class="ui-acao" href="/comercial/contratos?secao=editar&amp;empresa='.$e.'&amp;contrato='.$id.'">Editar contrato</a></p>'; if(($v['modalidade_cobranca']??'RECORRENTE')==='RECORRENTE')$h.='<details><summary>Reajustar mensalidade</summary>'.$form('reajustar',$id).'<label>Competência (dia 01)<input type="date" name="competencia" required></label><label>Novo valor<input type="number" name="valor" min="0.01" step="0.01" required></label><button>Registrar reajuste</button></form></details>';
- else $h.='<p>Reajustes de contratos antecipados exigem revisão do plano financeiro. As parcelas emitidas permanecem preservadas.</p>';
+ elseif($cobrar)$h.='<details><summary>Reajustar parcelas antecipadas</summary>'.$form('prever_reajuste_antecipado',$id)
+ .'<label>Primeira competência (dia 01)<input type="date" name="competencia" required></label>'
+ .'<label>Reajuste (%)<input name="taxa" type="number" min="0.01" max="100" step="0.01" required></label>'
+ .'<label>Motivo<textarea name="motivo" maxlength="250" required></textarea></label>'
+ .'<p>O reajuste inclui parcelas a vencer, em aberto e sem histórico de baixa.</p><button>Conferir reajuste</button></form></details>';
  }
  if($cobrar&&$v['situacao']==='ATIVO'&&$v['modalidade_cobranca']==='RECORRENTE')$h.='<details><summary>Gerar cobrança</summary>'.$form('cobrar',$id).'<label>Competência (dia 01)<input type="date" name="competencia" required></label><button>Gerar cobrança</button></form></details>';
  $s=$db->prepare('SELECT anterior,nova,motivo,criado_em FROM contratos_situacoes WHERE empresa_id=? AND contrato_id=? ORDER BY id DESC LIMIT 50');$s->execute([$e,$id]);
@@ -392,6 +397,25 @@ $r->adicionar('POST','/comercial/contratos',static function():void{
  Contratos::renovar($c,$u,$o,$e,$id,$fim===''?null:$fim,(string)($_POST['motivo']??''),\Fulcrum\Modulos\Comercial\Servicos\Documentos::opcional($_FILES['arquivo']??[],$_POST),$_POST['plano_parcelas']??null);
  }
  elseif($acao==='situacao'&&$id){if(($_POST['confirmar']??'')!=='1')throw new DomainException('Confirme a alteração.');Contratos::situacao($c,$u,$o,$e,$id,(string)($_POST['situacao']??''),(string)($_POST['motivo']??''));}
+ elseif($id&&in_array($acao,['prever_reajuste_antecipado','aplicar_reajuste_antecipado'],true)){
+ $aplicar=$acao==='aplicar_reajuste_antecipado';
+ $competencia=$_POST['competencia']??null;$taxa=$_POST['taxa']??null;$motivo=$_POST['motivo']??null;
+ $chave=$aplicar?($_POST['chave']??''):null;
+ if(!is_string($competencia)||!is_string($taxa)||!is_string($motivo)||($aplicar&&(!is_string($chave)||($_POST['confirmar']??'')!=='1')))throw new DomainException('Confira os dados e confirme o reajuste.');
+ $r=ReajusteAntecipado::executar($c,$u,$o,$e,$id,$competencia,$taxa,$motivo,$chave);
+ if(!$aplicar){
+ $esc=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
+ $voltar='<a href="/comercial/contratos?empresa='.$e.'&amp;contrato='.$id.'">Voltar ao contrato</a>';
+ if(!$r['linhas']){pagina('Prévia do reajuste','<p>Nenhuma parcela elegível com alteração de valor.</p>'.$voltar);return;}
+ $h='<p>Reajuste de '.$esc($r['taxa']).'% a partir de '.$esc($competencia).'. Impacto total de R$ '.$esc($r['impacto']).'.</p><p>Motivo: '.$esc($r['motivo']).'</p>';
+ $h.='<div class="tabela-rolagem ui-listagem"><table><thead><tr><th>Parcela</th><th>Competência</th><th>Vencimento</th><th>Valor atual</th><th>Novo valor</th></tr></thead><tbody>';
+ foreach($r['linhas'] as $l)$h.='<tr><td>'.(int)$l['numero'].'</td><td>'.$esc($l['competencia']).'</td><td>'.$esc($l['vencimento']).'</td><td>R$ '.$esc($l['antes']).'</td><td>R$ '.$esc($l['depois']).'</td></tr>';
+ $h.='</tbody></table></div><form method="post" action="/comercial/contratos">';
+ foreach(['csrf'=>ProtecaoCsrf::token(),'empresa'=>$e,'id'=>$id,'acao'=>'aplicar_reajuste_antecipado','competencia'=>$competencia,'taxa'=>$r['taxa'],'motivo'=>$r['motivo'],'chave'=>$r['chave']] as $k=>$valor)$h.='<input type="hidden" name="'.$k.'" value="'.$esc($valor).'">';
+ $h.='<label><input type="checkbox" name="confirmar" value="1" required> Confirmo os valores apresentados.</label><button>Aplicar reajuste</button></form>';
+ pagina('Prévia do reajuste',$h.$voltar);return;
+ }
+ }
  elseif($acao==='reajustar'&&$id)Contratos::reajustar($c,$u,$o,$e,$id,(string)($_POST['competencia']??''),(string)($_POST['valor']??''));
  elseif($acao==='cobrar'&&$id){$t=Cobrancas::gerar($c,$u,$o,$e,$id,(string)($_POST['competencia']??''));pagina('Resultado da cobrança','<p>'.($t===null?'Nenhuma nova cobrança elegível.':'Título financeiro #'.(int)$t).'</p><a href="/comercial/contratos?empresa='.$e.'">Voltar</a>');return;}
  else throw new DomainException('Operação inválida.');

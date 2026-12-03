@@ -510,6 +510,19 @@ conferir(array_slice($resultado,0,1)===$originais,'Renovação preserva o lança
 conferir(array_column($resultado,'valor')===['80.00','50.01','50.00'],'Renovação cria títulos com divisão exata');
 conferir(array_column($resultado,'data_competencia')===['2099-01-01','2099-02-01','2099-03-01'],'Renovação continua nas competências seguintes');
 $vigencia->execute([$idRenovacao]);conferir($vigencia->fetchColumn()==='2099-03-31','Renovação registra a nova vigência');
+$reajuste=\Fulcrum\Modulos\Comercial\Servicos\ReajusteAntecipado::class;
+$idsReajuste=$db->prepare('SELECT parcela_id FROM contratos_parcelas WHERE empresa_id=1 AND contrato_id=? ORDER BY numero');
+$idsReajuste->execute([$idRenovacao]);[$parcelaHoje,$parcelaParcial]=$idsReajuste->fetchAll(PDO::FETCH_COLUMN);
+$db->prepare('UPDATE parcelas_financeiras SET vencimento=? WHERE empresa_id=1 AND id=?')->execute([date('Y-m-d'),$parcelaHoje]);
+$db->prepare('INSERT INTO baixas_financeiras(empresa_id,parcela_id,conta_id,data_baixa,principal) VALUES(1,?,1,?,10.00)')->execute([$parcelaParcial,date('Y-m-d')]);
+$baixaReajuste=(int)$db->lastInsertId();
+$previa=$reajuste::executar($central,1,1,1,$idRenovacao,'2099-01-01','5','Reajuste CI');
+conferir(array_map('intval',array_column($previa['linhas'],'numero'))===[3]&&$previa['impacto']==='2.50','Reajuste exclui vencimento hoje e baixa parcial');
+$s->execute([$idRenovacao]);conferir(array_column($s->fetchAll(PDO::FETCH_ASSOC),'valor')===['80.00','50.01','50.00'],'Prévia sem alteração');
+$reajuste::executar($central,1,1,1,$idRenovacao,'2099-01-01','5','Reajuste CI',$previa['chave']);
+$nega(fn()=>$reajuste::executar($central,1,1,1,$idRenovacao,'2099-01-01','5','Reajuste CI',$previa['chave']));
+$s->execute([$idRenovacao]);conferir(array_column($s->fetchAll(PDO::FETCH_ASSOC),'valor')===['80.00','50.01','52.50'],'Aplicação única preserva parcelas excluídas');
+$db->prepare('DELETE FROM baixas_financeiras WHERE empresa_id=1 AND id=?')->execute([$baixaReajuste]);
 foreach(['contratos_parcelas','contratos_renovacoes','contratos_valores','contratos'] as $t){
  $q=$db->prepare('DELETE FROM '.$t.' WHERE empresa_id=1 AND '.($t==='contratos'?'id':'contrato_id').'=?');
  $q->execute([$idRenovacao]);
