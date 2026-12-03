@@ -414,7 +414,7 @@ document.querySelectorAll('.contrato-formulario form').forEach(form=>{
    const inicio=new Date(data+'T00:00:00Z');if(!Number.isFinite(inicio.getTime()))throw Error();
    const dividir=plano('modo').value==='DIVIDIR',n=BigInt(q);
    if(dividir&&base<n)throw Error();
-   const chave=[q,intervalo,data,String(base),dividir,plano('forma_pagamento_id').value].join('|');
+   const chave=[q,intervalo,data,String(base),dividir,plano('forma_pagamento_id').value,campo('categoria_id').value,campo('centro_custo_id').value].join('|');
    if(chave===assinatura)return;
    assinatura=chave;corpo.replaceChildren();estado.textContent='';esperado=dividir?base:base*n;
    for(let i=0;i<q;i++){
@@ -425,7 +425,17 @@ document.querySelectorAll('.contrato-formulario form').forEach(form=>{
     const tr=document.createElement('tr');
     const td=document.createElement('td');td.textContent=String(i+1);tr.append(td);
     const adicionar=(nome,tipo,valor)=>{const cel=document.createElement('td'),el=document.createElement('input');el.type=tipo;el.name='parcelas_contrato['+i+']['+nome+']';el.value=valor;el.setAttribute('aria-label',nome+' da parcela '+(i+1));if(tipo==='date'||nome==='valor')el.required=true;if(nome==='valor'){el.dataset.valorParcela='';el.inputMode='decimal';}if(nome==='observacao')el.maxLength=250;cel.append(el);tr.append(cel);};
-    adicionar('vencimento','date',d.toISOString().slice(0,10));adicionar('valor','text',String(v/100n)+'.'+String(v%100n).padStart(2,'0'));adicionar('observacao','text','');
+    adicionar('vencimento','date',d.toISOString().slice(0,10));adicionar('valor','text',String(v/100n)+'.'+String(v%100n).padStart(2,'0'));const selecionar=(nome,origem,obrigatorio)=>{
+     const cel=document.createElement('td'),el=document.createElement('select');
+     el.name='parcelas_contrato['+i+']['+nome+']';el.required=obrigatorio;
+     el.setAttribute('aria-label',nome+' da parcela '+(i+1));
+     for(const opcao of origem.options){if(opcao.value||!obrigatorio){const copia=opcao.cloneNode(true);if(!copia.value)copia.value='0';el.append(copia);}}
+     el.value=origem.value||'0';cel.append(el);tr.append(cel);
+    };
+    selecionar('forma_pagamento_id',plano('forma_pagamento_id'),true);
+    selecionar('categoria_id',campo('categoria_id'),true);
+    selecionar('centro_custo_id',campo('centro_custo_id'),false);
+    adicionar('observacao','text','');
     corpo.append(tr);
    }
    conferir();
