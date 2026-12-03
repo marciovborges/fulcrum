@@ -257,7 +257,7 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  $h.='<p><a class="ui-acao" href="/comercial/contratos?secao=editar&amp;empresa='.$e.'&amp;contrato='.$id.'">Editar contrato</a></p>'; if(($v['modalidade_cobranca']??'RECORRENTE')==='RECORRENTE')$h.='<details><summary>Reajustar mensalidade</summary>'.$form('reajustar',$id).'<label>Competência (dia 01)<input type="date" name="competencia" required></label><label>Novo valor<input type="number" name="valor" min="0.01" step="0.01" required></label><button>Registrar reajuste</button></form></details>';
  else $h.='<p>Reajustes de contratos antecipados exigem revisão do plano financeiro. As parcelas emitidas permanecem preservadas.</p>';
  }
- if($cobrar&&$v['situacao']==='ATIVO')$h.='<details><summary>Gerar cobrança</summary>'.$form('cobrar',$id).'<label>Competência (dia 01)<input type="date" name="competencia" required></label><button>Gerar cobrança</button></form></details>';
+ if($cobrar&&$v['situacao']==='ATIVO'&&$v['modalidade_cobranca']==='RECORRENTE')$h.='<details><summary>Gerar cobrança</summary>'.$form('cobrar',$id).'<label>Competência (dia 01)<input type="date" name="competencia" required></label><button>Gerar cobrança</button></form></details>';
  $s=$db->prepare('SELECT anterior,nova,motivo,criado_em FROM contratos_situacoes WHERE empresa_id=? AND contrato_id=? ORDER BY id DESC LIMIT 50');$s->execute([$e,$id]);
  $h.='<details><summary>Histórico de situações (até 50)</summary>';
  foreach($s->fetchAll(PDO::FETCH_ASSOC) as $x)$h.='<p>'.$esc($x['criado_em']).' — '.$esc($x['anterior']).' → '.$esc($x['nova']).' — '.$esc($x['motivo']).'</p>';
@@ -297,7 +297,23 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  if($editar&&($v['modalidade_cobranca']??'RECORRENTE')==='RECORRENTE'&&$v['termino']!==null&&in_array($v['situacao'],['ATIVO','SUSPENSO'],true)){
  $h.='<details><summary>Renovar contrato</summary>'.$form('renovar',$id).'<label>Novo término (vazio para prazo indeterminado)<input type="date" name="termino_novo"></label><label>Motivo<textarea name="motivo" maxlength="250" required></textarea></label>'.$anexo.'<p>A renovação não reativa contratos suspensos nem altera cobranças emitidas.</p><label><input type="checkbox" name="confirmar" value="1" required> Confirmo a nova vigência.</label><button>Renovar</button></form></details>';
  }
- if($editar&&($v['modalidade_cobranca']??'RECORRENTE')==='ANTECIPADA'&&in_array($v['situacao'],['ATIVO','SUSPENSO'],true))$h.='<p>A renovação antecipada exige um novo plano financeiro e ainda não está disponível.</p>';
+ if($editar&&$cobrar&&$v['modalidade_cobranca']==='ANTECIPADA'&&$v['situacao']==='ATIVO'&&$v['termino']!==null){
+ $q=$db->prepare('SELECT id,nome FROM vendas_formas_pagamento WHERE empresa_id=? AND ativo=1 ORDER BY nome');
+ $q->execute([$e]);
+ $h.='<details><summary>Renovar com novo plano de parcelas</summary>'.$form('renovar',$id);
+ $h.='<input type="hidden" name="plano_parcelas[termino_anterior]" value="'.$esc($v['termino']).'">';
+ $h.='<div class="contrato-grade"><label>Novo término<input type="date" name="termino_novo" required></label>';
+ $h.='<label>Valor a dividir ou repetir<input type="number" name="plano_parcelas[valor]" min="0.01" step="0.01" required></label>';
+ $h.='<label>Distribuição<select name="plano_parcelas[modo]"><option value="DIVIDIR">Dividir valor</option><option value="REPETIR">Repetir valor</option></select></label>';
+ $h.='<label>Quantidade<input type="number" name="plano_parcelas[quantidade]" value="1" min="1" max="120" required></label>';
+ $h.='<label>Primeiro vencimento<input type="date" name="plano_parcelas[primeiro_vencimento]" required></label>';
+ $h.='<label>Intervalo em dias (0 = mensal)<input type="number" name="plano_parcelas[intervalo]" value="0" min="0" max="365" required></label>';
+ $h.='<label>Forma de pagamento<select name="plano_parcelas[forma_pagamento_id]" required><option value="">Selecione</option>';
+ foreach($q->fetchAll(PDO::FETCH_ASSOC) as $f)$h.='<option value="'.(int)$f['id'].'">'.$esc($f['nome']).'</option>';
+ $h.='</select></label></div><p>As novas competências começam no mês seguinte ao término anterior. As parcelas já emitidas são preservadas.</p>';
+ $h.='<label>Motivo<textarea name="motivo" maxlength="250" required></textarea></label>'.$anexo;
+ $h.='<label><input type="checkbox" name="confirmar" value="1" required> Confirmo a renovação e a geração das novas parcelas.</label><button>Renovar e gerar parcelas</button></form></details>';
+ }
  $h.='<details><summary>Documentos e anexos</summary>';
  foreach(\Fulcrum\Modulos\Comercial\Servicos\Documentos::listar($c,$u,$o,$e,$id) as $doc){
  $did=(int)$doc['id'];$h.='<p>'.$esc($doc['nome_original']).' — '.$esc($doc['tipo']).' — '.$esc($doc['descricao']).' — '.($doc['arquivado_em']?'Arquivado':'Ativo').' <a class="acao-icone" data-icone="baixar" title="Baixar documento" aria-label="Baixar documento" href="/comercial/documentos/baixar?empresa='.$e.'&amp;contrato='.$id.'&amp;documento='.$did.'">Baixar</a></p>';
@@ -373,7 +389,7 @@ $r->adicionar('POST','/comercial/contratos',static function():void{
  elseif($acao==='renovar'&&$id){
  if(($_POST['confirmar']??'')!=='1')throw new DomainException('Confirme a renovação.');
  $fim=(string)($_POST['termino_novo']??'');
- Contratos::renovar($c,$u,$o,$e,$id,$fim===''?null:$fim,(string)($_POST['motivo']??''),\Fulcrum\Modulos\Comercial\Servicos\Documentos::opcional($_FILES['arquivo']??[],$_POST));
+ Contratos::renovar($c,$u,$o,$e,$id,$fim===''?null:$fim,(string)($_POST['motivo']??''),\Fulcrum\Modulos\Comercial\Servicos\Documentos::opcional($_FILES['arquivo']??[],$_POST),$_POST['plano_parcelas']??null);
  }
  elseif($acao==='situacao'&&$id){if(($_POST['confirmar']??'')!=='1')throw new DomainException('Confirme a alteração.');Contratos::situacao($c,$u,$o,$e,$id,(string)($_POST['situacao']??''),(string)($_POST['motivo']??''));}
  elseif($acao==='reajustar'&&$id)Contratos::reajustar($c,$u,$o,$e,$id,(string)($_POST['competencia']??''),(string)($_POST['valor']??''));

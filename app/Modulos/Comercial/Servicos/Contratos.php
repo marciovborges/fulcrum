@@ -80,16 +80,7 @@ final class Contratos {
                 }
                 $db->prepare('INSERT INTO contratos_valores(empresa_id,contrato_id,competencia,valor) VALUES(?,?,?,?)')->execute([$empresa,$id,$dados[7],Titulos::decimal($valor)]);
                 if($modalidade==='ANTECIPADA'){
-                    $plano=$d['plano_parcelas']??null;
-                    if($plano!==null){
-                        $q=filter_var($plano['quantidade']??null,FILTER_VALIDATE_INT);
-                        $f=filter_var($plano['forma_pagamento_id']??null,FILTER_VALIDATE_INT);
-                        $modo=$plano['modo']??null;$primeiro=$plano['primeiro_vencimento']??null;
-                        if(!$q||!$f||!is_string($modo)||!is_string($primeiro))throw new DomainException('Plano de parcelas inválido.');
-                        $intervalo=filter_var($plano['intervalo']??0,FILTER_VALIDATE_INT,['options'=>['min_range'=>0,'max_range'=>365]]);
-                        if($intervalo===false)throw new DomainException('Intervalo de vencimentos inválido.');
-                        $parcelas=ParcelamentoContratual::planejar(Titulos::decimal($valor),$q,$modo,$primeiro,$dados[7],$f,$intervalo);
-                    }else throw new DomainException('Informe o plano de parcelas.');
+                    $parcelas=ParcelamentoContratual::configurar(Titulos::decimal($valor),$dados[7],$d['plano_parcelas']);
                     if(array_key_exists('parcelas_contrato',$d))$parcelas=ParcelamentoContratual::personalizar($parcelas,$d['parcelas_contrato']);
                     ParcelamentoContratual::inserirNaTransacao($db,$u,$empresa,$id,$parcelas);
                 }
@@ -140,7 +131,7 @@ final class Contratos {
         }catch(\Throwable $x){if($db->inTransaction())$db->rollBack();throw $x;}
     }
 
-    public static function renovar(PDO $central,int $u,int $org,int $empresa,int $id,?string $fim,string $motivo,?array $anexo=null):void {
+    public static function renovar(PDO $central,int $u,int $org,int $empresa,int $id,?string $fim,string $motivo,?array $anexo=null, mixed $plano=null):void {
         $db=self::contexto($central,$u,$org,$empresa,'comercial.editar');
         $motivo=trim($motivo);
         if($motivo===''||!mb_check_encoding($motivo,'UTF-8')||mb_strlen($motivo)>250)throw new DomainException('Informe o motivo da renovação.');
@@ -150,9 +141,28 @@ final class Contratos {
             $s=$db->prepare('SELECT situacao,termino,modalidade_cobranca FROM contratos WHERE empresa_id=? AND id=? FOR UPDATE');
             $s->execute([$empresa,$id]);$v=$s->fetch(PDO::FETCH_ASSOC);
             if(!$v||!in_array($v['situacao'],['ATIVO','SUSPENSO'],true)||$v['termino']===null)throw new DomainException('Contrato não elegível para renovação.');
-            if($v['modalidade_cobranca']==='ANTECIPADA')throw new DomainException('A renovação antecipada exige um novo plano financeiro. Nenhuma vigência ou parcela foi alterada.');
             if($fim!==null&&($fim<=$v['termino']||$fim<date('Y-m-d')))throw new DomainException('A nova vigência deve superar o término anterior e não estar expirada.');
+            $parcelas = [];
+            if ($v['modalidade_cobranca'] === 'ANTECIPADA') {
+                self::contexto($central, $u, $org, $empresa, 'comercial.cobrar');
+                self::contexto($central, $u, $org, $empresa, 'financeiro.editar');
+                if ($v['situacao'] !== 'ATIVO' || $fim === null || !is_array($plano)) {
+                    throw new DomainException('A renovação antecipada exige contrato ativo, novo término e plano financeiro.');
+                }
+                if (($plano['termino_anterior'] ?? '') !== $v['termino']) {
+                    throw new DomainException('A vigência mudou. Reabra o contrato para conferir o novo período.');
+                }
+                $valor = $plano['valor'] ?? null;
+                if (!is_string($valor)) throw new DomainException('Informe o valor do plano de renovação.');
+                $competencia = CalendarioContratual::data($v['termino'])->modify('first day of next month')->format('Y-m-d');
+                $parcelas = ParcelamentoContratual::configurar($valor, $competencia, $plano);
+            } elseif ($plano !== null) {
+                throw new DomainException('Plano antecipado indisponível para este contrato.');
+            }
             $db->prepare('UPDATE contratos SET termino=? WHERE empresa_id=? AND id=?')->execute([$fim,$empresa,$id]);
+            if ($parcelas) {
+                ParcelamentoContratual::inserirNaTransacao($db, $u, $empresa, $id, $parcelas, $v['termino']);
+            }
             $db->prepare('INSERT INTO contratos_renovacoes(empresa_id,contrato_id,termino_anterior,termino_novo,motivo,usuario_id) VALUES(?,?,?,?,?,?)')->execute([$empresa,$id,$v['termino'],$fim,$motivo,$u]);
             if($anexo!==null)Documentos::inserirNaTransacao($db,$u,$empresa,$id,$anexo);
             Permissoes::auditar($db,$u,'comercial.renovar','empresa='.$empresa.' contrato='.$id.' anterior='.$v['termino'].' novo='.($fim??'indeterminado'));

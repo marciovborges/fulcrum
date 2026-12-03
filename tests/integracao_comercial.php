@@ -486,6 +486,40 @@ foreach(['instalacao'=>1,'000123'=>1,'%'=>1,'_'=>1,'!'=>1,'x%'=>0,'x_'=>0,'sem-c
  conferir((int)$pesquisa->fetchColumn()===$esperado,'Pesquisa literal normalizada: '.$termo);
 }
 $nega(fn()=>$serv::pesquisarParaContrato($central,1,1,2,'000123'));
+$db->exec("INSERT INTO vendas_formas_pagamento(empresa_id,nome,modalidade) VALUES(1,'Renovação CI','BOLETO')");
+$formaRenovacao=(int)$db->lastInsertId();
+$antecipado=$dadosContrato;
+unset($antecipado['itens'],$antecipado['acrescimo_global'],$antecipado['desconto_global']);
+$antecipado=array_replace($antecipado,[
+ 'numero'=>'CI-RENOVACAO','termino'=>'2099-01-31','valor'=>'80.00','modalidade_cobranca'=>'ANTECIPADA',
+ 'plano_parcelas'=>['quantidade'=>1,'modo'=>'DIVIDIR','primeiro_vencimento'=>'2099-01-31','forma_pagamento_id'=>$formaRenovacao],
+]);
+$idRenovacao=$contratos::salvar($central,1,1,1,$antecipado);
+$renovar=['termino_anterior'=>'2099-01-31','valor'=>'100.01','quantidade'=>2,'modo'=>'DIVIDIR',
+ 'primeiro_vencimento'=>'2099-02-28','forma_pagamento_id'=>$formaRenovacao];
+$s=$db->prepare('SELECT cp.numero,p.titulo_id,p.valor,t.data_competencia FROM contratos_parcelas cp JOIN parcelas_financeiras p ON p.id=cp.parcela_id JOIN titulos_financeiros t ON t.id=p.titulo_id WHERE cp.empresa_id=1 AND cp.contrato_id=? ORDER BY cp.numero');
+$s->execute([$idRenovacao]);$originais=$s->fetchAll(PDO::FETCH_ASSOC);
+$nega(fn()=>$contratos::renovar($central,1,1,1,$idRenovacao,'2099-02-28','Fora da vigência',null,$renovar));
+$s->execute([$idRenovacao]);conferir($s->fetchAll(PDO::FETCH_ASSOC)===$originais,'Falha na renovação preserva as parcelas');
+$vigencia=$db->prepare('SELECT termino FROM contratos WHERE empresa_id=1 AND id=?');
+$vigencia->execute([$idRenovacao]);conferir($vigencia->fetchColumn()==='2099-01-31','Falha na renovação reverte a vigência');
+$contratos::renovar($central,1,1,1,$idRenovacao,'2099-03-31','Novo plano',null,$renovar);
+$nega(fn()=>$contratos::renovar($central,1,1,1,$idRenovacao,'2099-05-31','Plano desatualizado',null,$renovar));
+$s->execute([$idRenovacao]);$resultado=$s->fetchAll(PDO::FETCH_ASSOC);
+conferir(array_slice($resultado,0,1)===$originais,'Renovação preserva o lançamento original');
+conferir(array_column($resultado,'valor')===['80.00','50.01','50.00'],'Renovação cria títulos com divisão exata');
+conferir(array_column($resultado,'data_competencia')===['2099-01-01','2099-02-01','2099-03-01'],'Renovação continua nas competências seguintes');
+$vigencia->execute([$idRenovacao]);conferir($vigencia->fetchColumn()==='2099-03-31','Renovação registra a nova vigência');
+foreach(['contratos_parcelas','contratos_renovacoes','contratos_valores','contratos'] as $t){
+ $q=$db->prepare('DELETE FROM '.$t.' WHERE empresa_id=1 AND '.($t==='contratos'?'id':'contrato_id').'=?');
+ $q->execute([$idRenovacao]);
+}
+foreach($resultado as $parcelaRenovacao){
+ $db->prepare('DELETE FROM parcelas_financeiras WHERE empresa_id=1 AND titulo_id=?')->execute([$parcelaRenovacao['titulo_id']]);
+ $db->prepare('DELETE FROM titulos_financeiros WHERE empresa_id=1 AND id=?')->execute([$parcelaRenovacao['titulo_id']]);
+}
+$db->prepare('DELETE FROM vendas_formas_pagamento WHERE empresa_id=1 AND id=?')->execute([$formaRenovacao]);
+echo "Renovação com plano antecipado OK\n";
 $db->exec("DELETE FROM perfis_permissoes WHERE perfil_id=1 AND permissao='comercial.editar'");
 echo "Fluxo contratual com ajustes OK\n";
 

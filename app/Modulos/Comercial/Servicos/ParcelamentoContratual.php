@@ -25,6 +25,18 @@ final class ParcelamentoContratual {
         }
         return $r;
     }
+    public static function configurar(string $valor, string $competencia, array $plano): array {
+        $quantidade = filter_var($plano['quantidade'] ?? null, FILTER_VALIDATE_INT);
+        $forma = filter_var($plano['forma_pagamento_id'] ?? null, FILTER_VALIDATE_INT);
+        $intervalo = filter_var($plano['intervalo'] ?? 0, FILTER_VALIDATE_INT);
+        $modo = $plano['modo'] ?? null;
+        $primeiro = $plano['primeiro_vencimento'] ?? null;
+        if (!$quantidade || !$forma || $intervalo === false || !is_string($modo) || !is_string($primeiro)) {
+            throw new DomainException('Plano de parcelas inválido.');
+        }
+        return self::planejar($valor, $quantidade, $modo, $primeiro, $competencia, $forma, $intervalo);
+    }
+
     // Personalização mantém quantidade, competências e total calculados pelo servidor.
     public static function personalizar(array $plano,array $ajustes):array {
         if(count($plano)!==count($ajustes)||!array_is_list($ajustes))throw new DomainException('Quantidade de parcelas divergente.');
@@ -44,17 +56,23 @@ final class ParcelamentoContratual {
         return $plano;
     }
     // Chamador valida permissões comercial.cobrar e financeiro.editar e controla a transação.
-    public static function inserirNaTransacao(PDO $db,int $u,int $empresa,int $contrato,array $parcelas):void {
+    public static function inserirNaTransacao(PDO $db,int $u,int $empresa,int $contrato,array $parcelas, ?string $terminoAnterior = null):void {
         if(!$db->inTransaction())throw new \LogicException('Transação obrigatória.');
         if(!$parcelas||count($parcelas)>120||!array_is_list($parcelas))throw new DomainException('Quantidade de parcelas inválida.');
         $s=$db->prepare("SELECT * FROM contratos WHERE empresa_id=? AND id=? AND situacao='ATIVO' AND modalidade_cobranca='ANTECIPADA' FOR UPDATE");
         $s->execute([$empresa,$contrato]);$c=$s->fetch(PDO::FETCH_ASSOC);
         if(!$c||$c['termino']===null)throw new DomainException('Parcelamento exige contrato ativo com prazo determinado.');
-        foreach(['contratos_parcelas','contratos_cobrancas'] as $t){
-            $s=$db->prepare("SELECT 1 FROM $t WHERE empresa_id=? AND contrato_id=? LIMIT 1");$s->execute([$empresa,$contrato]);
-            if($s->fetchColumn())throw new DomainException('Contrato já possui cobranças.');
-        }
-        foreach($parcelas as $i=>$p){
+        $s = $db->prepare('SELECT 1 FROM contratos_cobrancas WHERE empresa_id=? AND contrato_id=? LIMIT 1');
+        $s->execute([$empresa, $contrato]);
+        if ($s->fetchColumn()) throw new DomainException('Contrato já possui cobranças recorrentes.');
+        $s = $db->prepare('SELECT COALESCE(MAX(numero),0) FROM contratos_parcelas WHERE empresa_id=? AND contrato_id=?');
+        $s->execute([$empresa, $contrato]);
+        $numero = (int)$s->fetchColumn();
+        if ($numero && $terminoAnterior === null) throw new DomainException('Contrato já possui parcelas.');
+        $primeira = $terminoAnterior === null ? $c['primeira_competencia']
+            : CalendarioContratual::data($terminoAnterior)->modify('first day of next month')->format('Y-m-d');
+        foreach($parcelas as $p){
+            $numero++;
             if(!is_array($p))throw new DomainException('Parcela inválida.');
             $forma=filter_var($p['forma_pagamento_id']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
             $categoria=filter_var($p['categoria_id']??$c['categoria_id'],FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
@@ -66,11 +84,12 @@ final class ParcelamentoContratual {
             $v=$p['valor']??null;$data=$p['vencimento']??null;$competencia=$p['competencia']??null;
             if(!is_string($v)||!is_string($data)||!is_string($competencia))throw new DomainException('Valor ou data inválidos.');
             CalendarioContratual::data($data);
-            if(CalendarioContratual::data($competencia)->format('d')!=='01'||$competencia<$c['primeira_competencia']||substr($competencia,0,7)>substr($c['termino'],0,7))throw new DomainException('Competência fora da vigência.');
-            $id=Titulos::inserirNaTransacao($db,$u,$empresa,['natureza'=>'RECEITA','descricao'=>mb_substr('Contrato '.$c['numero'].' - parcela '.($i+1).'/'.count($parcelas).' - '.$c['descricao'],0,250),'pessoa_id'=>$c['pessoa_id'],'categoria_id'=>$categoria,'centro_custo_id'=>$centro,'valor'=>$v,'data_emissao'=>date('Y-m-d'),'data_competencia'=>$competencia,'observacoes'=>$obs],[['valor'=>$v,'vencimento'=>$data]]);
+            if(CalendarioContratual::data($competencia)->format('d')!=='01'||$competencia<max($primeira,$c['primeira_competencia'])||substr($competencia,0,7)>substr($c['termino'],0,7))throw new DomainException('Competência fora da vigência.');
+            $rotulo = $terminoAnterior === null ? $numero.'/'.count($parcelas) : (string)$numero;
+            $id=Titulos::inserirNaTransacao($db,$u,$empresa,['natureza'=>'RECEITA','descricao'=>mb_substr('Contrato '.$c['numero'].' - parcela '.$rotulo.' - '.$c['descricao'],0,250),'pessoa_id'=>$c['pessoa_id'],'categoria_id'=>$categoria,'centro_custo_id'=>$centro,'valor'=>$v,'data_emissao'=>date('Y-m-d'),'data_competencia'=>$competencia,'observacoes'=>$obs],[['valor'=>$v,'vencimento'=>$data]]);
             $s=$db->prepare('SELECT id FROM parcelas_financeiras WHERE empresa_id=? AND titulo_id=? AND numero=1');$s->execute([$empresa,$id]);$pid=$s->fetchColumn();
             if(!$pid)throw new \LogicException('Parcela financeira não localizada.');
-            $db->prepare('INSERT INTO contratos_parcelas(empresa_id,contrato_id,numero,parcela_id,forma_pagamento_id,observacao) VALUES(?,?,?,?,?,?)')->execute([$empresa,$contrato,$i+1,$pid,$forma,$obs===''?null:$obs]);
+            $db->prepare('INSERT INTO contratos_parcelas(empresa_id,contrato_id,numero,parcela_id,forma_pagamento_id,observacao) VALUES(?,?,?,?,?,?)')->execute([$empresa,$contrato,$numero,$pid,$forma,$obs===''?null:$obs]);
         }
         Permissoes::auditar($db,$u,'comercial.parcelamento','empresa='.$empresa.' contrato='.$contrato.' parcelas='.count($parcelas));
     }
