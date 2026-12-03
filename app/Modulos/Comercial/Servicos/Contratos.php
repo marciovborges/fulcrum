@@ -147,9 +147,10 @@ final class Contratos {
         if($fim!==null)CalendarioContratual::data($fim);
         $db->beginTransaction();
         try{
-            $s=$db->prepare('SELECT situacao,termino FROM contratos WHERE empresa_id=? AND id=? FOR UPDATE');
+            $s=$db->prepare('SELECT situacao,termino,modalidade_cobranca FROM contratos WHERE empresa_id=? AND id=? FOR UPDATE');
             $s->execute([$empresa,$id]);$v=$s->fetch(PDO::FETCH_ASSOC);
             if(!$v||!in_array($v['situacao'],['ATIVO','SUSPENSO'],true)||$v['termino']===null)throw new DomainException('Contrato não elegível para renovação.');
+            if($v['modalidade_cobranca']==='ANTECIPADA')throw new DomainException('A renovação antecipada exige um novo plano financeiro. Nenhuma vigência ou parcela foi alterada.');
             if($fim!==null&&($fim<=$v['termino']||$fim<date('Y-m-d')))throw new DomainException('A nova vigência deve superar o término anterior e não estar expirada.');
             $db->prepare('UPDATE contratos SET termino=? WHERE empresa_id=? AND id=?')->execute([$fim,$empresa,$id]);
             $db->prepare('INSERT INTO contratos_renovacoes(empresa_id,contrato_id,termino_anterior,termino_novo,motivo,usuario_id) VALUES(?,?,?,?,?,?)')->execute([$empresa,$id,$v['termino'],$fim,$motivo,$u]);
