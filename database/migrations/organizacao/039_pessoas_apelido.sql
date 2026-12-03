@@ -1,0 +1,1 @@
+ALTER TABLE pessoas ADD COLUMN apelido VARCHAR(120) NULL;
