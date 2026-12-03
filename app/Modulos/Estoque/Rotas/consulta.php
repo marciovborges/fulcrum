@@ -64,7 +64,7 @@ $r->adicionar('GET','/estoque/consulta',static function():void{
  foreach($cols as $v)$h.='<th>'.$e($v).'</th>';
  $h.='<th>Empresa</th><th>Situação</th><th>Ações</th></tr></thead><tbody>';
  $pagina=array_slice($rows,0,50);
- foreach($pagina as $l){$eid=(int)$l['empresa_id'];$h.='<tr><td>'.(int)$l['id'].'</td>';foreach($cols as $k=>$v)$h.='<td>'.$e($k==='comercializavel_pdv'?(!empty($l[$k])?'Sim':'Não'):($l[$k]??'—')).'</td>';$h.='<td>'.$e($nomes[$eid]).'</td><td>'.($l['ativo']?'Ativo':'Inativo').'</td><td><a href="'.$base.'&amp;empresa='.$eid.'&amp;'.($sec==='posicao'?'historico':'editar').'='.(int)$l['id'].'">Detalhes</a></td></tr>';}
+ foreach($pagina as $l){$eid=(int)$l['empresa_id'];$h.='<tr><td>'.(int)$l['id'].'</td>';foreach($cols as $k=>$v)$h.='<td>'.$e($k==='comercializavel_pdv'?(!empty($l[$k])?'Sim':'Não'):($l[$k]??'—')).'</td>';$h.='<td>'.$e($nomes[$eid]).'</td><td>'.($l['ativo']?'Ativo':'Inativo').'</td><td>'.($sec!=='posicao'&&in_array($eid,array_map('intval',array_column($empEd,'id')),true)?'<a class="acao-icone" data-icone="editar" title="Editar" aria-label="Editar" href="'.$base.'&amp;empresa='.$eid.'&amp;editar='.(int)$l['id'].'">Editar</a>':'<a href="'.$base.'&amp;empresa='.$eid.'&amp;'.($sec==='posicao'?'historico':'editar').'='.(int)$l['id'].'">Detalhes</a>').'</td></tr>';}
  if(!$pagina)$h.='<tr><td colspan="'.(count($cols)+4).'">Nenhum registro encontrado.</td></tr>';
  $h.='</tbody></table></div><p class="ui-listagem-info">'.count($pagina).' registros nesta página.</p>';
  if(count($rows)>50){$ultimo=end($pagina);$h.='<a href="'.$base.'&amp;'.$e(http_build_query(['empresa'=>$empresaFiltro,'apos'=>$ultimo['id'],'cursor_empresa'=>$ultimo['empresa_id'],'busca'=>$busca,'filtro'=>$filtro,'_ui_filtro'=>$_GET['_ui_filtro']??''])).'">Próxima página</a>';}
@@ -296,7 +296,7 @@ $r->adicionar('GET','/estoque/consulta',static function():void{
  }
  }
  $h.='<div class="tabela-rolagem ui-listagem"><table><thead><tr>';foreach($campos as $k=>$rotulo)$h.='<th>'.$e($k==='ativo'?'Situação':$rotulo).'</th>';if($editar)$h.='<th>Ações</th>';$h.='</tr></thead><tbody>';
- foreach($linhas as $l){$h.='<tr>';foreach($campos as $k=>$rotulo){$v=$l[$k]??'—';if($k==='ativo')$v=(int)$v?'Ativo':'Inativo';elseif($k==='comercializavel_pdv')$v=(int)$v?'Sim':'Não';$h.='<td>'.$e($v).'</td>';}if($editar)$h.='<td><a href="/estoque/consulta?secao='.$e($sec).'&amp;empresa='.$id.'&amp;editar='.(int)$l['id'].'">Editar</a></td>';$h.='</tr>';}
+ foreach($linhas as $l){$h.='<tr>';foreach($campos as $k=>$rotulo){$v=$l[$k]??'—';if($k==='ativo')$v=(int)$v?'Ativo':'Inativo';elseif($k==='comercializavel_pdv')$v=(int)$v?'Sim':'Não';$h.='<td>'.$e($v).'</td>';}if($editar)$h.='<td><a class="acao-icone" data-icone="editar" title="Editar" aria-label="Editar" href="/estoque/consulta?secao='.$e($sec).'&amp;empresa='.$id.'&amp;editar='.(int)$l['id'].'">Editar</a></td>';$h.='</tr>';}
  if(!$linhas)$h.='<tr><td colspan="'.(count($campos)+($editar?1:0)).'">Nenhum registro encontrado.</td></tr>';
  $h.='</tbody></table></div><p class="ui-listagem-info">'.count($linhas).' registros nesta página.</p>';
  if(count($linhas)===200)$h.='<a href="/estoque/consulta?'.$e(http_build_query(['secao'=>$sec,'empresa'=>$id,'filtro'=>$filtro,'busca'=>$busca,'apos'=>(int)end($linhas)['id']])).'">Próxima página</a>';
