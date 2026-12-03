@@ -34,7 +34,7 @@ $r->adicionar('GET','/vendas',static function():void{
  if(count($ids)===1)$h.='<a class="ui-acao ui-novo" href="/vendas?novo=1&amp;empresa='.$ids[0].'">+ Nova venda</a>';
  else $h.='<button type="button" class="ui-acao ui-novo" data-ui-painel aria-controls="vendas-empresa-nova" aria-expanded="false">+ Nova venda</button>';
  }
- $h.='<button type="button" class="ui-acao" data-ui-painel aria-controls="vendas-filtro" aria-expanded="false">Filtrar</button><a class="ui-acao" href="'.$base.'">Limpar filtros</a></div>';
+ $h.='<button type="button" class="ui-acao" data-ui-painel aria-controls="vendas-filtro" aria-expanded="false">Filtrar</button></div>';
  if(count($ids)>1&&in_array($secao,['consulta','rascunhos'],true)){
  $h.='<section id="vendas-empresa-nova" class="ui-painel"><form method="get"><input type="hidden" name="novo" value="1"><label>Empresa responsável<select name="empresa" required><option value="">Selecione</option>';
  foreach($nomes as $id=>$nome)$h.='<option value="'.(int)$id.'">'.$esc($nome).'</option>';
@@ -43,7 +43,7 @@ $r->adicionar('GET','/vendas',static function():void{
  if(isset($_SESSION['mensagem_vendas'])){$h.='<p role="status">'.$esc($_SESSION['mensagem_vendas']).'</p>';unset($_SESSION['mensagem_vendas']);}
  $h.='<section id="vendas-filtro" class="ui-painel ui-filtros"><form method="get"><input type="hidden" name="secao" value="'.$secao.'">';
  if(count($ids)>1){$h.='<label>Empresa<select name="empresa"><option value="todas">Todas as autorizadas</option>';foreach($nomes as $id=>$nome)$h.='<option value="'.(int)$id.'"'.((string)$id===(string)$empresa?' selected':'').'>'.$esc($nome).'</option>';$h.='</select></label>';}
- $h.='<label>Pesquisar<input name="busca" maxlength="180" value="'.$esc($busca).'"></label><button>Aplicar filtros</button></form></section>';
+ $h.='<label>Pesquisar<input name="busca" maxlength="180" value="'.$esc($busca).'"></label><div class="ui-acoes ui-rodape-formulario"><a class="ui-acao" href="'.$base.'">Limpar filtros</a><button class="ui-acao">Aplicar filtros</button></div></form></section>';
  $sql='SELECT v.id,v.empresa_id,v.situacao,p.nome AS cliente FROM vendas v LEFT JOIN pessoas p ON p.id=v.pessoa_id AND p.empresa_id=v.empresa_id WHERE v.empresa_id IN ('.implode(',',array_fill(0,count($selecionadas),'?')).') AND v.situacao IN ('.implode(',',array_fill(0,count($situacoes),'?')).')';
  $args=array_merge($selecionadas,$situacoes);
  if($busca!==''){$sql.=' AND (CONVERT(p.nome USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE CONCAT(CHAR(37),REPLACE(REPLACE(REPLACE(CONVERT(? USING utf8mb4),CHAR(33),CHAR(33,33)),CHAR(37),CHAR(33,37)),CHAR(95),CHAR(33,95)),CHAR(37)) COLLATE utf8mb4_unicode_ci ESCAPE CHAR(33) OR CAST(v.id AS CHAR)=?)';array_push($args,$busca,$busca);}
@@ -74,7 +74,7 @@ $r->adicionar('GET','/vendas',static function():void{
  if(!$v&&$modoPdv){
  $h.='<h3>Fulcrum PDV</h3>'.$form('criar_pdv').'<input type="hidden" name="chave" value="'.bin2hex(random_bytes(32)).'"><button>Nova venda PDV sem identificação</button></form><p><a href="/vendas?empresa='.$e.'">Consultar vendas e configurações</a></p>';
  }elseif(!$v){
- $h.='<div class="ui-cadastro"><div class="ui-acoes">'.($secao==='consulta'?'<button type="button" class="ui-acao ui-novo" data-ui-painel aria-controls="venda-nova" aria-expanded="false">+ Nova venda</button>':'').'<button type="button" class="ui-acao" data-ui-painel aria-controls="vendas-filtro" aria-expanded="false">Filtrar</button><button type="button" class="ui-acao" data-ui-limpar aria-controls="vendas-busca">Limpar filtros</button></div>';
+ $h.='<div class="ui-cadastro"><div class="ui-acoes">'.($secao==='consulta'?'<button type="button" class="ui-acao ui-novo" data-ui-painel aria-controls="venda-nova" aria-expanded="false">+ Nova venda</button>':'').'<button type="button" class="ui-acao" data-ui-painel aria-controls="vendas-filtro" aria-expanded="false">Filtrar</button></div>';
  if($secao==='consulta'){
  $h.='<section id="venda-nova" class="ui-painel" data-ui-aberto="'.((isset($_GET['cliente_busca'])||isset($_GET['novo']))?'true':'false').'">';
  $buscaCliente=$_GET['cliente_busca']??'';if(!is_string($buscaCliente)||mb_strlen($buscaCliente)>180)throw new DomainException('Pesquisa inválida.');
@@ -89,7 +89,7 @@ $r->adicionar('GET','/vendas',static function():void{
  }
  }
  $situacoes=match($secao){'realizadas'=>['FINALIZADA'],'rascunhos'=>['RASCUNHO'],'canceladas'=>['CANCELADA'],default=>['RASCUNHO','FINALIZADA','CANCELADA']};
- $h.='<section id="vendas-filtro" class="ui-painel ui-filtros"><label>Pesquisar nesta listagem<input id="vendas-busca" type="search" data-ui-busca aria-controls="vendas-lista"></label></section><div id="vendas-lista" class="ui-listagem"><table><thead><tr><th>Venda</th><th>Cliente</th><th>Situação</th><th>Ações</th></tr></thead><tbody>';
+ $h.='<section id="vendas-filtro" class="ui-painel ui-filtros"><label>Pesquisar nesta listagem<input id="vendas-busca" type="search" data-ui-busca aria-controls="vendas-lista"></label><div class="ui-acoes ui-rodape-formulario"><button type="button" class="ui-acao" data-ui-limpar aria-controls="vendas-busca">Limpar filtros</button></div></section><div id="vendas-lista" class="ui-listagem"><table><thead><tr><th>Venda</th><th>Cliente</th><th>Situação</th><th>Ações</th></tr></thead><tbody>';
  foreach($situacoes as $situacao)foreach(Rascunhos::listar($c,$u,$o,$e,$situacao) as $x)$h.='<tr><td>'.(int)$x['id'].'</td><td>'.$esc($x['cliente']??'Sem cliente').'</td><td>'.$esc($situacao).'</td><td><a href="/vendas?empresa='.$e.'&amp;secao='.$esc($secao).'&amp;venda='.(int)$x['id'].'">Consultar</a></td></tr>';
  $h.='</tbody></table></div></div>';
  }else{
