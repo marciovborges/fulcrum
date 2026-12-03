@@ -398,10 +398,14 @@ document.querySelectorAll('.contrato-formulario form').forEach(form=>{
  const plano=n=>campo('plano_parcelas['+n+']');
  const corpo=painel.querySelector('[data-linhas-parcelas]'),estado=painel.querySelector('[data-estado-parcelas]'),total=painel.querySelector('[data-total-parcelas]');
  const moeda=v=>'R$ '+(v/100n).toLocaleString('pt-BR')+','+String(v%100n).padStart(2,'0');
+ let assinatura='';
+ const conferir=()=>{
+  let soma=0n;try{for(const el of corpo.querySelectorAll('[data-valor-parcela]')){if(!/^\d{1,13}(?:\.\d{1,2})?$/.test(el.value))throw Error();const [a,b='']=el.value.split('.');const v=BigInt(a)*100n+BigInt(b.padEnd(2,'0'));if(v<=0n)throw Error();soma+=v;}total.textContent=moeda(soma);estado.textContent=soma===esperado?'':'O total deve permanecer '+moeda(esperado);return soma===esperado;}catch(e){estado.textContent='Confira os valores das parcelas.';return false;}
+ };
+ let esperado=0n;
  const atualizar=()=>{
   painel.hidden=campo('modalidade_cobranca').value!=='ANTECIPADA';
-  corpo.replaceChildren();total.textContent='';estado.textContent='';
-  if(painel.hidden)return;
+  if(painel.hidden){corpo.replaceChildren();assinatura='';return;}
   try{
    const q=Number(plano('quantidade').value),intervalo=Number(plano('intervalo').value);
    const data=plano('primeiro_vencimento').value;
@@ -410,17 +414,22 @@ document.querySelectorAll('.contrato-formulario form').forEach(form=>{
    const inicio=new Date(data+'T00:00:00Z');if(!Number.isFinite(inicio.getTime()))throw Error();
    const dividir=plano('modo').value==='DIVIDIR',n=BigInt(q);
    if(dividir&&base<n)throw Error();
+   const chave=[q,intervalo,data,String(base),dividir,plano('forma_pagamento_id').value].join('|');
+   if(chave===assinatura)return;
+   assinatura=chave;corpo.replaceChildren();estado.textContent='';esperado=dividir?base:base*n;
    for(let i=0;i<q;i++){
     const d=new Date(inicio);
     if(intervalo)d.setUTCDate(d.getUTCDate()+i*intervalo);
     else {d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+i);const fim=new Date(d);fim.setUTCMonth(fim.getUTCMonth()+1,0);d.setUTCDate(Math.min(inicio.getUTCDate(),fim.getUTCDate()));}
     const v=dividir?base/n+(BigInt(i)<base%n?1n:0n):base;
     const tr=document.createElement('tr');
-    for(const texto of [String(i+1),d.toLocaleDateString('pt-BR',{timeZone:'UTC'}),moeda(v)]){const td=document.createElement('td');td.textContent=texto;tr.append(td);}
+    const td=document.createElement('td');td.textContent=String(i+1);tr.append(td);
+    const adicionar=(nome,tipo,valor)=>{const cel=document.createElement('td'),el=document.createElement('input');el.type=tipo;el.name='parcelas_contrato['+i+']['+nome+']';el.value=valor;el.setAttribute('aria-label',nome+' da parcela '+(i+1));if(tipo==='date'||nome==='valor')el.required=true;if(nome==='valor'){el.dataset.valorParcela='';el.inputMode='decimal';}if(nome==='observacao')el.maxLength=250;cel.append(el);tr.append(cel);};
+    adicionar('vencimento','date',d.toISOString().slice(0,10));adicionar('valor','text',String(v/100n)+'.'+String(v%100n).padStart(2,'0'));adicionar('observacao','text','');
     corpo.append(tr);
    }
-   total.textContent=moeda(dividir?base:base*n);
-  }catch(e){corpo.replaceChildren();estado.textContent='Informe valores, quantidade e primeiro vencimento válidos.';}
+   conferir();
+  }catch(e){assinatura='';corpo.replaceChildren();total.textContent='';estado.textContent='Informe valores, quantidade e primeiro vencimento válidos.';}
  };
- form.addEventListener('input',atualizar);form.addEventListener('change',atualizar);form.addEventListener('click',e=>{if(e.target.closest('[data-contrato-remover],[data-contrato-adicionar]'))atualizar();});atualizar();
+ form.addEventListener('input',e=>{if(corpo.contains(e.target))conferir();else atualizar();});form.addEventListener('change',e=>{if(corpo.contains(e.target))conferir();else atualizar();});form.addEventListener('submit',e=>{if(!painel.hidden&&(!corpo.children.length||!conferir()))e.preventDefault();});form.addEventListener('click',e=>{if(e.target.closest('[data-contrato-remover],[data-contrato-adicionar]'))atualizar();});atualizar();
 });
