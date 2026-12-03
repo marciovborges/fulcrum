@@ -20,7 +20,7 @@ final class Cadastros {
     private static function documento(?string $valor):string{
         $v=trim($valor??'');
         if(preg_match('/^\d{11}$/D',$v))return substr($v,0,3).'.'.substr($v,3,3).'.'.substr($v,6,3).'-'.substr($v,9);
-        if(preg_match('/^\d{14}$/D',$v))return substr($v,0,2).'.'.substr($v,2,3).'.'.substr($v,5,3).'/'.substr($v,8,4).'-'.substr($v,12);
+        if(preg_match('/^[A-Z0-9]{12}[0-9]{2}$/D',$v))return substr($v,0,2).'.'.substr($v,2,3).'.'.substr($v,5,3).'/'.substr($v,8,4).'-'.substr($v,12);
         return $v===''?'—':$v;
     }
     private static function oculto(string $n,$v):string{return '<input type="hidden" name="'.self::e($n).'" value="'.self::e($v).'">';}
