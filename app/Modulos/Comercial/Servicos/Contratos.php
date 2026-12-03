@@ -33,7 +33,7 @@ final class Contratos {
         if($id===null&&$modalidade==='ANTECIPADA'){
             self::contexto($central,$u,$org,$empresa,'comercial.cobrar');
             self::contexto($central,$u,$org,$empresa,'financeiro.editar');
-            if(!is_array($d['parcelas_contrato']??null)||!$d['parcelas_contrato'])throw new DomainException('Informe as parcelas.');
+            if(!is_array($d['parcelas_contrato']??null)&&!is_array($d['plano_parcelas']??null))throw new DomainException('Informe as parcelas.');
         }elseif(array_key_exists('parcelas_contrato',$d))throw new DomainException('Parcelas exigem modalidade antecipada.');
         $db->beginTransaction();
         try{
@@ -74,7 +74,17 @@ final class Contratos {
                     $db->prepare('UPDATE contratos SET acrescimo_original=?,desconto_original=?,acrescimo_percentual_original=?,desconto_percentual_original=? WHERE empresa_id=? AND id=?')->execute([$acrescimo,$desconto,$taxaA,$taxaD,$empresa,$id]);
                 }
                 $db->prepare('INSERT INTO contratos_valores(empresa_id,contrato_id,competencia,valor) VALUES(?,?,?,?)')->execute([$empresa,$id,$dados[7],Titulos::decimal($valor)]);
-                if($modalidade==='ANTECIPADA')ParcelamentoContratual::inserirNaTransacao($db,$u,$empresa,$id,$d['parcelas_contrato']);
+                if($modalidade==='ANTECIPADA'){
+                    $plano=$d['plano_parcelas']??null;
+                    if($plano!==null){
+                        $q=filter_var($plano['quantidade']??null,FILTER_VALIDATE_INT);
+                        $f=filter_var($plano['forma_pagamento_id']??null,FILTER_VALIDATE_INT);
+                        $modo=$plano['modo']??null;$primeiro=$plano['primeiro_vencimento']??null;
+                        if(!$q||!$f||!is_string($modo)||!is_string($primeiro))throw new DomainException('Plano de parcelas inválido.');
+                        $parcelas=ParcelamentoContratual::planejar(Titulos::decimal($valor),$q,$modo,$primeiro,$dados[7],$f);
+                    }else throw new DomainException('Informe o plano de parcelas.');
+                    ParcelamentoContratual::inserirNaTransacao($db,$u,$empresa,$id,$parcelas);
+                }
             }else{
                 if($anterior['primeira_competencia']!==$dados[7])throw new DomainException('Primeira competência é imutável após cadastro.');
                 $db->prepare('UPDATE contratos SET pessoa_id=?,categoria_id=?,centro_custo_id=?,numero=?,descricao=?,inicio=?,termino=?,primeira_competencia=?,dia_geracao=?,dia_vencimento=?,mes_cobranca=?,proporcional=? WHERE empresa_id=? AND id=?')->execute([...$dados,$empresa,$id]);
