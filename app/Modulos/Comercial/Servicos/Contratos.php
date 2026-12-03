@@ -33,7 +33,7 @@ final class Contratos {
         if($id===null&&$modalidade==='ANTECIPADA'){
             self::contexto($central,$u,$org,$empresa,'comercial.cobrar');
             self::contexto($central,$u,$org,$empresa,'financeiro.editar');
-            if(!is_array($d['parcelas_contrato']??null)&&!is_array($d['plano_parcelas']??null))throw new DomainException('Informe as parcelas.');
+            if(!is_array($d['plano_parcelas']??null)||array_key_exists('parcelas_contrato',$d))throw new DomainException('Informe as parcelas.');
         }elseif(array_key_exists('parcelas_contrato',$d))throw new DomainException('Parcelas exigem modalidade antecipada.');
         $db->beginTransaction();
         try{
@@ -41,6 +41,11 @@ final class Contratos {
             if($id!==null){
                 $s=$db->prepare('SELECT * FROM contratos WHERE empresa_id=? AND id=? FOR UPDATE');$s->execute([$empresa,$id]);$anterior=$s->fetch(PDO::FETCH_ASSOC);
                 if(!$anterior||in_array($anterior['situacao'],['CANCELADO','ENCERRADO'],true))throw new DomainException('Contrato indisponível.');
+                if($anterior['modalidade_cobranca']==='ANTECIPADA'){
+                    $s=$db->prepare('SELECT 1 FROM contratos_parcelas WHERE empresa_id=? AND contrato_id=? LIMIT 1');
+                    $s->execute([$empresa,$id]);
+                    if($s->fetchColumn()&&((int)$anterior['pessoa_id']!==$dados[0]||(int)$anterior['categoria_id']!==$dados[1]||(int)$anterior['centro_custo_id']!==(int)$dados[2]||$anterior['inicio']!==$dados[5]||$anterior['primeira_competencia']!==$dados[7]))throw new DomainException('Alteração exige revisão das parcelas financeiras vinculadas.');
+                }
                 if($anterior['termino']!==$dados[6])throw new DomainException('Use a renovação para alterar o término contratual.');
                 $s=$db->prepare('SELECT MAX(competencia) FROM contratos_cobrancas WHERE empresa_id=? AND contrato_id=?');$s->execute([$empresa,$id]);$ultima=$s->fetchColumn();
                 if($ultima!==null&&$ultima!==false&&((int)$anterior['pessoa_id']!==$dados[0]||$anterior['inicio']!==$dados[5]||$anterior['primeira_competencia']!==$dados[7]||($dados[6]!==null&&substr($dados[6],0,7)<substr($ultima,0,7))))throw new DomainException('Alteração incompatível com cobranças existentes.');
