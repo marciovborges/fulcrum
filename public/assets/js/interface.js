@@ -439,11 +439,19 @@ document.querySelectorAll('.contrato-formulario form').forEach(form=>{
     selecionar('categoria_id',campo('categoria_id'),true);
     selecionar('centro_custo_id',campo('centro_custo_id'),false);
     adicionar('observacao','text','');
+    const acao=document.createElement('td'),remover=document.createElement('button');remover.type='button';remover.hidden=i!==q-1;remover.textContent='Remover última';remover.setAttribute('aria-label','Remover parcela '+(i+1));remover.addEventListener('click',()=>alterarQuantidade(-1));acao.append(remover);tr.append(acao);
     corpo.append(tr);
    }
    conferir();
   }catch(e){if(personalizado){estado.textContent='Plano inválido. Corrija os parâmetros antes de restaurar.';return;}assinatura='';corpo.replaceChildren();total.textContent='';estado.textContent='Informe valores, quantidade e primeiro vencimento válidos.';}
  };
+ const alterarQuantidade=delta=>{
+  const q=Number(plano('quantidade').value)+delta;
+  if(!Number.isInteger(q)||q<1||q>120)return;
+  if(personalizado&&!window.confirm('Alterar a quantidade recria as parcelas e descarta personalizações. Continuar?'))return;
+  personalizado=false;assinatura='';plano('quantidade').value=String(q);atualizar();
+ };
+ painel.querySelector('[data-adicionar-parcela]').addEventListener('click',()=>alterarQuantidade(1));
  form.addEventListener('input',e=>{if(corpo.contains(e.target)){personalizado=true;conferir();}else atualizar();});form.addEventListener('change',e=>{if(corpo.contains(e.target)){personalizado=true;conferir();}else atualizar();});restaurar.addEventListener('click',()=>{if(personalizado&&!window.confirm('Descartar as personalizações das parcelas?'))return;personalizado=false;assinatura='';atualizar();});
  form.addEventListener('submit',e=>{
   const antecipada=campo('modalidade_cobranca').value==='ANTECIPADA';
