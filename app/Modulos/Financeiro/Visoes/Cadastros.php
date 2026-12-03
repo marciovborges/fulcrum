@@ -22,7 +22,7 @@ final class Cadastros {
             if($editaveis)$html.='<button type="button" class="ui-acao ui-novo" data-ui-painel aria-controls="'.$baseUi.'-novo" aria-expanded="false">+ Novo registro</button>';
             $html.='<button type="button" class="ui-acao" data-ui-painel aria-controls="'.$baseUi.'-filtro" aria-expanded="false">Filtrar</button><a class="ui-acao" href="/cadastros?tipo='.self::e($tipo).'">Limpar filtros</a></div>';
             if($editaveis)$html.='<section id="'.$baseUi.'-novo" class="ui-painel"><h3>Novo registro</h3>'.self::formulario($tipo,$campos,$editaveis,[]).'<button type="button" class="ui-acao" data-ui-fechar>Cancelar</button></section>';
-            $html.='<section id="'.$baseUi.'-filtro" class="ui-painel ui-filtros"><form method="get" action="/cadastros">'.self::oculto('tipo',$tipo).'<label>'.($tipo==='pessoas'?'Nome, nome fantasia ou CPF/CNPJ':'Nome').'<input type="search" name="busca" maxlength="180" value="'.self::e($filtros['busca']??'').'"></label>';
+            $html.='<section id="'.$baseUi.'-filtro" class="ui-painel ui-filtros"><form method="get" action="/cadastros">'.self::oculto('tipo',$tipo).'<label>'.($tipo==='pessoas'?'Nome, apelido, nome fantasia ou CPF/CNPJ':'Nome').'<input type="search" name="busca" maxlength="180" value="'.self::e($filtros['busca']??'').'"></label>';
             if(count($empresas)>1){
                 $html.='<label>Empresa<select name="empresa"><option value="">Todas</option>';
                 foreach($empresas as $e)$html.='<option value="'.(int)$e['id'].'"'.((string)$e['id']===($filtros['empresa']??'')?' selected':'').'>'.self::e($e['nome']).'</option>';
@@ -35,7 +35,7 @@ final class Cadastros {
             if($p){$inicio=$p['total']?($p['pagina']-1)*$p['limite']+1:0;$fim=$inicio?($inicio+count($listas[$tipo])-1):0;$html.='<p class="ui-listagem-info">Exibindo '.$inicio.'–'.$fim.' de '.$p['total'].' registros</p>';}
             $html.='<div id="'.$baseUi.'-lista" class="tabela-rolagem ui-listagem"><table><thead><tr><th>Empresa</th><th>Nome</th>'.($tipo==='pessoas'?'<th>CPF/CNPJ</th><th>Funcionário</th>':'').'<th>Situação</th><th>Ações</th></tr></thead><tbody>';
             foreach($listas[$tipo]??[] as $r){
-                $html.='<tr><td>'.self::e($nomes[$r['empresa_id']]??'').'</td><td>'.self::e($r['nome']).'</td>'.($tipo==='pessoas'?'<td>'.self::e(self::documento($r['documento']??'')).'</td><td>'.(!empty($r['funcionario'])?'Funcionário':'Não').'</td>':'').'<td>'.($r[$estado]?'Ativo':'Inativo').'</td><td>';
+                $html.='<tr><td>'.self::e($nomes[$r['empresa_id']]??'').'</td><td>'.self::e($r['nome']).($tipo==='pessoas'&&trim((string)($r['apelido']??''))!==''?'<br><small><em>('.self::e($r['apelido']).')</em></small>':'').'</td>'.($tipo==='pessoas'?'<td>'.self::e(self::documento($r['documento']??'')).'</td><td>'.(!empty($r['funcionario'])?'Funcionário':'Não').'</td>':'').'<td>'.($r[$estado]?'Ativo':'Inativo').'</td><td>';
                 if(in_array((int)$r['empresa_id'],$ed,true)){
                     $base='cad-'.$tipo.'-'.(int)$r['empresa_id'].'-'.(int)$r['id'];
                     $rotulo=$r[$estado]?'Inativar':'Reativar';
@@ -61,10 +61,10 @@ final class Cadastros {
         elseif(count($empresas)===1)$h.=self::oculto('empresa_id',$empresas[0]['id']);
         else{$h.='<label>Empresa<select name="empresa_id" required><option value="">Selecione a empresa</option>';foreach($empresas as $e)$h.='<option value="'.self::e($e['id']).'">'.self::e($e['nome']).'</option>';$h.='</select></label>';}
         foreach($campos as $c){
-            $v=$r[$c]??'';$h.='<label>'.self::e(match($c){'nome'=>$tipo==='pessoas'?'Nome / Razão social': 'Nome','documento'=>'CPF/CNPJ','nome_fantasia'=>'Nome fantasia','cep'=>'CEP','numero'=>'Número','municipio'=>'Município','uf'=>'UF','inscricao_estadual'=>'Inscrição estadual','inscricao_municipal'=>'Inscrição municipal','funcionario'=>'Funcionário',default=>ucfirst($c)});
+            $v=$r[$c]??'';$h.='<label>'.self::e(match($c){'nome'=>$tipo==='pessoas'?'Nome / Razão social': 'Nome','documento'=>'CPF/CNPJ','apelido'=>'Apelido','nome_fantasia'=>'Nome fantasia','cep'=>'CEP','numero'=>'Número','municipio'=>'Município','uf'=>'UF','inscricao_estadual'=>'Inscrição estadual','inscricao_municipal'=>'Inscrição municipal','funcionario'=>'Funcionário',default=>ucfirst($c)});
             $op=match($c){'tipo'=>$tipo==='pessoas'?['FISICA','JURIDICA']:['CAIXA','BANCO','CARTEIRA'],'natureza'=>['RECEITA','DESPESA'],'cliente','fornecedor','funcionario'=>['0','1'],default=>[]};
             if($op){$h.='<select name="'.$c.'" required>';foreach($op as $o)$h.='<option value="'.$o.'" '.((string)$v===$o?'selected':'').'>'.self::e(in_array($c,['cliente','fornecedor','funcionario'],true)?($o==='1'?'Sim':'Não'):$o).'</option>';$h.='</select>';}
-            else {$max=match($c){'nome'=>$tipo==='pessoas'?180:150,'email'=>190,'telefone'=>40,'documento'=>18,'nome_fantasia','logradouro'=>180,'cep'=>9,'numero','inscricao_estadual','inscricao_municipal'=>30,'complemento','bairro','municipio'=>120,'uf'=>2,default=>0};$h.='<input type="'.($c==='email'?'email':($c==='telefone'?'tel':'text')).'" name="'.$c.'" value="'.self::e($v).'"'.($max?' maxlength="'.$max.'"':'').($c==='nome'?' required':'').'>';}
+            else {$max=match($c){'nome'=>$tipo==='pessoas'?180:150,'email'=>190,'telefone'=>40,'documento'=>18,'nome_fantasia','logradouro'=>180,'cep'=>9,'numero','inscricao_estadual','inscricao_municipal'=>30,'apelido','complemento','bairro','municipio'=>120,'uf'=>2,default=>0};$h.='<input type="'.($c==='email'?'email':($c==='telefone'?'tel':'text')).'" name="'.$c.'" value="'.self::e($v).'"'.($max?' maxlength="'.$max.'"':'').($c==='nome'?' required':'').'>';}
             $h.='</label>';
         }return $h.'<button>Salvar</button></form>';
     }
