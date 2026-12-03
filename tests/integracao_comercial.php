@@ -46,6 +46,16 @@ $db->exec("INSERT INTO categorias_financeiras(id,empresa_id,nome,natureza) VALUE
 $db->exec("INSERT INTO contratos(id,empresa_id,pessoa_id,categoria_id,numero,descricao,inicio,primeira_competencia,dia_geracao,dia_vencimento,mes_cobranca) VALUES(1,1,1,1,'A1','Teste A','2026-01-01','2026-01-01',1,10,'PROPRIO'),(2,2,2,2,'B1','Teste B','2026-01-01','2026-01-01',1,10,'PROPRIO')");
 $db->exec("INSERT INTO contratos_valores VALUES(1,1,'2026-01-01',100.00),(2,2,'2026-01-01',250.00)");
 
+$docs=\Fulcrum\Modulos\Financeiro\Servicos\DocumentosPessoa::class;
+conferir($docs::normalizar('12.abc.345/01de-35')==='12ABC34501DE35','Normalizacao CNPJ alfanumerico');
+foreach([['52998224725','FISICA'],['11222333000181','JURIDICA'],['12ABC34501DE35','JURIDICA']] as [$doc,$tipo]){
+ conferir($docs::valido($doc,$tipo),'Documento valido '.$tipo);
+ conferir(!$docs::valido(substr($doc,0,-1).(((int)substr($doc,-1)+1)%10),$tipo),'Digito verificador incorreto');
+}
+foreach(['00000000000','11111111111','12345678901'] as $doc)conferir(!$docs::valido($doc,'FISICA'),'CPF invalido');
+conferir(!$docs::valido('52998224725','JURIDICA'),'Tipo de documento incompatível');
+echo "Validacao documental OK\n";
+
 $parcelamento=\Fulcrum\Modulos\Comercial\Servicos\ParcelamentoContratual::class;
 conferir($parcelamento::calcular('100.00',3,'DIVIDIR')===['33.34','33.33','33.33'],'Divisao exata em centavos');
 conferir($parcelamento::calcular('1500.00',3,'REPETIR')===['1500.00','1500.00','1500.00'],'Repeticao do valor');
