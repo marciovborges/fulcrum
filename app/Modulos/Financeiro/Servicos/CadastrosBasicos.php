@@ -76,8 +76,8 @@ final class CadastrosBasicos {
         $db->beginTransaction();
         try{
             if($id){
-                $s=$db->prepare("SELECT id FROM $tipo WHERE id=? AND empresa_id=? FOR UPDATE");
-                $s->execute([$id,$empresa]);if(!$s->fetchColumn())throw new DomainException('Registro não autorizado.');
+                $s=$db->prepare("SELECT * FROM $tipo WHERE id=? AND empresa_id=? FOR UPDATE");
+                $s->execute([$id,$empresa]);$anterior=$s->fetch(PDO::FETCH_ASSOC);if(!$anterior)throw new DomainException('Registro não autorizado.');
             }
             if($acao==='estado'&&$id){
                 $v=$dados['ativo']??null;if(!in_array($v,['0','1'],true))throw new DomainException('Estado inválido.');
@@ -85,10 +85,11 @@ final class CadastrosBasicos {
             }elseif($acao==='salvar'){
                 $campos=self::TIPOS[$tipo][2];$valores=[];
                 foreach($campos as $campo){
+                    if($id&&$tipo==='pessoas'&&!array_key_exists($campo,$dados)){$valores[]=$anterior[$campo];continue;}
                     $v=$dados[$campo]??'';
                     if(!is_string($v))throw new DomainException('Campo inválido.');
                     $v=trim($v);
-                    if(in_array($campo,['cliente','fornecedor','funcionario'],true)){if(!in_array($v,['','0','1'],true))throw new DomainException('Classificação inválida.');if($campo==='funcionario'&&$v==='1'&&($dados['tipo']??null)!=='FISICA')throw new DomainException('Funcionário deve ser pessoa física.');$valores[]=$v==='1'?1:0;continue;}
+                    if(in_array($campo,['cliente','fornecedor','funcionario'],true)){if(!in_array($v,['','0','1'],true))throw new DomainException('Classificação inválida.');if($campo==='funcionario'&&$v==='1'&&($dados['tipo']??$anterior['tipo']??null)!=='FISICA')throw new DomainException('Funcionário deve ser pessoa física.');$valores[]=$v==='1'?1:0;continue;}
                     if($campo==='nome'&&($v===''||mb_strlen($v)>($tipo==='pessoas'?180:150)))throw new DomainException('Nome inválido.');
                     if($campo==='tipo'&&!in_array($v,$tipo==='pessoas'?['FISICA','JURIDICA']:['CAIXA','BANCO','CARTEIRA'],true))throw new DomainException('Tipo inválido.');
                     if($campo==='natureza'&&!in_array($v,['RECEITA','DESPESA'],true))throw new DomainException('Natureza inválida.');
@@ -100,6 +101,14 @@ final class CadastrosBasicos {
                     if($campo==='cep'){$v=str_replace('-','',$v);if($v!==''&&!preg_match('/^\d{8}$/D',$v))throw new DomainException('CEP inválido.');}
                     if($campo==='uf'){$v=strtoupper($v);if($v!==''&&!in_array($v,explode(' ','AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'),true))throw new DomainException('UF inválida.');}
                     $valores[]=$v===''?null:$v;
+                }
+                if($tipo==='pessoas'){
+                    $registro=array_combine($campos,$valores);
+                    if((int)$registro['funcionario']===1&&$registro['tipo']!=='FISICA')throw new DomainException('Funcionário deve ser pessoa física.');
+                    $doc=$registro['documento'];
+                    if($doc!==null&&(!$id||$doc!==$anterior['documento']||$registro['tipo']!==$anterior['tipo'])){
+                        if(!preg_match($registro['tipo']==='FISICA'?'/^[0-9]{11}$/D':'/^[0-9]{14}$/D',$doc))throw new DomainException('Documento incompatível com o tipo de pessoa.');
+                    }
                 }
                 if($id){$sql="UPDATE $tipo SET ".implode('=?,',$campos)."=? WHERE id=? AND empresa_id=?";$valores[]=$id;$valores[]=$empresa;}
                 else{$sql="INSERT INTO $tipo (empresa_id,".implode(',',$campos).") VALUES (".implode(',',array_fill(0,count($campos)+1,'?')).")";array_unshift($valores,$empresa);}
