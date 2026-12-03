@@ -30,7 +30,7 @@ final class Menu {
   }
   if($comercial){
    $g['Cadastros']['Feriados']='/comercial/contratos?secao=feriados';
-   $g['Contratos']=['Consultar contratos'=>'/comercial/contratos?secao=consulta','Indicadores comerciais'=>'/comercial/contratos?secao=comerciais'];
+   $g['Contratos']=['Gestão'=>'/comercial/contratos?secao=consulta','Indicadores comerciais'=>'/comercial/contratos?secao=comerciais'];
 
    if($comercialFinanceiro)$g['Contratos']['Indicadores financeiros']='/comercial/contratos?secao=financeiros';
   }
