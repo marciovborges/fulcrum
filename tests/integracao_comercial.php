@@ -645,6 +645,26 @@ conferir($saldo(1)==='4.0000','Cancelamento repetido sem nova entrada');
 $formas=\Fulcrum\Modulos\Vendas\Servicos\FormasPagamento::class;
 $nega(fn()=>$formas::salvar($central,1,1,1,0,'Dinheiro CI','DINHEIRO',1,true));
 $db->exec("INSERT INTO perfis_permissoes VALUES(1,'cadastros.editar')");
+
+// Exercita o serviço real de pessoas com a permissão cadastral vigente.
+$pessoaSvc=\Fulcrum\Modulos\Financeiro\Servicos\CadastrosBasicos::class;
+$dadosPessoa=['tipo_cadastro'=>'pessoas','empresa_id'=>'1','nome'=>'Pessoa teste servico CI','tipo'=>'FISICA','documento'=>'529.982.247-25','cliente'=>'1','apelido'=>'Apelido servico CI','cep'=>'48000-000','uf'=>'ba'];
+$pessoaSvc::salvar($central,1,1,$dadosPessoa);
+$idPessoaTeste=(int)$db->query("SELECT id FROM pessoas WHERE empresa_id=1 AND nome='Pessoa teste servico CI'")->fetchColumn();
+conferir($idPessoaTeste>0,'Inclusao pelo servico de pessoas');
+try{
+ $pessoaSvc::salvar($central,1,1,array_replace($dadosPessoa,['nome'=>'Duplicada servico CI']));
+ throw new RuntimeException('Duplicidade aceita pelo servico');
+}catch(DomainException $e){conferir(str_contains($e->getMessage(),'CPF/CNPJ já cadastrado'),'Mensagem de duplicidade documental');}
+$pessoaSvc::salvar($central,1,1,['tipo_cadastro'=>'pessoas','empresa_id'=>'1','id'=>(string)$idPessoaTeste,'nome'=>'Pessoa teste editada CI']);
+$s=$db->prepare('SELECT nome,documento,apelido,cep,uf,cliente FROM pessoas WHERE empresa_id=1 AND id=?');$s->execute([$idPessoaTeste]);$pessoaTeste=$s->fetch(PDO::FETCH_ASSOC);
+conferir($pessoaTeste['nome']==='Pessoa teste editada CI'&&$pessoaTeste['documento']==='52998224725'&&$pessoaTeste['apelido']==='Apelido servico CI'&&$pessoaTeste['cep']==='48000000'&&$pessoaTeste['uf']==='BA'&&(int)$pessoaTeste['cliente']===1,'Edicao parcial preserva dados cadastrais');
+$nega(fn()=>$pessoaSvc::salvar($central,1,1,array_replace($dadosPessoa,['empresa_id'=>'2'])));
+$nega(fn()=>$pessoaSvc::salvar($central,1,1,array_replace($dadosPessoa,['documento'=>'11111111111'])));
+conferir(!$db->inTransaction(),'Sem transacao residual no cadastro de pessoas');
+$db->prepare('DELETE FROM pessoas WHERE empresa_id=1 AND id=?')->execute([$idPessoaTeste]);
+echo "Integracao do servico de pessoas OK\n";
+
 $forma=$formas::salvar($central,1,1,1,0,'Dinheiro CI','DINHEIRO',1,true);
 conferir($forma>0,'Cadastro de forma de pagamento');
 $nega(fn()=>$formas::salvar($central,1,1,1,0,'Dinheiro CI','DINHEIRO',1,true));
