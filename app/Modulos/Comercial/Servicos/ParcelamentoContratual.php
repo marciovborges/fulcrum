@@ -14,14 +14,14 @@ final class ParcelamentoContratual {
         for($i=0;$i<$quantidade;$i++)$r[]=Titulos::decimal($modo==='REPETIR'?$base:intdiv($base,$quantidade)+($i<$base%$quantidade?1:0));
         return $r;
     }
-    public static function planejar(string $valor,int $quantidade,string $modo,string $primeiro,string $competencia,int $forma):array {
+    public static function planejar(string $valor,int $quantidade,string $modo,string $primeiro,string $competencia,int $forma,int $intervalo=0):array {
         $inicio=CalendarioContratual::data($primeiro);
         $mes=CalendarioContratual::data($competencia);
-        if($mes->format('d')!=='01'||$forma<1)throw new DomainException('Configuração de parcelas inválida.');
+        if($mes->format('d')!=='01'||$forma<1||$intervalo<0||$intervalo>365)throw new DomainException('Configuração de parcelas inválida.');
         $dia=(int)$inicio->format('d');$base=$inicio->modify('first day of this month');$r=[];
         foreach(self::calcular($valor,$quantidade,$modo) as $i=>$v){
             $m=$base->modify('+'.$i.' months');
-            $r[]=['valor'=>$v,'vencimento'=>$m->setDate((int)$m->format('Y'),(int)$m->format('m'),min($dia,(int)$m->format('t')))->format('Y-m-d'),'competencia'=>$mes->modify('+'.$i.' months')->format('Y-m-d'),'forma_pagamento_id'=>$forma];
+            $r[]=['valor'=>$v,'vencimento'=>$intervalo>0?$inicio->modify('+'.($i*$intervalo).' days')->format('Y-m-d'):$m->setDate((int)$m->format('Y'),(int)$m->format('m'),min($dia,(int)$m->format('t')))->format('Y-m-d'),'competencia'=>$mes->modify('+'.$i.' months')->format('Y-m-d'),'forma_pagamento_id'=>$forma];
         }
         return $r;
     }
