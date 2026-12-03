@@ -372,12 +372,13 @@ document.querySelectorAll('.contrato-formulario form').forEach(form=>{
    }
    const fixo=campo('valor');fixo.disabled=!!n;fixo.required=!n;
    let subtotal=0n;
+   form.querySelectorAll('[data-contrato-item-total]').forEach(el=>el.textContent='—');
    for(const linha of form.querySelectorAll('[data-contrato-item]')){
-    const servico=linha.querySelector('select');if(linha.hidden||!servico.value)continue;
+    const servico=linha.querySelector('select'),valorItem=linha.querySelector('[data-contrato-item-total]');if(valorItem)valorItem.textContent='—';if(linha.hidden||!servico.value)continue;
     const q=numero(linha.querySelector('[name$="[quantidade]"]').value,4,14);
     const p=centavos(linha.querySelector('[name$="[preco]"]').value||servico.selectedOptions[0].dataset.preco||'');
     const d=centavos(linha.querySelector('[name$="[desconto]"]').value);
-    const bruto=(q*p+5000n)/10000n;if(q<=0n||d>bruto||bruto>limite)throw Error('Confira os itens');subtotal+=bruto-d;
+    const bruto=(q*p+5000n)/10000n;if(q<=0n||d>bruto||bruto>limite)throw Error('Confira os itens');subtotal+=bruto-d;if(valorItem)valorItem.textContent=moeda(bruto-d);
    }
    if(subtotal>limite)throw Error('Subtotal fora do limite');
    const ajuste=tipo=>{const m=modos.find(x=>x.reais.name===tipo+'_global');if(!m)return 0n;if(m.modo.value==='reais')return centavos(m.reais.value);const taxa=centavos(m.percentual.value||'0');if(taxa>10000n)throw Error('Percentual inválido');return (subtotal*taxa+5000n)/10000n;};
