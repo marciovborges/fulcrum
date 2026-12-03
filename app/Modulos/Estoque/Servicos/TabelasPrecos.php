@@ -11,9 +11,18 @@ final class TabelasPrecos {
         if(!in_array($empresa,array_map('intval',array_column($empresas,'id')),true))throw new DomainException('Empresa não autorizada.');
         return $db;
     }
-    public static function listar(PDO $central,int $u,int $org,int $empresa,int $apos=0): array {
+    public static function listar(PDO $central,int $u,int $org,int $empresa,int $apos=0,string $busca=''): array {
         $db=self::contexto($central,$u,$org,$empresa,'estoque.consultar');
-        $s=$db->prepare('SELECT * FROM estoque_tabelas_precos WHERE empresa_id=? AND id>? ORDER BY id LIMIT 200');$s->execute([$empresa,$apos]);return $s->fetchAll(PDO::FETCH_ASSOC);
+        $sql='SELECT * FROM estoque_tabelas_precos WHERE empresa_id=? AND id>?';
+        $args=[$empresa,$apos];
+        $busca=trim($busca);
+        if(!mb_check_encoding($busca,'UTF-8')||mb_strlen($busca)>180)throw new DomainException('Pesquisa inválida.');
+        if($busca!==''){
+            $sql.=" AND (CONVERT(nome USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE CONVERT(? USING utf8mb4) COLLATE utf8mb4_unicode_ci ESCAPE '!')";
+            $padrao='%'.strtr($busca,['!'=>'!!','%'=>'!%','_'=>'!_']).'%';
+            $args[]=$padrao;
+        }
+        $s=$db->prepare($sql.' ORDER BY id LIMIT 200');$s->execute($args);return $s->fetchAll(PDO::FETCH_ASSOC);
     }
     public static function salvar(PDO $central,int $u,int $org,int $empresa,int $id,string $nome,bool $ativo=true): int {
         $nome=trim($nome);
