@@ -45,7 +45,7 @@ $r->adicionar('GET','/vendas/caixas',static function():void{
  $s=$db->prepare("SELECT id,nome FROM contas_financeiras WHERE empresa_id=? AND ativa=1 AND tipo='CAIXA' ORDER BY nome,id");$s->execute([$e]);
  $h.='<h3>Abrir caixa</h3>'.$form('abrir').'<label>Conta<select name="conta" required><option value="">Selecione</option>';
  foreach($s->fetchAll(PDO::FETCH_ASSOC) as $x)$h.='<option value="'.(int)$x['id'].'">'.$esc($x['nome']).'</option>';
- $h.='</select></label><label>Saldo inicial<input name="valor" type="number" min="0" step="0.01" required></label><button>Abrir</button></form>';
+ $h.='</select></label><label>Saldo inicial<input name="valor" type="number" min="0" step="0.01" required></label><div class="ui-acoes ui-rodape-formulario"><button class="ui-acao ui-novo">Abrir</button></div></form>';
  pagina('Abrir caixa',$h);return;}
  $s=$db->prepare('SELECT c.*,f.nome FROM vendas_caixas c JOIN contas_financeiras f ON f.empresa_id=c.empresa_id AND f.id=c.conta_id WHERE c.empresa_id=? AND c.id=?');$s->execute([$e,$operar]);
  $registros=$s->fetchAll(PDO::FETCH_ASSOC);if(!$registros)throw new DomainException('Caixa indisponível.');
@@ -57,8 +57,8 @@ $r->adicionar('GET','/vendas/caixas',static function():void{
  foreach(['vendas'=>'Recebimentos líquidos','suprimentos'=>'Suprimentos','sangrias'=>'Sangrias','devolucoes'=>'Devoluções de sessões anteriores','esperado'=>'Saldo esperado'] as $k=>$nome)$h.='<p>'.$nome.': R$ '.number_format($a[$k]/100,2,',','.').'</p>';
  $h.='<h4>Vendas por modalidade</h4><p>Valores comerciais, não equivalem à liquidação bancária.</p>';foreach($a['modalidades'] as $mod=>$valor)$h.='<p>'.$esc($mod).': R$ '.number_format($valor/100,2,',','.').'</p>';
  $q=$db->prepare('SELECT id,nome FROM contas_financeiras WHERE empresa_id=? AND ativa=1 AND id<>? ORDER BY nome,id');$q->execute([$e,$x['conta_id']]);$op='<option value="">Selecione</option>';foreach($q->fetchAll(PDO::FETCH_ASSOC) as $conta)$op.='<option value="'.(int)$conta['id'].'">'.$esc($conta['nome']).'</option>';
- $h.=$form('movimentar',$id).'<input type="hidden" name="chave" value="'.bin2hex(random_bytes(32)).'"><label>Tipo<select name="tipo"><option>SUPRIMENTO</option><option>SANGRIA</option></select></label><label>Valor<input name="valor" type="number" min="0.01" step="0.01" required></label><label>Conta de origem (suprimento) ou destino (sangria)<select name="contrapartida" required>'.$op.'</select></label><label>Motivo<input name="motivo" maxlength="200" required></label><button>Registrar movimento</button></form>';
- $h.=$form('fechar',$id).'<label>Dinheiro contado<input name="valor" type="number" min="0" step="0.01" required></label><label><input type="checkbox" name="confirmar" value="1" required> Confirmo o encerramento</label><button>Fechar caixa</button></form>';
+ $h.=$form('movimentar',$id).'<input type="hidden" name="chave" value="'.bin2hex(random_bytes(32)).'"><label>Tipo<select name="tipo"><option>SUPRIMENTO</option><option>SANGRIA</option></select></label><label>Valor<input name="valor" type="number" min="0.01" step="0.01" required></label><label>Conta de origem (suprimento) ou destino (sangria)<select name="contrapartida" required>'.$op.'</select></label><label>Motivo<input name="motivo" maxlength="200" required></label><div class="ui-acoes ui-rodape-formulario"><button class="ui-acao ui-novo">Registrar movimento</button></div></form>';
+ $h.=$form('fechar',$id).'<label>Dinheiro contado<input name="valor" type="number" min="0" step="0.01" required></label><label><input type="checkbox" name="confirmar" value="1" required> Confirmo o encerramento</label><div class="ui-acoes ui-rodape-formulario"><button class="ui-acao ui-novo">Fechar caixa</button></div></form>';
  }else $h.='<p>Aberto por outro operador.</p>';
  $h.='</fieldset>';
  }
