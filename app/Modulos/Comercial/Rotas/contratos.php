@@ -33,7 +33,7 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  $emp=array_values(array_filter($emp,static fn($x)=>in_array((int)$x['id'],array_map('intval',array_column($autorizadas,'id')),true)));
  if(!$emp)throw new DomainException('Sem empresa autorizada para esta seção.');
  }
- $titulos=['consulta'=>'Consultar contratos','novo'=>'Novo contrato','editar'=>'Editar contrato','comerciais'=>'Indicadores comerciais','financeiros'=>'Indicadores financeiros','feriados'=>'Feriados'];
+ $titulos=['consulta'=>'Gestão de contratos','novo'=>'Novo contrato','editar'=>'Editar contrato','comerciais'=>'Indicadores comerciais','financeiros'=>'Indicadores financeiros','feriados'=>'Feriados'];
  if($secao==='consulta'&&!isset($_GET['contrato'])&&!isset($_GET['pendencias'])&&!isset($_GET['operacoes'])){
  $esc=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
  $nomes=array_column($emp,'nome','id');$ids=array_map('intval',array_keys($nomes));
