@@ -48,8 +48,8 @@ final class CadastrosBasicos {
             if($tipo==='pessoas'){
                 $condicoes[]='CONVERT(nome_fantasia USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE CONCAT(CHAR(37),REPLACE(REPLACE(REPLACE(CONVERT(? USING utf8mb4),CHAR(33),CHAR(33,33)),CHAR(37),CHAR(33,37)),CHAR(95),CHAR(33,95)),CHAR(37)) COLLATE utf8mb4_unicode_ci ESCAPE CHAR(33)';$args[]=$termo;
                 $condicoes[]='CONVERT(apelido USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE CONCAT(CHAR(37),REPLACE(REPLACE(REPLACE(CONVERT(? USING utf8mb4),CHAR(33),CHAR(33,33)),CHAR(37),CHAR(33,37)),CHAR(95),CHAR(33,95)),CHAR(37)) COLLATE utf8mb4_unicode_ci ESCAPE CHAR(33)';$args[]=$termo;
-                $doc=preg_replace('/[.\/\-\s]/','',$termo);
-                if(preg_match('/^\d+$/D',$doc)){
+                $doc=DocumentosPessoa::normalizar($termo);
+                if(preg_match('/^[A-Z0-9]{1,14}$/D',$doc)){
                     $condicoes[]="CONVERT(documento USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE CONVERT(? USING utf8mb4) COLLATE utf8mb4_unicode_ci";
                     $args[]='%'.$doc.'%';
                 }
@@ -93,7 +93,7 @@ final class CadastrosBasicos {
                     if($campo==='nome'&&($v===''||mb_strlen($v)>($tipo==='pessoas'?180:150)))throw new DomainException('Nome inválido.');
                     if($campo==='tipo'&&!in_array($v,$tipo==='pessoas'?['FISICA','JURIDICA']:['CAIXA','BANCO','CARTEIRA'],true))throw new DomainException('Tipo inválido.');
                     if($campo==='natureza'&&!in_array($v,['RECEITA','DESPESA'],true))throw new DomainException('Natureza inválida.');
-                    if($campo==='documento'){$v=preg_replace('/[.\-\/\s]/','',$v);if($v!==''&&!preg_match('/^\d{11}$|^\d{14}$/D',$v))throw new DomainException('Documento inválido.');}
+                    if($campo==='documento'){$v=DocumentosPessoa::normalizar($v);}
                     if($campo==='email'&&$v!==''&&(!filter_var($v,FILTER_VALIDATE_EMAIL)||mb_strlen($v)>190))throw new DomainException('E-mail inválido.');
                     if($campo==='telefone'&&mb_strlen($v)>40)throw new DomainException('Telefone inválido.');
                     $limites=['apelido'=>120,'nome_fantasia'=>180,'logradouro'=>180,'numero'=>30,'complemento'=>120,'bairro'=>120,'municipio'=>120,'inscricao_estadual'=>30,'inscricao_municipal'=>30];
@@ -107,7 +107,7 @@ final class CadastrosBasicos {
                     if((int)$registro['funcionario']===1&&$registro['tipo']!=='FISICA')throw new DomainException('Funcionário deve ser pessoa física.');
                     $doc=$registro['documento'];
                     if($doc!==null&&(!$id||$doc!==$anterior['documento']||$registro['tipo']!==$anterior['tipo'])){
-                        if(!preg_match($registro['tipo']==='FISICA'?'/^[0-9]{11}$/D':'/^[0-9]{14}$/D',$doc))throw new DomainException('Documento incompatível com o tipo de pessoa.');
+                        if(!DocumentosPessoa::valido($doc,$registro['tipo']))throw new DomainException('CPF/CNPJ inválido para o tipo de pessoa.');
                     }
                 }
                 if($id){$sql="UPDATE $tipo SET ".implode('=?,',$campos)."=? WHERE id=? AND empresa_id=?";$valores[]=$id;$valores[]=$empresa;}
