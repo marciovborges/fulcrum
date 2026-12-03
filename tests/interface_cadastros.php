@@ -147,3 +147,11 @@ exigirInterface(str_contains($contratos,'class="ui-anexo"')&&str_contains($contr
 $documentos=file_get_contents(dirname(__DIR__).'/app/Modulos/Financeiro/Rotas/documentos.php');
 exigirInterface(str_contains($documentos,'accept=".pdf,.jpg,.jpeg,.png" required')&&str_contains($documentos,'Envio obrigatório.'),'Anexo financeiro obrigatório ausente');
 echo "Regressao estrutural de rodapes e anexos OK\n";
+
+$pessoa=['pessoas'=>[['id'=>9,'empresa_id'=>7,'nome'=>'Pessoa & Teste','apelido'=>'Apelido teste','nome_fantasia'=>'Fantasia teste','documento'=>'12345678901','cliente'=>1,'fornecedor'=>1,'funcionario'=>1,'ativa'=>1]]];
+$hp=Cadastros::renderizar($pessoa,$emp,$emp);
+foreach(['Pessoa &amp; Teste','Apelido teste','Fantasia teste','123.456.789-01','Cliente · Fornecedor · Funcionário','name="apelido"','name="funcionario"','ui-rodape-formulario'] as $marca)
+ exigirInterface(str_contains($hp,$marca),'Cadastro de pessoas: componente ausente '.$marca);
+$hpLeitura=Cadastros::renderizar($pessoa,$emp,[]);
+exigirInterface(!str_contains($hpLeitura,'data-janela='),'Pessoa: edição exposta sem autorização');
+echo "Regressao de identificacao e classificacao de pessoas OK\n";
