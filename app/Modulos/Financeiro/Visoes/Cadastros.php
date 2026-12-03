@@ -5,6 +5,12 @@ use Fulcrum\Modulos\Financeiro\Servicos\CadastrosBasicos;
 use Fulcrum\Nucleo\ProtecaoCsrf;
 final class Cadastros {
     private static function e($v):string{return htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');}
+    private static function documento(?string $valor):string{
+        $v=trim($valor??'');
+        if(preg_match('/^\d{11}$/D',$v))return substr($v,0,3).'.'.substr($v,3,3).'.'.substr($v,6,3).'-'.substr($v,9);
+        if(preg_match('/^\d{14}$/D',$v))return substr($v,0,2).'.'.substr($v,2,3).'.'.substr($v,5,3).'/'.substr($v,8,4).'-'.substr($v,12);
+        return $v===''?'—':$v;
+    }
     private static function oculto(string $n,$v):string{return '<input type="hidden" name="'.self::e($n).'" value="'.self::e($v).'">';}
     public static function renderizar(array $listas,array $empresas,array $editaveis,array $paginacao=[],array $filtros=[]):string {
         $html='';
@@ -27,9 +33,9 @@ final class Cadastros {
             $html.='</select></label><button>Aplicar filtros</button></form></section>';
             $p=$paginacao[$tipo]??null;
             if($p){$inicio=$p['total']?($p['pagina']-1)*$p['limite']+1:0;$fim=$inicio?($inicio+count($listas[$tipo])-1):0;$html.='<p class="ui-listagem-info">Exibindo '.$inicio.'–'.$fim.' de '.$p['total'].' registros</p>';}
-            $html.='<div id="'.$baseUi.'-lista" class="tabela-rolagem ui-listagem"><table><thead><tr><th>Empresa</th><th>Nome</th>'.($tipo==='pessoas'?'<th>Funcionário</th>':'').'<th>Situação</th><th>Ações</th></tr></thead><tbody>';
+            $html.='<div id="'.$baseUi.'-lista" class="tabela-rolagem ui-listagem"><table><thead><tr><th>Empresa</th><th>Nome</th>'.($tipo==='pessoas'?'<th>CPF/CNPJ</th><th>Funcionário</th>':'').'<th>Situação</th><th>Ações</th></tr></thead><tbody>';
             foreach($listas[$tipo]??[] as $r){
-                $html.='<tr><td>'.self::e($nomes[$r['empresa_id']]??'').'</td><td>'.self::e($r['nome']).'</td>'.($tipo==='pessoas'?'<td>'.(!empty($r['funcionario'])?'Funcionário':'Não').'</td>':'').'<td>'.($r[$estado]?'Ativo':'Inativo').'</td><td>';
+                $html.='<tr><td>'.self::e($nomes[$r['empresa_id']]??'').'</td><td>'.self::e($r['nome']).'</td>'.($tipo==='pessoas'?'<td>'.self::e(self::documento($r['documento']??'')).'</td><td>'.(!empty($r['funcionario'])?'Funcionário':'Não').'</td>':'').'<td>'.($r[$estado]?'Ativo':'Inativo').'</td><td>';
                 if(in_array((int)$r['empresa_id'],$ed,true)){
                     $base='cad-'.$tipo.'-'.(int)$r['empresa_id'].'-'.(int)$r['id'];
                     $rotulo=$r[$estado]?'Inativar':'Reativar';
@@ -40,7 +46,7 @@ final class Cadastros {
                 }
                 $html.='</td></tr>';
             }
-            if(!$listas[$tipo])$html.='<tr><td colspan="'.($tipo==='pessoas'?5:4).'">Nenhum registro encontrado.</td></tr>';
+            if(!$listas[$tipo])$html.='<tr><td colspan="'.($tipo==='pessoas'?6:4).'">Nenhum registro encontrado.</td></tr>';
             $html.='</tbody></table></div>';
             if($p){$ultima=max(1,(int)ceil($p['total']/$p['limite']));foreach([[1,'Primeira'],[$p['pagina']-1,'Anterior'],[$p['pagina']+1,'Próxima'],[$ultima,'Última']] as [$n,$rotulo])if($n>=1&&$n<=$ultima&&$n!==$p['pagina'])$html.='<a class="ui-acao" href="/cadastros?'.self::e(http_build_query(array_merge($filtros,['tipo'=>$tipo,'pagina'=>$n]))).'">'.$rotulo.'</a> ';}
             $html.='</section>';
