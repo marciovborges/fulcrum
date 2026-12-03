@@ -29,11 +29,11 @@ final class Cadastros {
         $janelas='';$nomes=array_column($empresas,'nome','id');$ed=array_map('intval',array_column($editaveis,'id'));
         foreach(CadastrosBasicos::TIPOS as $tipo=>[$titulo,$estado,$campos]){
             if(!array_key_exists($tipo,$listas))continue;
-            $baseUi='cad-ui-'.$tipo;
+            $baseUi='cad-ui-'.$tipo;$novo=$tipo==='pessoas'?'Nova pessoa':'Novo registro';
             $html.='<section class="painel ui-cadastro"><div class="ui-acoes">';
-            if($editaveis)$html.='<button type="button" class="ui-acao ui-novo" data-ui-painel aria-controls="'.$baseUi.'-novo" aria-expanded="false">+ Novo registro</button>';
+            if($editaveis)$html.='<button type="button" class="ui-acao ui-novo" data-ui-painel aria-controls="'.$baseUi.'-novo" aria-expanded="false">+ '.self::e($novo).'</button>';
             $html.='<button type="button" class="ui-acao" data-ui-painel aria-controls="'.$baseUi.'-filtro" aria-expanded="false">Filtrar</button><a class="ui-acao" href="/cadastros?tipo='.self::e($tipo).'">Limpar filtros</a></div>';
-            if($editaveis)$html.='<section id="'.$baseUi.'-novo" class="ui-painel"><h3>Novo registro</h3>'.self::formulario($tipo,$campos,$editaveis,[]).'<button type="button" class="ui-acao" data-ui-fechar>Cancelar</button></section>';
+            if($editaveis)$html.='<section id="'.$baseUi.'-novo" class="ui-painel"><h3>'.self::e($novo).'</h3>'.self::formulario($tipo,$campos,$editaveis,[]).'<button type="button" class="ui-acao" data-ui-fechar>Cancelar</button></section>';
             $html.='<section id="'.$baseUi.'-filtro" class="ui-painel ui-filtros"><form method="get" action="/cadastros">'.self::oculto('tipo',$tipo).'<label>'.($tipo==='pessoas'?'Nome, apelido, nome fantasia ou CPF/CNPJ':'Nome').'<input type="search" name="busca" maxlength="180" value="'.self::e($filtros['busca']??'').'"></label>';
             if(count($empresas)>1){
                 $html.='<label>Empresa<select name="empresa"><option value="">Todas</option>';
@@ -45,14 +45,14 @@ final class Cadastros {
             $html.='</select></label><button>Aplicar filtros</button></form></section>';
             $p=$paginacao[$tipo]??null;
             if($p){$inicio=$p['total']?($p['pagina']-1)*$p['limite']+1:0;$fim=$inicio?($inicio+count($listas[$tipo])-1):0;$html.='<p class="ui-listagem-info">Exibindo '.$inicio.'–'.$fim.' de '.$p['total'].' registros</p>';}
-            $html.='<div id="'.$baseUi.'-lista" class="tabela-rolagem ui-listagem"><table><thead><tr><th>Empresa</th><th>'.($tipo==='pessoas'?'Nome / Razão social':'Nome').'</th>'.($tipo==='pessoas'?'<th>CPF/CNPJ</th><th>Funcionário</th>':'').'<th>Situação</th><th>Ações</th></tr></thead><tbody>';
+            $html.='<div id="'.$baseUi.'-lista" class="tabela-rolagem ui-listagem"><table><thead><tr><th>Empresa</th><th>'.($tipo==='pessoas'?'Nome / Razão social':'Nome').'</th>'.($tipo==='pessoas'?'<th>CPF/CNPJ</th><th>Classificação</th>':'').'<th>Situação</th><th>Ações</th></tr></thead><tbody>';
             foreach($listas[$tipo]??[] as $r){
-                $html.='<tr><td>'.self::e($nomes[$r['empresa_id']]??'').'</td><td>'.self::e($r['nome']).($tipo==='pessoas'?self::identificacaoComplementar($r):'').'</td>'.($tipo==='pessoas'?'<td>'.self::e(self::documento($r['documento']??'')).'</td><td>'.(!empty($r['funcionario'])?'Funcionário':'Não').'</td>':'').'<td>'.($r[$estado]?'Ativo':'Inativo').'</td><td>';
+                $html.='<tr><td>'.self::e($nomes[$r['empresa_id']]??'').'</td><td>'.self::e($r['nome']).($tipo==='pessoas'?self::identificacaoComplementar($r):'').'</td>'.($tipo==='pessoas'?'<td>'.self::e(self::documento($r['documento']??'')).'</td><td>'.self::e(implode(' · ',array_keys(array_filter(['Cliente'=>!empty($r['cliente']),'Fornecedor'=>!empty($r['fornecedor']),'Funcionário'=>!empty($r['funcionario'])])))?:'—').'</td>':'').'<td>'.($r[$estado]?'Ativo':'Inativo').'</td><td>';
                 if(in_array((int)$r['empresa_id'],$ed,true)){
                     $base='cad-'.$tipo.'-'.(int)$r['empresa_id'].'-'.(int)$r['id'];
                     $rotulo=$r[$estado]?'Inativar':'Reativar';
                     $html.='<div class="acoes-registro"><button type="button" class="acao-icone" data-icone="editar" data-janela="'.$base.'-editar" title="Editar" aria-label="Editar" aria-haspopup="dialog">Editar</button><button type="button" class="acao-icone" data-icone="'.($r[$estado]?'cancelar':'restaurar').'" data-janela="'.$base.'-estado" title="'.$rotulo.'" aria-label="'.$rotulo.'" aria-haspopup="dialog">'.$rotulo.'</button></div>';
-                    $janelas.=self::janela($base.'-editar','Editar — '.$r['nome'],self::formulario($tipo,$campos,$editaveis,$r));
+                    $janelas.=self::janela($base.'-editar',($tipo==='pessoas'?'Editar pessoa — ':'Editar — ').$r['nome'],self::formulario($tipo,$campos,$editaveis,$r));
                     $janelas.=self::janela($base.'-estado',$rotulo.' — '.$r['nome'],'<p>Confirme a alteração da situação deste registro.</p><form method="post" action="/cadastros">'.self::oculto('csrf',ProtecaoCsrf::token()).self::oculto('tipo_cadastro',$tipo).self::oculto('empresa_id',$r['empresa_id']).self::oculto('id',$r['id']).self::oculto('operacao','estado').self::oculto('ativo',$r[$estado]?'0':'1').'<button>Confirmar '.$rotulo.'</button></form>');
 
                 }
@@ -68,7 +68,7 @@ final class Cadastros {
         return '<dialog id="'.$id.'" class="janela-sobreposta" aria-labelledby="'.$id.'-titulo"><header class="janela-sobreposta-cabecalho"><h3 id="'.$id.'-titulo">'.self::e($titulo).'</h3><button type="button" class="janela-fechar" aria-label="Fechar">×</button></header><section class="janela-sobreposta-corpo">'.$corpo.'</section></dialog>';
     }
     private static function formulario(string $tipo,array $campos,array $empresas,array $r):string{
-        $h='<form method="post" action="/cadastros">'.self::oculto('csrf',ProtecaoCsrf::token()).self::oculto('tipo_cadastro',$tipo).self::oculto('id',$r['id']??0);
+        $h='<form class="'.($tipo==='pessoas'?'contrato-formulario':'').'" method="post" action="/cadastros">'.self::oculto('csrf',ProtecaoCsrf::token()).self::oculto('tipo_cadastro',$tipo).self::oculto('id',$r['id']??0);
         if($r)$h.=self::oculto('empresa_id',$r['empresa_id']);
         elseif(count($empresas)===1)$h.=self::oculto('empresa_id',$empresas[0]['id']);
         else{$h.='<label>Empresa<select name="empresa_id" required><option value="">Selecione a empresa</option>';foreach($empresas as $e)$h.='<option value="'.self::e($e['id']).'">'.self::e($e['nome']).'</option>';$h.='</select></label>';}
