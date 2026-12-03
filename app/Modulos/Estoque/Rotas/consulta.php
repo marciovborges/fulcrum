@@ -39,7 +39,7 @@ $r->adicionar('GET','/estoque/consulta',static function():void{
  foreach($ids as $eid){
  if($empresaFiltro!=='todas'&&(int)$empresaFiltro!==$eid)continue;
  $inicio=max(0,$apos-1);
- $ls=match($sec){'posicao'=>Consultas::posicao($c,$u,$o,$eid,$filtro,$inicio),'produtos'=>Produtos::listar($c,$u,$o,$eid,$inicio,$busca),'servicos'=>Servicos::listar($c,$u,$o,$eid,$inicio),'grupos_servicos'=>Servicos::grupos($c,$u,$o,$eid,$inicio),'tabelas_precos'=>TabelasPrecos::listar($c,$u,$o,$eid,$inicio),default=>Auxiliares::listar($c,$u,$o,$eid,$sec,$inicio)};
+ $ls=match($sec){'posicao'=>Consultas::posicao($c,$u,$o,$eid,$filtro,$inicio),'produtos'=>Produtos::listar($c,$u,$o,$eid,$inicio,$busca),'servicos'=>Servicos::listar($c,$u,$o,$eid,$inicio),'grupos_servicos'=>Servicos::grupos($c,$u,$o,$eid,$inicio),'tabelas_precos'=>TabelasPrecos::listar($c,$u,$o,$eid,$inicio),default=>Auxiliares::listar($c,$u,$o,$eid,$sec,$inicio,$busca)};
  foreach($ls as $l){if((int)$l['id']<$apos||((int)$l['id']===$apos&&$eid<=$cursorEmpresa))continue;$l['empresa_id']=$eid;$rows[]=$l;}
  }
  usort($rows,static fn($a,$b)=>[(int)$a['id'],(int)$a['empresa_id']]<=>[(int)$b['id'],(int)$b['empresa_id']]);
@@ -56,7 +56,7 @@ $r->adicionar('GET','/estoque/consulta',static function():void{
 
  $h='<div class="ui-cadastro"><div class="ui-acoes">'.$novo.'<button type="button" class="ui-acao" data-ui-painel aria-controls="estoque-filtros" aria-expanded="false">Filtrar</button><a class="ui-acao" href="'.$base.'">Limpar filtros</a></div><section id="estoque-filtros" class="ui-painel ui-filtros"><form method="get"><input type="hidden" name="secao" value="'.$sec.'">';
  if(count($ids)>1){$h.='<label>Empresa<select name="empresa"><option value="todas">Todas as autorizadas</option>';foreach($nomes as $eid=>$nome)$h.='<option value="'.(int)$eid.'"'.((string)$eid===(string)$empresaFiltro?' selected':'').'>'.$e($nome).'</option>';$h.='</select></label>';}
- if($sec==='produtos')$h.='<label>Pesquisar<input name="busca" maxlength="180" value="'.$e($busca).'"></label>';
+ if(in_array($sec,['produtos','locais'],true))$h.='<label>Pesquisar<input name="busca" maxlength="180" value="'.$e($busca).'"></label>';
  if($sec==='posicao'){$h.='<label>Situação<select name="filtro">';foreach($filtros as $k=>$v)$h.='<option value="'.$e($k).'"'.($k===$filtro?' selected':'').'>'.$e($v).'</option>';$h.='</select></label>';}
  $h.='<button>Aplicar filtros</button></form></section>';
  if($sec!=='posicao'&&count($empEd)>1){$h.='<section id="estoque-escolher-empresa" class="ui-painel" data-ui-aberto="false"><form method="get"><input type="hidden" name="secao" value="'.$sec.'"><input type="hidden" name="novo" value="1"><label>Empresa responsável<select name="empresa" required><option value="">Selecione</option>';foreach($empEd as $x)$h.='<option value="'.(int)$x['id'].'">'.$e($x['nome']).'</option>';$h.='</select></label><button>Continuar</button></form></section>';}
@@ -84,15 +84,16 @@ $r->adicionar('GET','/estoque/consulta',static function():void{
  foreach($emp as $x)$h.='<option value="'.(int)$x['id'].'"'.($id===(int)$x['id']?' selected':'').'>'.$e($x['nome']).'</option>';
  $h.='</select></label><button>Consultar</button></form>'; if(count($emp)===1||in_array($sec,['grupos','unidades'],true))$h='<div class="ui-cadastro">'; $h.='<!--ui-acoes-estoque-->';
  $acoesEstoque=''; $novoEstoque='';
- if(in_array($tela,['posicao','produtos'],true)){
+ if(in_array($tela,['posicao','produtos','grupos','unidades','locais'],true)){
  $acoesEstoque='<button type="button" class="ui-acao" data-ui-painel aria-controls="estoque-filtros" aria-expanded="false">Filtrar</button><a class="ui-acao" href="/estoque/consulta?secao='.$e($sec).'&amp;empresa='.$id.'">Limpar filtros</a>';
  $h.='<section id="estoque-filtros" class="ui-painel ui-filtros" data-ui-aberto="'.($busca!==''||$filtro!==''?'true':'false').'"><h3>Filtros de consulta</h3><form method="get"><input type="hidden" name="secao" value="'.$e($sec).'"><input type="hidden" name="empresa" value="'.$id.'">';
  if($sec==='posicao'){$h.='<label>Filtro<select name="filtro">';foreach($filtros as $k=>$v)$h.='<option value="'.$e($k).'"'.($k===$filtro?' selected':'').'>'.$e($v).'</option>';$h.='</select></label>';}
+ if(in_array($sec,['grupos','unidades','locais'],true))$h.='<label>Pesquisar<input name="busca" maxlength="180" value="'.$e($busca).'"></label>';
  if($sec==='produtos')$h.='<label>Pesquisar produto<input name="busca" maxlength="180" placeholder="Nome, referência ou código de barras" value="'.$e($busca).'"></label>';
  $h.='<button>Consultar</button></form></section>';
  }
  if($sec==='posicao'&&isset($_SESSION['estoque_resultado'])){$h.='<p role="status">'.$e($_SESSION['estoque_resultado']).'</p>';unset($_SESSION['estoque_resultado']);}
- $linhas=match($sec){'posicao'=>Consultas::posicao($c,$u,$o,$id,$filtro,$apos),'produtos'=>Produtos::listar($c,$u,$o,$id,$apos,$busca),'servicos'=>Servicos::listar($c,$u,$o,$id,$apos),'grupos_servicos'=>Servicos::grupos($c,$u,$o,$id,$apos),'tabelas_precos'=>TabelasPrecos::listar($c,$u,$o,$id,$apos),default=>Auxiliares::listar($c,$u,$o,$id,$sec,$apos)};
+ $linhas=match($sec){'posicao'=>Consultas::posicao($c,$u,$o,$id,$filtro,$apos),'produtos'=>Produtos::listar($c,$u,$o,$id,$apos,$busca),'servicos'=>Servicos::listar($c,$u,$o,$id,$apos),'grupos_servicos'=>Servicos::grupos($c,$u,$o,$id,$apos),'tabelas_precos'=>TabelasPrecos::listar($c,$u,$o,$id,$apos),default=>Auxiliares::listar($c,$u,$o,$id,$sec,$apos,$busca)};
  $campos=match($sec){'tabelas_precos','grupos','locais'=>['id'=>'Código','nome'=>'Nome','ativo'=>'Ativo'],'unidades'=>['id'=>'Código','nome'=>'Nome','sigla'=>'Sigla','ativo'=>'Ativo'],'posicao'=>['id'=>'Código','nome'=>'Produto','saldo'=>'Saldo','estoque_minimo'=>'Mínimo','estoque_maximo'=>'Máximo','ativo'=>'Ativo'],'produtos'=>['id'=>'Código','nome'=>'Produto','preco_varejo'=>'Preço (R$)','ativo'=>'Ativo'],'grupos_servicos'=>['id'=>'Código','nome'=>'Grupo','ativo'=>'Ativo'],'servicos'=>['id'=>'ID','codigo_interno'=>'Código interno','nome'=>'Serviço','unidade_cobranca'=>'Unidade','preco'=>'Preço (R$)','ativo'=>'Ativo','comercializavel_pdv'=>'PDV']};
  $editar=false;
  if($sec==='posicao'){
