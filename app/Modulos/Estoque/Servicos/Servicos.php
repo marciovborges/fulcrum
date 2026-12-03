@@ -11,10 +11,18 @@ final class Servicos {
         if(!in_array($empresa,array_map('intval',array_column($empresas,'id')),true))throw new DomainException('Empresa não autorizada.');
         return $db;
     }
-    public static function listar(PDO $central,int $u,int $org,int $empresa,int $apos=0,bool $pdv=false): array {
+    public static function listar(PDO $central,int $u,int $org,int $empresa,int $apos=0,bool $pdv=false,string $busca=''): array {
         $db=self::contexto($central,$u,$org,$empresa,'estoque.consultar');
-        $s=$db->prepare('SELECT * FROM estoque_servicos WHERE empresa_id=? AND id>?'.($pdv?' AND ativo=1 AND comercializavel_pdv=1':'').' ORDER BY id LIMIT 200');
-        $s->execute([$empresa,$apos]);return $s->fetchAll(PDO::FETCH_ASSOC);
+        $sql='SELECT * FROM estoque_servicos WHERE empresa_id=? AND id>?'.($pdv?' AND ativo=1 AND comercializavel_pdv=1':'');
+        $args=[$empresa,$apos];
+        $busca=trim($busca);
+        if(!mb_check_encoding($busca,'UTF-8')||mb_strlen($busca)>180)throw new DomainException('Pesquisa inválida.');
+        if($busca!==''){
+            $sql.=" AND (CONVERT(nome USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE CONVERT(? USING utf8mb4) COLLATE utf8mb4_unicode_ci ESCAPE '!' OR CONVERT(codigo_interno USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE CONVERT(? USING utf8mb4) COLLATE utf8mb4_unicode_ci ESCAPE '!')";
+            $padrao='%'.strtr($busca,['!'=>'!!','%'=>'!%','_'=>'!_']).'%';
+            $args[]=$padrao;$args[]=$padrao;
+        }
+        $s=$db->prepare($sql.' ORDER BY id LIMIT 200');$s->execute($args);return $s->fetchAll(PDO::FETCH_ASSOC);
     }
     // Catálogo contratual: não depende da habilitação do serviço no PDV.
     public static function pesquisarParaContrato(PDO $central,int $u,int $org,int $empresa,string $termo='',int $apos=0): array {
@@ -85,9 +93,18 @@ final class Servicos {
             $db->commit();
         }catch(\Throwable $e){if($db->inTransaction())$db->rollBack();if($e instanceof \PDOException&&(int)($e->errorInfo[1]??0)===1062)throw new DomainException('Código de serviço já utilizado.');throw $e;}
     }
-    public static function grupos(PDO $central,int $u,int $org,int $empresa,int $apos=0): array {
+    public static function grupos(PDO $central,int $u,int $org,int $empresa,int $apos=0,string $busca=''): array {
         $db=self::contexto($central,$u,$org,$empresa,'estoque.consultar');
-        $s=$db->prepare('SELECT * FROM estoque_grupos_servicos WHERE empresa_id=? AND id>? ORDER BY id LIMIT 200');$s->execute([$empresa,$apos]);return $s->fetchAll(PDO::FETCH_ASSOC);
+        $sql='SELECT * FROM estoque_grupos_servicos WHERE empresa_id=? AND id>?';
+        $args=[$empresa,$apos];
+        $busca=trim($busca);
+        if(!mb_check_encoding($busca,'UTF-8')||mb_strlen($busca)>180)throw new DomainException('Pesquisa inválida.');
+        if($busca!==''){
+            $sql.=" AND (CONVERT(nome USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE CONVERT(? USING utf8mb4) COLLATE utf8mb4_unicode_ci ESCAPE '!')";
+            $padrao='%'.strtr($busca,['!'=>'!!','%'=>'!%','_'=>'!_']).'%';
+            $args[]=$padrao;
+        }
+        $s=$db->prepare($sql.' ORDER BY id LIMIT 200');$s->execute($args);return $s->fetchAll(PDO::FETCH_ASSOC);
     }
     public static function salvarGrupo(PDO $central,int $u,int $org,int $empresa,int $id,string $nome,bool $ativo=true): int {
         $nome=trim($nome);
