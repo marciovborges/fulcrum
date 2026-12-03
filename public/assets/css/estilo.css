@@ -252,3 +252,11 @@ form.contrato-formulario{max-width:none;width:100%;margin:0}
 .contrato-itens-cabecalho{display:none}
 @media(min-width:901px){.contrato-itens-cabecalho{display:grid;grid-template-columns:minmax(0,3fr) repeat(4,minmax(0,1fr)) auto;gap:12px;background:#234d70;color:#fff;border-radius:6px;padding:10px;font-size:.85rem;font-weight:600}.contrato-itens-cabecalho span:last-child{min-width:110px}.contrato-item [data-contrato-remover]{min-width:110px}}
 .contrato-catalogo [data-contrato-vazio]{padding:12px;text-align:center;color:#475569;border:1px dashed #cbd5e1;border-radius:6px}
+
+/* Documentação e ações de formulários reutilizáveis. */
+.contrato-grade.contrato-documentacao{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
+.ui-anexo small{display:block;margin-top:6px;font-weight:400;color:#475569;font-size:.85rem}
+.ui-anexo input[type=file]{display:block;margin-top:8px}
+.ui-rodape-formulario{display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:10px;border-top:1px solid #dce5eb;padding-top:14px;margin-top:14px}
+.ui-rodape-formulario .ui-acao{width:auto;margin:0}
+@media(max-width:540px){.contrato-grade.contrato-documentacao{grid-template-columns:minmax(0,1fr)}}

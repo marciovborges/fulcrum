@@ -170,9 +170,9 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  $camposHtml['proporcional']='<label><input type="checkbox" name="proporcional" value="1"'.(!empty($v['proporcional'])?' checked':'').'> Cobrança proporcional</label>';
  return '<fieldset class="contrato-secao"><legend>1. Identificação do contrato</legend><div class="contrato-grade">'.$camposHtml['pessoa_id'].$camposHtml['numero'].$camposHtml['descricao'].$camposHtml['inicio'].$camposHtml['termino'].$camposHtml['primeira_competencia'].'</div></fieldset><fieldset class="contrato-secao"><legend>2. Configuração financeira</legend><div class="contrato-grade">'.$camposHtml['categoria_id'].$camposHtml['centro_custo_id'].$camposHtml['mes_cobranca'].$camposHtml['dia_geracao'].$camposHtml['dia_vencimento'].$camposHtml['proporcional'].'</div></fieldset>';
  };
- $anexo='<fieldset class="contrato-secao"><legend>4. Documentação (opcional)</legend><div class="contrato-grade"><label>Tipo<select name="anexo_tipo" required>';
+ $anexo='<fieldset class="contrato-secao"><legend>4. Documentação (opcional)</legend><div class="contrato-grade contrato-documentacao"><label>Tipo<select name="anexo_tipo" required>';
  foreach(['CONTRATO'=>'Contrato','ADITIVO'=>'Aditivo','PROPOSTA'=>'Proposta','RENOVACAO'=>'Renovação','DISTRATO'=>'Distrato','OUTRO'=>'Outro'] as $k=>$l)$anexo.='<option value="'.$k.'">'.$l.'</option>';
- $anexo.='</select></label><label>Descrição<input name="anexo_descricao" maxlength="180"></label><label>Arquivo PDF/JPEG/PNG até 10 MiB<input type="file" name="arquivo" accept=".pdf,.jpg,.jpeg,.png"></label></div></fieldset>';
+ $anexo.='</select></label><label>Descrição<input name="anexo_descricao" maxlength="180"></label><label class="ui-anexo">Selecionar documento<input type="file" name="arquivo" accept=".pdf,.jpg,.jpeg,.png"><small>Formatos PDF, JPEG e PNG. Limite de 10 MiB. O envio é opcional.</small></label></div></fieldset>';
  if($secao==='editar'){
  if(!$editar)throw new DomainException('Sem autorização para editar contratos.');
  $id=filter_var($_GET['contrato'],FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
@@ -187,7 +187,7 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  }
  $q=$db->prepare('SELECT competencia,valor FROM contratos_valores WHERE empresa_id=? AND contrato_id=? ORDER BY competencia DESC LIMIT 1');$q->execute([$e,$id]);$mensal=$q->fetch(PDO::FETCH_ASSOC);
  if($mensal)$h.='<p>Último valor registrado: R$ '.$esc($mensal['valor']).' — competência '.$esc($mensal['competencia']).'</p>';
- $h.='<p>A composição original é preservada. Para reajustes e renovação, utilize as operações na visualização do contrato.</p></fieldset>'.$anexo.'<div class="ui-acoes contrato-acoes"><a class="ui-acao" href="'.$voltar.'">Cancelar</a><button class="ui-acao ui-novo">Salvar alterações</button></div></form></div>';
+ $h.='<p>A composição original é preservada. Para reajustes e renovação, utilize as operações na visualização do contrato.</p></fieldset>'.$anexo.'<div class="ui-acoes contrato-acoes ui-rodape-formulario"><a class="ui-acao" href="'.$voltar.'">Cancelar</a><button class="ui-acao ui-novo">Salvar alterações</button></div></form></div>';
  pagina($titulos[$secao],$h);return;
  }
  if($secao==='novo'){
@@ -213,7 +213,7 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  }
  $itensHtml.='<div class="ui-acoes"><button type="button" class="ui-acao" data-contrato-adicionar hidden>+ Adicionar serviço</button></div><div class="contrato-grade"><label>Acréscimo global (R$)<input name="acrescimo_global" type="number" min="0" step="0.01" value="0"></label><label>Acréscimo percentual (%) — alternativo<input name="acrescimo_percentual" type="number" min="0" max="100" step="0.01"></label><label>Desconto global (R$)<input name="desconto_global" type="number" min="0" step="0.01" value="0"></label><label>Desconto percentual (%) — alternativo<input name="desconto_percentual" type="number" min="0" max="100" step="0.01"></label></div><p>Para cada ajuste, informe valor em reais ou percentual sobre o subtotal, não ambos.</p></fieldset>';
  }
- if($editar)$h.='<div class="ui-cadastro contrato-formulario">'.$form('salvar').$campos(['dia_geracao'=>1,'dia_vencimento'=>10]).'<fieldset class="contrato-secao"><legend>3. Serviços e valores</legend><label>Mensalidade fixa (quando não houver serviços)<input name="valor" type="number" min="0.01" step="0.01"></label>'.$itensHtml.'<div class="contrato-resumo"><strong>Valor mensal estimado</strong><output data-contrato-total aria-live="polite">Informe os valores</output><small>O servidor confirma os valores ao salvar.</small></div></fieldset>'.$pagamento.str_replace('4. Documentação','5. Documentação',$anexo).'<div class="ui-acoes contrato-acoes"><a class="ui-acao" href="/comercial/contratos?secao=consulta">Cancelar</a><button class="ui-acao ui-novo">Salvar contrato</button></div></form></div>';
+ if($editar)$h.='<div class="ui-cadastro contrato-formulario">'.$form('salvar').$campos(['dia_geracao'=>1,'dia_vencimento'=>10]).'<fieldset class="contrato-secao"><legend>3. Serviços e valores</legend><label>Mensalidade fixa (quando não houver serviços)<input name="valor" type="number" min="0.01" step="0.01"></label>'.$itensHtml.'<div class="contrato-resumo"><strong>Valor mensal estimado</strong><output data-contrato-total aria-live="polite">Informe os valores</output><small>O servidor confirma os valores ao salvar.</small></div></fieldset>'.$pagamento.str_replace('4. Documentação','5. Documentação',$anexo).'<div class="ui-acoes contrato-acoes ui-rodape-formulario"><a class="ui-acao" href="/comercial/contratos?secao=consulta">Cancelar</a><button class="ui-acao ui-novo">Salvar contrato</button></div></form></div>';
  else $h.='<p>Sem autorização para cadastrar contratos nesta empresa.</p>';
  pagina($titulos[$secao],$h);return;}
  $pagina=filter_var($_GET['pagina']??1,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>100000]]);

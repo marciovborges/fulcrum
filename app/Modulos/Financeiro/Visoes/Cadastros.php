@@ -91,6 +91,6 @@ final class Cadastros {
             $h.='</label>';
         }
         if($grupo!=='')$h.='</div></fieldset>';
-        }return $h.'<button>Salvar</button></form>';
+        }return $h.'<div class="ui-acoes ui-rodape-formulario"><button class="ui-acao ui-novo">Salvar</button></div></form>';
     }
 }
