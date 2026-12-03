@@ -28,6 +28,13 @@ final class Contratos {
     }
     public static function salvar(PDO $central,int $u,int $org,int $empresa,array $d,?int $id=null,?array $anexo=null):int {
         $db=self::contexto($central,$u,$org,$empresa,'comercial.editar');$dados=self::dados($d);
+        $modalidade=$d['modalidade_cobranca']??'RECORRENTE';
+        if(!in_array($modalidade,['RECORRENTE','ANTECIPADA'],true)||($id!==null&&(isset($d['modalidade_cobranca'])||array_key_exists('parcelas_contrato',$d))))throw new DomainException('Modalidade inválida ou alteração exige revisão.');
+        if($id===null&&$modalidade==='ANTECIPADA'){
+            self::contexto($central,$u,$org,$empresa,'comercial.cobrar');
+            self::contexto($central,$u,$org,$empresa,'financeiro.editar');
+            if(!is_array($d['parcelas_contrato']??null)||!$d['parcelas_contrato'])throw new DomainException('Informe as parcelas.');
+        }elseif(array_key_exists('parcelas_contrato',$d))throw new DomainException('Parcelas exigem modalidade antecipada.');
         $db->beginTransaction();
         try{
             if($id!==null&&(array_key_exists('itens',$d)||isset($d['acrescimo_global'])||isset($d['desconto_global'])||isset($d['acrescimo_percentual'])||isset($d['desconto_percentual'])))throw new DomainException('Alteração de itens exige revisão contratual.');
@@ -61,11 +68,13 @@ final class Contratos {
                 $valor=Titulos::centavos($composicao!==null?ValoresContratuais::ajustar($composicao['total'],$acrescimo,$desconto):(string)($d['valor']??''));if($valor<=0)throw new DomainException('Mensalidade inválida.');
                 $db->prepare('INSERT INTO contratos(empresa_id,pessoa_id,categoria_id,centro_custo_id,numero,descricao,inicio,termino,primeira_competencia,dia_geracao,dia_vencimento,mes_cobranca,proporcional) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)')->execute([$empresa,...$dados]);
                 $id=(int)$db->lastInsertId();
+                if($modalidade==='ANTECIPADA')$db->prepare('UPDATE contratos SET modalidade_cobranca=? WHERE empresa_id=? AND id=?')->execute([$modalidade,$empresa,$id]);
                 if($composicao!==null){
                     ItensContratuais::inserir($db,$empresa,$id,$composicao['itens']);
                     $db->prepare('UPDATE contratos SET acrescimo_original=?,desconto_original=?,acrescimo_percentual_original=?,desconto_percentual_original=? WHERE empresa_id=? AND id=?')->execute([$acrescimo,$desconto,$taxaA,$taxaD,$empresa,$id]);
                 }
                 $db->prepare('INSERT INTO contratos_valores(empresa_id,contrato_id,competencia,valor) VALUES(?,?,?,?)')->execute([$empresa,$id,$dados[7],Titulos::decimal($valor)]);
+                if($modalidade==='ANTECIPADA')ParcelamentoContratual::inserirNaTransacao($db,$u,$empresa,$id,$d['parcelas_contrato']);
             }else{
                 if($anterior['primeira_competencia']!==$dados[7])throw new DomainException('Primeira competência é imutável após cadastro.');
                 $db->prepare('UPDATE contratos SET pessoa_id=?,categoria_id=?,centro_custo_id=?,numero=?,descricao=?,inicio=?,termino=?,primeira_competencia=?,dia_geracao=?,dia_vencimento=?,mes_cobranca=?,proporcional=? WHERE empresa_id=? AND id=?')->execute([...$dados,$empresa,$id]);
@@ -81,8 +90,8 @@ final class Contratos {
         if($v<=0||CalendarioContratual::data($competencia)->format('d')!=='01')throw new DomainException('Reajuste inválido.');
         $db->beginTransaction();
         try{
-            $s=$db->prepare('SELECT primeira_competencia,termino,situacao FROM contratos WHERE empresa_id=? AND id=? FOR UPDATE');$s->execute([$empresa,$id]);$c=$s->fetch(PDO::FETCH_ASSOC);
-            if(!$c||!in_array($c['situacao'],['ATIVO','SUSPENSO'],true)||$competencia<=$c['primeira_competencia']||($c['termino']&&$competencia>$c['termino']))throw new DomainException('Competência indisponível.');
+            $s=$db->prepare('SELECT primeira_competencia,termino,situacao,modalidade_cobranca FROM contratos WHERE empresa_id=? AND id=? FOR UPDATE');$s->execute([$empresa,$id]);$c=$s->fetch(PDO::FETCH_ASSOC);
+            if(!$c||$c['modalidade_cobranca']==='ANTECIPADA'||!in_array($c['situacao'],['ATIVO','SUSPENSO'],true)||$competencia<=$c['primeira_competencia']||($c['termino']&&$competencia>$c['termino']))throw new DomainException('Competência indisponível.');
             $s=$db->prepare('SELECT 1 FROM contratos_cobrancas WHERE empresa_id=? AND contrato_id=? AND competencia>=? LIMIT 1');$s->execute([$empresa,$id,$competencia]);if($s->fetchColumn())throw new DomainException('Já existem cobranças nesta competência ou posteriores.');
             $db->prepare('INSERT INTO contratos_valores(empresa_id,contrato_id,competencia,valor) VALUES(?,?,?,?)')->execute([$empresa,$id,$competencia,Titulos::decimal($v)]);
             Permissoes::auditar($db,$u,'comercial.reajuste','empresa='.$empresa.' contrato='.$id.' competencia='.$competencia.' valor='.Titulos::decimal($v));
