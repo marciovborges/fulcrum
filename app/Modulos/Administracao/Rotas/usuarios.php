@@ -55,12 +55,12 @@ $r->adicionar('GET','/cadastros/usuarios',static function():void{
    $h.='<section class="painel">';
    $h.='<form method="post" action="/cadastros/usuarios"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="acao" value="modelo"><input type="hidden" name="id" value="'.$id.'"><label>Nome do perfil<input name="nome" maxlength="100" required value="'.$e($perfil['nome']).'"></label><p>Alterações afetam todos os usuários que herdam este perfil.</p>';
    foreach(PermissoesIndividuais::CATALOGO as $grupo=>$acoes){$h.='<fieldset><legend>'.$e($grupo).'</legend>';foreach($acoes as $p=>$nome)$h.='<label><input type="checkbox" name="permissoes[]" value="'.$e($p).'"'.(in_array($p,$perfil['permissoes'],true)?' checked':'').'>'.$e($nome).'</label>';$h.='</fieldset>';}
-   $h.='<button>Salvar perfil</button><a class="ui-acao" href="/cadastros/usuarios?modelos=0">Cancelar</a></form></section>';pagina('Modelos de perfis',$h.'</div>');return;
+   $h.='<div class="ui-acoes ui-rodape-formulario"><button class="ui-acao ui-novo">Salvar perfil</button></div><a class="ui-acao" href="/cadastros/usuarios?modelos=0">Cancelar</a></form></section>';pagina('Modelos de perfis',$h.'</div>');return;
   }
   if(isset($_GET['editar'])){
    $id=filter_var($_GET['editar'],FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);if(!$id)throw new DomainException('Usuário inválido.');
    $q=$c->prepare('SELECT u.nome,u.email FROM usuarios u JOIN usuarios_organizacoes v ON v.usuario_id=u.id WHERE u.id=? AND v.organizacao_id=? AND v.administrador=0 AND u.administrador_plataforma=0');$q->execute([$id,$o]);$v=$q->fetch(PDO::FETCH_ASSOC);if(!$v)throw new DomainException('Usuário indisponível.');
-   $h.='<section class="painel"><h2>Editar usuário</h2><form method="post" action="/cadastros/usuarios"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="acao" value="editar"><input type="hidden" name="id" value="'.$id.'"><label>Nome<input name="nome" required maxlength="180" value="'.$e($v['nome']).'"></label><label>E-mail<input name="email" type="email" required maxlength="190" value="'.$e($v['email']).'"></label><button>Salvar alterações</button></form></section>';
+   $h.='<section class="painel"><h2>Editar usuário</h2><form method="post" action="/cadastros/usuarios"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="acao" value="editar"><input type="hidden" name="id" value="'.$id.'"><label>Nome<input name="nome" required maxlength="180" value="'.$e($v['nome']).'"></label><label>E-mail<input name="email" type="email" required maxlength="190" value="'.$e($v['email']).'"></label><div class="ui-acoes ui-rodape-formulario"><button class="ui-acao ui-novo">Salvar alterações</button></div></form></section>';
   }
   if(isset($_GET['configurar'])){
    $alvo=filter_var($_GET['configurar'],FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
@@ -74,7 +74,7 @@ $r->adicionar('GET','/cadastros/usuarios',static function():void{
    foreach($empresas as $emp){
     $id=(int)$emp['id'];$h.='<form method="post" action="/cadastros/usuarios"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="acao" value="vincular"><input type="hidden" name="id" value="'.$alvo.'"><input type="hidden" name="empresa" value="'.$id.'"><h3>'.$e($emp['nome']).'</h3><p>'.(in_array($id,$vinculos,true)?'Vinculado':'Sem vínculo ativo').'</p>';
     foreach($perfis as $p)$h.='<label><input type="checkbox" name="perfis[]" value="'.(int)$p['id'].'"'.(in_array((int)$p['id'],$atuais[$id]??[],true)?' checked':'').'>'.$e($p['nome']).'</label>';
-    $h.='<button>Salvar vínculo e perfis</button></form>';
+    $h.='<div class="ui-acoes ui-rodape-formulario"><button class="ui-acao ui-novo">Salvar vínculo e perfis</button></div></form>';
     if(in_array($id,$vinculos,true))$h.='<form method="post" action="/cadastros/usuarios"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="acao" value="desvincular"><input type="hidden" name="id" value="'.$alvo.'"><input type="hidden" name="empresa" value="'.$id.'"><p>Revogar remove os perfis e permissões individuais desta empresa. Um novo vínculo exige nova configuração.</p><label><input type="checkbox" required> Confirmo a revogação do acesso</label><button>Revogar acesso à empresa</button></form>';
     if(in_array($id,$vinculos,true)&&\Fulcrum\Nucleo\Ambiente::obter('PERMISSOES_INDIVIDUAIS_HABILITADAS','false')==='true')$h.='<a href="/cadastros/usuarios?configurar='.$alvo.'&amp;permissoes='.$id.'">Permissões individuais</a>';
    }
