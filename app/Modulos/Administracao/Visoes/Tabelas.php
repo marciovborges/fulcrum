@@ -28,7 +28,7 @@ final class Tabelas {
                         if($campo==='id')continue;
                         $janelas.='<label>'.($campo==='email'?'E-mail':'Nome').'<input required type="'.($campo==='email'?'email':'text').'" name="'.$campo.'" value="'.self::e((string)($linha[$campo]??'')).'"></label>';
                     }
-                    $janelas.='<button>Salvar</button></form></section></dialog>';
+                    $janelas.='<div class="ui-acoes ui-rodape-formulario"><button class="ui-acao ui-novo">Salvar</button></div></form></section></dialog>';
                 }
                 if($estado){
                     $id='admin-estado-'.(int)$linha['id'];
