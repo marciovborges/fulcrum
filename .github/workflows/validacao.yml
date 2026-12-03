@@ -1,8 +1,6 @@
 name: Validacao Fulcrum
 on:
-  push:
-    branches: ['desenvolvimento/**']
-  pull_request:
+  # Validacao completa sob demanda para economizar a franquia de Actions.
   workflow_dispatch:
 permissions:
   contents: read
