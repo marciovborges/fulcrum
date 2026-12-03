@@ -33,7 +33,7 @@ final class Contratos {
         if($id===null&&$modalidade==='ANTECIPADA'){
             self::contexto($central,$u,$org,$empresa,'comercial.cobrar');
             self::contexto($central,$u,$org,$empresa,'financeiro.editar');
-            if(!is_array($d['plano_parcelas']??null)||array_key_exists('parcelas_contrato',$d))throw new DomainException('Informe as parcelas.');
+            if(!is_array($d['plano_parcelas']??null)||(array_key_exists('parcelas_contrato',$d)&&!is_array($d['parcelas_contrato'])))throw new DomainException('Informe as parcelas.');
         }elseif(array_key_exists('parcelas_contrato',$d))throw new DomainException('Parcelas exigem modalidade antecipada.');
         $db->beginTransaction();
         try{
@@ -90,6 +90,7 @@ final class Contratos {
                         if($intervalo===false)throw new DomainException('Intervalo de vencimentos inválido.');
                         $parcelas=ParcelamentoContratual::planejar(Titulos::decimal($valor),$q,$modo,$primeiro,$dados[7],$f,$intervalo);
                     }else throw new DomainException('Informe o plano de parcelas.');
+                    if(array_key_exists('parcelas_contrato',$d))$parcelas=ParcelamentoContratual::personalizar($parcelas,$d['parcelas_contrato']);
                     ParcelamentoContratual::inserirNaTransacao($db,$u,$empresa,$id,$parcelas);
                 }
             }else{

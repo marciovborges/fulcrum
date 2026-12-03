@@ -25,6 +25,24 @@ final class ParcelamentoContratual {
         }
         return $r;
     }
+    // Personalização mantém quantidade, competências e total calculados pelo servidor.
+    public static function personalizar(array $plano,array $ajustes):array {
+        if(count($plano)!==count($ajustes)||!array_is_list($ajustes))throw new DomainException('Quantidade de parcelas divergente.');
+        $esperado=0;$informado=0;
+        foreach($plano as $i=>$p){
+            $a=$ajustes[$i];
+            if(!is_array($a)||array_diff(array_keys($a),['valor','vencimento','forma_pagamento_id','categoria_id','centro_custo_id','observacao']))throw new DomainException('Personalização inválida.');
+            $esperado+=Titulos::centavos($p['valor']);
+            $p=array_replace($p,$a);
+            if(!is_string($p['valor'])||!is_string($p['vencimento']))throw new DomainException('Valor ou vencimento inválido.');
+            $v=Titulos::centavos($p['valor']);
+            if($v<=0)throw new DomainException('Parcela deve ter valor positivo.');
+            CalendarioContratual::data($p['vencimento']);
+            $informado+=$v;$plano[$i]=$p;
+        }
+        if($esperado!==$informado)throw new DomainException('Total das parcelas diverge do plano contratual.');
+        return $plano;
+    }
     // Chamador valida permissões comercial.cobrar e financeiro.editar e controla a transação.
     public static function inserirNaTransacao(PDO $db,int $u,int $empresa,int $contrato,array $parcelas):void {
         if(!$db->inTransaction())throw new \LogicException('Transação obrigatória.');
