@@ -248,3 +248,7 @@ form.contrato-formulario{max-width:none;width:100%;margin:0}
 
 .contrato-busca{display:flex;align-items:end;gap:10px;flex-wrap:wrap}.contrato-busca label{flex:1 1 240px;max-width:480px;margin:0}.contrato-busca button{margin:0}.contrato-item output{display:block;text-align:right;font-weight:600;font-variant-numeric:tabular-nums;padding:10px 0}
 @media(min-width:901px){.contrato-item{grid-template-columns:minmax(0,3fr) repeat(4,minmax(0,1fr)) auto}.contrato-item [data-contrato-remover]{grid-column:auto;align-self:end;margin:0}}
+
+.contrato-itens-cabecalho{display:none}
+@media(min-width:901px){.contrato-itens-cabecalho{display:grid;grid-template-columns:minmax(0,3fr) repeat(4,minmax(0,1fr)) auto;gap:12px;background:#234d70;color:#fff;border-radius:6px;padding:10px;font-size:.85rem;font-weight:600}.contrato-itens-cabecalho span:last-child{min-width:110px}.contrato-item [data-contrato-remover]{min-width:110px}}
+.contrato-catalogo [data-contrato-vazio]{padding:12px;text-align:center;color:#475569;border:1px dashed #cbd5e1;border-radius:6px}

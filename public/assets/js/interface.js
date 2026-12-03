@@ -328,12 +328,13 @@ document.querySelectorAll('.contrato-formulario [data-catalogo-contrato]').forEa
  const linhas=Array.from(bloco.querySelectorAll('[data-contrato-item]'));
  const adicionar=bloco.querySelector('[data-contrato-adicionar]');
  if(!adicionar||!linhas.length)return;
- const atualizar=()=>{adicionar.hidden=!linhas.some(l=>l.hidden);};
+ const vazio=bloco.querySelector('[data-contrato-vazio]');
+ const atualizar=()=>{adicionar.hidden=!linhas.some(l=>l.hidden);if(vazio)vazio.hidden=linhas.some(l=>!l.hidden);};
  const mostrar=(linha,visivel)=>{linha.hidden=!visivel;linha.querySelectorAll('input,select').forEach(c=>c.disabled=!visivel);};
  linhas.forEach((linha,i)=>{
   const remover=linha.querySelector('[data-contrato-remover]');
   const servico=linha.querySelector('select');
-  mostrar(linha,i===0||!!servico.value);
+  mostrar(linha,!!servico.value);
   remover.hidden=false;
   remover.addEventListener('click',()=>{
    servico.value='';
