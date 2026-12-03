@@ -15,12 +15,26 @@ final class Auxiliares {
         if(!in_array($empresa,array_map('intval',array_column($empresas,'id')),true))throw new DomainException('Empresa não autorizada.');
         return $db;
     }
-    public static function listar(PDO $central,int $u,int $org,int $empresa,string $tipo,int $apos=0): array {
+    public static function listar(PDO $central,int $u,int $org,int $empresa,string $tipo,int $apos=0,string $busca=''): array {
         $t=self::tabela($tipo);
         $db=self::contexto($central,$u,$org,$empresa,'estoque.consultar');
         $local=$tipo==='locais';
-        $s=$db->prepare("SELECT * FROM $t ".($local?"WHERE empresa_id=? AND id>? ":"WHERE id>? ")."ORDER BY id LIMIT 200");
-        $s->execute($local?[$empresa,$apos]:[$apos]);return $s->fetchAll(PDO::FETCH_ASSOC);
+        $sql="SELECT * FROM $t ".($local?"WHERE empresa_id=? AND id>?":"WHERE id>?");
+        $args=$local?[$empresa,$apos]:[$apos];
+        $busca=trim($busca);
+        if(!mb_check_encoding($busca,'UTF-8')||mb_strlen($busca)>180)throw new DomainException('Pesquisa inválida.');
+        if($busca!==''){
+            $padrao='%'.strtr($busca,['!'=>'!!','%'=>'!%','_'=>'!_']).'%';
+            $sql.=" AND (CONVERT(nome USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE CONVERT(? USING utf8mb4) COLLATE utf8mb4_unicode_ci ESCAPE '!'";
+            $args[]=$padrao;
+            if($tipo==='unidades'){
+                $sql.=" OR CONVERT(sigla USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE CONVERT(? USING utf8mb4) COLLATE utf8mb4_unicode_ci ESCAPE '!'";
+                $args[]=$padrao;
+            }
+            $sql.=")";
+        }
+        $s=$db->prepare($sql." ORDER BY id LIMIT 200");
+        $s->execute($args);return $s->fetchAll(PDO::FETCH_ASSOC);
     }
     public static function salvar(PDO $central,int $u,int $org,int $empresa,string $tipo,int $id,string $nome,string $sigla=''): int {
         $t=self::tabela($tipo);
