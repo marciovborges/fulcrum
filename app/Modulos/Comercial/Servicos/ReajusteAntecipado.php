@@ -9,6 +9,15 @@ use Fulcrum\Nucleo\Permissoes;
 
 final class ReajusteAntecipado
 {
+    /** Regra compartilhada para proteger parcelas com movimentação ou vencidas. */
+    public static function elegivel(array $titulo,array $parcelas,int $parcela,string $competencia,string $hoje,bool $possuiBaixa):bool
+    {
+        return !$titulo['cancelado'] && $titulo['data_competencia'] >= $competencia
+            && count($parcelas) === 1 && (int)$parcelas[0]['id'] === $parcela
+            && Titulos::centavos((string)$parcelas[0]['valor']) === Titulos::centavos((string)$titulo['valor'])
+            && $parcelas[0]['vencimento'] > $hoje && !$possuiBaixa;
+    }
+
     public static function executar(PDO $central, int $usuario, int $org, int $empresa, int $contrato,
         string $competencia, string $taxa, string $motivo, ?string $confirmacao = null): array
     {
@@ -53,10 +62,8 @@ final class ReajusteAntecipado
                 if (!$t || $t['cancelado'] || $t['data_competencia'] < $competencia) continue;
                 $parcelas->execute([$empresa, $candidata['titulo_id']]);
                 $ps = $parcelas->fetchAll(PDO::FETCH_ASSOC);
-                if (count($ps) !== 1 || $ps[0]['id'] != $candidata['parcela_id'] || Titulos::centavos((string)$ps[0]['valor']) !== Titulos::centavos((string)$t['valor'])
-                    || $ps[0]['vencimento'] <= $hoje) continue;
                 $baixas->execute([$empresa, $candidata['parcela_id']]);
-                if ($baixas->fetchColumn()) continue;
+                if (!self::elegivel($t,$ps,(int)$candidata['parcela_id'],$competencia,$hoje,(bool)$baixas->fetchColumn())) continue;
 
                 $antes = Titulos::centavos($t['valor']);
                 $aumento = Titulos::centavos(ValoresContratuais::percentual($t['valor'], $taxa));
