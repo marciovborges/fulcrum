@@ -274,8 +274,13 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  $h.='</select></label><label>Motivo<textarea name="motivo" maxlength="250" required></textarea></label><p>Encerramento e cancelamento são definitivos. Cobranças já emitidas não são alteradas.</p><label><input type="checkbox" name="confirmar" value="1" required> Confirmo a alteração de situação.</label><button>Alterar situação</button></form></details>';
  }
  if(($v['modalidade_cobranca']??'RECORRENTE')==='ANTECIPADA'){
- $s=$db->prepare('SELECT cp.numero,cp.observacao,f.nome AS forma_pagamento,p.vencimento,p.valor,p.titulo_id,t.cancelado,COALESCE((SELECT SUM(CASE WHEN b.estorno_de IS NULL THEN b.principal ELSE -b.principal END) FROM baixas_financeiras b WHERE b.empresa_id=p.empresa_id AND b.parcela_id=p.id),0) AS liquidado FROM contratos_parcelas cp JOIN vendas_formas_pagamento f ON f.empresa_id=cp.empresa_id AND f.id=cp.forma_pagamento_id JOIN parcelas_financeiras p ON p.empresa_id=cp.empresa_id AND p.id=cp.parcela_id JOIN titulos_financeiros t ON t.empresa_id=p.empresa_id AND t.id=p.titulo_id WHERE cp.empresa_id=? AND cp.contrato_id=? ORDER BY cp.numero');
+ $s=$db->prepare('SELECT cp.numero,cp.forma_pagamento_id,cp.observacao,(SELECT COUNT(*) FROM baixas_financeiras bh WHERE bh.empresa_id=p.empresa_id AND bh.parcela_id=p.id) AS historico,f.nome AS forma_pagamento,p.vencimento,p.valor,p.titulo_id,t.cancelado,COALESCE((SELECT SUM(CASE WHEN b.estorno_de IS NULL THEN b.principal ELSE -b.principal END) FROM baixas_financeiras b WHERE b.empresa_id=p.empresa_id AND b.parcela_id=p.id),0) AS liquidado FROM contratos_parcelas cp JOIN vendas_formas_pagamento f ON f.empresa_id=cp.empresa_id AND f.id=cp.forma_pagamento_id JOIN parcelas_financeiras p ON p.empresa_id=cp.empresa_id AND p.id=cp.parcela_id JOIN titulos_financeiros t ON t.empresa_id=p.empresa_id AND t.id=p.titulo_id WHERE cp.empresa_id=? AND cp.contrato_id=? ORDER BY cp.numero');
  $s->execute([$e,$id]);$parcelas=$s->fetchAll(PDO::FETCH_ASSOC);
+ $formasManutencao=[];
+ if($editar&&$cobrar&&in_array($v['situacao'],['ATIVO','SUSPENSO'],true)){
+ $q=$db->prepare('SELECT id,nome FROM vendas_formas_pagamento WHERE empresa_id=? AND ativo=1 ORDER BY nome');$q->execute([$e]);$formasManutencao=$q->fetchAll(PDO::FETCH_ASSOC);
+ }
+
  $emitido=0;$liquidado=0;$vencido=0;$cancelado=0;
  foreach($parcelas as $p){
  $pv=\Fulcrum\Modulos\Financeiro\Servicos\Titulos::centavos((string)$p['valor']);
@@ -287,9 +292,15 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  $h.='<section class="contrato-secao"><h3>Resumo financeiro das parcelas</h3><div class="contrato-grade">';
  foreach(['Emitido (sem cancelados)'=>$emitido,'Principal liquidado'=>$liquidado,'Saldo em aberto'=>max(0,$emitido-$liquidado),'Saldo vencido'=>$vencido,'Cancelado'=>$cancelado] as $rotulo=>$montante)$h.='<div><strong>'.$esc($rotulo).'</strong><p>R$ '.$esc(\Fulcrum\Modulos\Financeiro\Servicos\Titulos::decimal($montante)).'</p></div>';
  $h.='</div></section>';
- $h.='<section class="contrato-secao"><h3>Parcelas antecipadas</h3><div class="tabela-rolagem ui-listagem"><table><thead><tr><th>Parcela</th><th>Vencimento</th><th>Valor</th><th>Título</th><th>Forma de pagamento</th><th>Principal liquidado</th><th>Situação</th><th>Observação</th></tr></thead><tbody>';
- foreach($parcelas as $p)$h.='<tr><td>'.(int)$p['numero'].'</td><td>'.$esc($p['vencimento']).'</td><td>R$ '.$esc($p['valor']).'</td><td>#'.(int)$p['titulo_id'].'</td><td>'.$esc($p['forma_pagamento']).'</td><td>R$ '.$esc($p['liquidado']).'</td><td>'.($p['cancelado']?'Cancelado':($p['liquidado']>=$p['valor']?'Liquidado':($p['liquidado']>0?($p['vencimento']<date('Y-m-d')?'Parcial vencido':'Parcial'):($p['vencimento']<date('Y-m-d')?'Vencido':'Em aberto')))).'</td><td>'.$esc($p['observacao']??'').'</td></tr>';
- if(!$parcelas)$h.='<tr><td colspan="8">Nenhuma parcela vinculada.</td></tr>';
+ $h.='<section class="contrato-secao"><h3>Parcelas antecipadas</h3><div class="tabela-rolagem ui-listagem"><table><thead><tr><th>Parcela</th><th>Vencimento</th><th>Valor</th><th>Título</th><th>Forma de pagamento</th><th>Principal liquidado</th><th>Situação</th><th>Observação</th><th>Manutenção</th></tr></thead><tbody>';
+ foreach($parcelas as $p){$h.='<tr><td>'.(int)$p['numero'].'</td><td>'.$esc($p['vencimento']).'</td><td>R$ '.$esc($p['valor']).'</td><td>#'.(int)$p['titulo_id'].'</td><td>'.$esc($p['forma_pagamento']).'</td><td>R$ '.$esc($p['liquidado']).'</td><td>'.($p['cancelado']?'Cancelado':($p['liquidado']>=$p['valor']?'Liquidado':($p['liquidado']>0?($p['vencimento']<date('Y-m-d')?'Parcial vencido':'Parcial'):($p['vencimento']<date('Y-m-d')?'Vencido':'Em aberto')))).'</td><td>'.$esc($p['observacao']??'').'</td><td>';
+ if($formasManutencao&&!$p['cancelado']&&!(int)$p['historico']){
+ $h.='<details><summary>Alterar parcela</summary>'.$form('alterar_parcela',$id).'<input type="hidden" name="numero" value="'.(int)$p['numero'].'"><label>Vencimento<input type="date" name="vencimento" required value="'.$esc($p['vencimento']).'"></label><label>Forma de pagamento<select name="forma_pagamento_id" required>';
+ foreach($formasManutencao as $f)$h.='<option value="'.(int)$f['id'].'"'.((int)$f['id']===(int)$p['forma_pagamento_id']?' selected':'').'>'.$esc($f['nome']).'</option>';
+ $h.='</select></label><label>Motivo<textarea name="motivo" maxlength="250" required></textarea></label><div class="ui-acoes ui-rodape-formulario"><button class="ui-acao ui-novo">Salvar alteração</button></div></form></details>';
+ }else $h.='Indisponível';
+ $h.='</td></tr>';}
+ if(!$parcelas)$h.='<tr><td colspan="9">Nenhuma parcela vinculada.</td></tr>';
  $h.='</tbody></table></div></section>';
  }
  $s=$db->prepare('SELECT cc.competencia,cc.titulo_id,cc.criado_em,t.valor,t.cancelado FROM contratos_cobrancas cc JOIN titulos_financeiros t ON t.empresa_id=cc.empresa_id AND t.id=cc.titulo_id WHERE cc.empresa_id=? AND cc.contrato_id=? ORDER BY cc.competencia DESC LIMIT 60');$s->execute([$e,$id]);
@@ -366,6 +377,11 @@ $r->adicionar('POST','/comercial/contratos',static function():void{
  if($itens)$dados['itens']=$itens;
  }
  Contratos::salvar($c,$u,$o,$e,$dados,$id?:null,\Fulcrum\Modulos\Comercial\Servicos\Documentos::opcional($_FILES['arquivo']??[],$_POST));
+ }
+ elseif($acao==='alterar_parcela'&&$id){
+ $numero=filter_var($_POST['numero']??null,FILTER_VALIDATE_INT);$forma=filter_var($_POST['forma_pagamento_id']??null,FILTER_VALIDATE_INT);
+ if(!$numero||!$forma||!is_string($_POST['vencimento']??null)||!is_string($_POST['motivo']??null))throw new DomainException('Dados da parcela inválidos.');
+ \Fulcrum\Modulos\Comercial\Servicos\ManutencaoParcela::alterar($c,$u,$o,$e,$id,$numero,$_POST['vencimento'],$forma,$_POST['motivo']);
  }
  elseif($acao==='anexar'&&$id)\Fulcrum\Modulos\Comercial\Servicos\Documentos::anexar($c,$u,$o,$e,$id,$_FILES['arquivo']??[],(string)($_POST['anexo_tipo']??''),(string)($_POST['anexo_descricao']??''));
  elseif(in_array($acao,['arquivar','restaurar'],true)&&$id){
