@@ -56,4 +56,33 @@ final class ManutencaoParcela
             $db->commit();
         }catch(\Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
     }
+    public static function cancelar(PDO $central,int $u,int $org,int $empresa,int $contrato,int $numero,string $motivo):void
+    {
+        $db=Contratos::contexto($central,$u,$org,$empresa,'comercial.editar');
+        Contratos::contexto($central,$u,$org,$empresa,'comercial.cobrar');
+        Contratos::contexto($central,$u,$org,$empresa,'financeiro.editar');
+        $motivo=trim($motivo);
+        if($numero<1||$motivo===''||!mb_check_encoding($motivo,'UTF-8')||mb_strlen($motivo)>250)throw new DomainException('Motivo ou parcela inválidos.');
+        $db->beginTransaction();
+        try{
+            $s=$db->prepare('SELECT id FROM empresas WHERE id=? AND ativa=1 FOR UPDATE');$s->execute([$empresa]);
+            if(!$s->fetchColumn())throw new DomainException('Empresa indisponível.');
+            $s=$db->prepare("SELECT id FROM contratos WHERE empresa_id=? AND id=? AND modalidade_cobranca='ANTECIPADA' AND situacao IN ('ATIVO','SUSPENSO') FOR UPDATE");
+            $s->execute([$empresa,$contrato]);if(!$s->fetchColumn())throw new DomainException('Contrato indisponível.');
+            $s=$db->prepare('SELECT cp.parcela_id,p.titulo_id FROM contratos_parcelas cp JOIN parcelas_financeiras p ON p.empresa_id=cp.empresa_id AND p.id=cp.parcela_id WHERE cp.empresa_id=? AND cp.contrato_id=? AND cp.numero=?');
+            $s->execute([$empresa,$contrato,$numero]);$p=$s->fetch(PDO::FETCH_ASSOC);
+            if(!$p)throw new DomainException('Parcela indisponível.');
+            $s=$db->prepare("SELECT id FROM titulos_financeiros WHERE empresa_id=? AND id=? AND natureza='RECEITA' AND cancelado=0 FOR UPDATE");
+            $s->execute([$empresa,$p['titulo_id']]);if(!$s->fetchColumn())throw new DomainException('Título indisponível.');
+            $s=$db->prepare('SELECT id FROM parcelas_financeiras WHERE empresa_id=? AND titulo_id=? FOR UPDATE');
+            $s->execute([$empresa,$p['titulo_id']]);$ids=$s->fetchAll(PDO::FETCH_COLUMN);
+            if(count($ids)!==1||(int)$ids[0]!==(int)$p['parcela_id'])throw new DomainException('Composição financeira incompatível.');
+            $s=$db->prepare('SELECT id FROM baixas_financeiras WHERE empresa_id=? AND parcela_id=? LIMIT 1 FOR UPDATE');
+            $s->execute([$empresa,$p['parcela_id']]);if($s->fetchColumn())throw new DomainException('Parcela possui histórico de recebimento.');
+            $db->prepare('UPDATE titulos_financeiros SET cancelado=1 WHERE empresa_id=? AND id=?')->execute([$empresa,$p['titulo_id']]);
+            Permissoes::auditar($db,$u,'comercial.cancelar_parcela',"empresa=$empresa contrato=$contrato parcela=$numero titulo={$p['titulo_id']} motivo=$motivo");
+            $db->commit();
+        }catch(\Throwable $x){if($db->inTransaction())$db->rollBack();throw $x;}
+    }
+
 }
