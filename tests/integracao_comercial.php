@@ -526,11 +526,16 @@ $planoConv=['quantidade'=>2,'modo'=>'REPETIR','primeiro_vencimento'=>'2099-02-28
 $nega(fn()=>$pc::gerarExistente($central,1,1,1,$idConv,array_replace($planoConv,['quantidade'=>1])));
 $nega(fn()=>$pc::gerarExistente($central,1,1,1,$idConv,array_replace($planoConv,['forma_pagamento_id'=>999999])));
 conferir($pc::baseExistente($db,1,$idConv)===$baseConv,'Falha preserva modalidade e histórico');
-$pc::gerarExistente($central,1,1,1,$idConv,$planoConv);
+$assinaturaConv=$pc::assinaturaPrevia($baseConv,$planoConv);
+$nega(fn()=>$pc::gerarExistente($central,1,1,1,$idConv,$planoConv,null,str_repeat('0',64)));
+$nega(fn()=>$pc::gerarExistente($central,1,1,1,$idConv,array_replace($planoConv,['primeiro_vencimento'=>'2099-02-27']),null,$assinaturaConv));
+conferir($pc::baseExistente($db,1,$idConv)===$baseConv,'Prévia divergente preserva contrato');
+$ajustesConv=[['valor'=>'79.00','vencimento'=>'2099-02-28','forma_pagamento_id'=>(string)$formaRenovacao,'observacao'=>'CI parcela individual'],['valor'=>'81.00','vencimento'=>'2099-03-31','centro_custo_id'=>'0']];
+$pc::gerarExistente($central,1,1,1,$idConv,$planoConv,$ajustesConv,$assinaturaConv);
 $nega(fn()=>$pc::gerarExistente($central,1,1,1,$idConv,$planoConv));
 $qConv=$db->prepare('SELECT p.titulo_id,t.data_competencia,p.valor FROM contratos_parcelas cp JOIN parcelas_financeiras p ON p.empresa_id=cp.empresa_id AND p.id=cp.parcela_id JOIN titulos_financeiros t ON t.empresa_id=p.empresa_id AND t.id=p.titulo_id WHERE cp.empresa_id=1 AND cp.contrato_id=? ORDER BY cp.numero');
 $qConv->execute([$idConv]);$novasConv=$qConv->fetchAll(PDO::FETCH_ASSOC);
-conferir(array_column($novasConv,'data_competencia')===['2099-02-01','2099-03-01']&&array_column($novasConv,'valor')===['80.00','80.00'],'Conversão gera somente parcelas restantes');
+conferir(array_column($novasConv,'data_competencia')===['2099-02-01','2099-03-01']&&array_column($novasConv,'valor')===['79.00','81.00'],'Conversão gera somente parcelas restantes');
 conferir(Cobrancas::processar($db,1,1,$idConv,'2099-02-01','2099-02-28',true)===null,'Conversão bloqueia emissão recorrente');
 Cobrancas::manter($central,1,1,1,$idConv,'2099-01-01','Manutenção após conversão','81.00','2099-02-05');
 $qRec->execute([$tConv]);conferir($qRec->fetch(PDO::FETCH_ASSOC)['valor']==='81.00','Histórico continua disponível');
