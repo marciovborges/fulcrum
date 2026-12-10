@@ -12,6 +12,11 @@ $r->adicionar('GET','/financeiro/editar',static function():void{
  $db=Edicao::contexto(BancoDados::central(),(int)$_SESSION['usuario_id'],(int)($_SESSION['organizacao_id']??0),$e);
  $s=$db->prepare('SELECT * FROM titulos_financeiros WHERE empresa_id=? AND id=? AND cancelado=0');$s->execute([$e,$id]);$t=$s->fetch(PDO::FETCH_ASSOC);if(!$t)throw new DomainException('Título indisponível.');
  $esc=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
+ $contrato=Edicao::origemContratual($db,$e,$id);
+ if($contrato!==null){
+ pagina('Lançamento vinculado a contrato','<div class="painel"><p>Os dados deste lançamento são mantidos no módulo de Contratos. Os recebimentos integrais e parciais continuam disponíveis no Financeiro.</p><div class="ui-acoes"><a class="ui-acao" href="/comercial/contratos?empresa='.$e.'&amp;contrato='.$contrato.'">Consultar contrato de origem</a><a class="ui-acao" href="/financeiro?natureza='.$esc($t['natureza']).'">Voltar ao Financeiro</a></div></div>');
+ return;
+ }
  $form=static fn($a)=>'<form method="post" action="/financeiro"><input type="hidden" name="csrf" value="'.$esc(ProtecaoCsrf::token()).'"><input type="hidden" name="acao" value="'.$a.'"><input type="hidden" name="empresa_id" value="'.$e.'"><input type="hidden" name="titulo_id" value="'.$id.'"><input type="hidden" name="natureza" value="'.$esc($t['natureza']).'">';
  $h='<div class="painel">'.$form('editar_titulo');
  foreach(['descricao'=>'Descrição','documento'=>'Documento','data_emissao'=>'Emissão','data_competencia'=>'Competência'] as $k=>$l)$h.='<label>'.$l.'<input name="'.$k.'" type="'.(str_starts_with($k,'data_')?'date':'text').'" value="'.$esc($t[$k]).'"'.($k==='documento'?' maxlength="100"':($k==='descricao'?' required maxlength="250"':' required')).'></label>';
