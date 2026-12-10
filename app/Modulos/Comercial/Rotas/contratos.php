@@ -231,6 +231,28 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  $h.='<tr><td>'.$esc($v['numero']).'</td><td>'.$esc($v['descricao']).'</td><td>'.$esc($v['cliente']).'</td><td>'.$esc($v['situacao']).'</td><td><a class="acao-icone" data-icone="ver" title="Abrir contrato" aria-label="Abrir contrato" href="'.$esc($base.'&contrato='.(int)$v['id']).'">Abrir contrato</a></td></tr>';continue;
  }
  $id=(int)$v['id'];$h.='<section class="painel"><h3>'.$esc($v['numero']).' — '.$esc($v['descricao']).'</h3><p>'.$esc($v['cliente']).' | '.$esc($v['situacao']).' | '.$esc($v['inicio']).' a '.$esc($v['termino']??'prazo indeterminado').'</p>';
+ $abasContrato=['dados'=>'Dados gerais','servicos'=>'Serviços','cobrancas'=>'Cobranças','documentos'=>'Documentos','historico'=>'Histórico'];
+ $abaContrato=$_GET['aba']??'dados';
+ if(!is_string($abaContrato)||!isset($abasContrato[$abaContrato]))throw new DomainException('Aba inválida.');
+ $h.='<nav class="ui-acoes" aria-label="Seções do contrato">';
+ foreach($abasContrato as $chave=>$rotulo)$h.='<a class="ui-acao'.($abaContrato===$chave?' ui-novo':'').'"'.($abaContrato===$chave?' aria-current="page"':'').' href="'.$esc('/comercial/contratos?'.http_build_query(['empresa'=>$e,'contrato'=>$id,'aba'=>$chave])).'">'.$esc($rotulo).'</a>';
+ $h.='</nav>';
+
+ if($abaContrato==='dados'){
+ $q=$db->prepare('SELECT * FROM contratos WHERE empresa_id=? AND id=?');$q->execute([$e,$id]);$cadastro=$q->fetch(PDO::FETCH_ASSOC);
+ if(!$cadastro)throw new DomainException('Contrato indisponível.');
+ $podeEditar=$editar&&in_array($v['situacao'],['ATIVO','SUSPENSO'],true);
+ $h.='<details open><summary>Dados gerais e configuração financeira</summary><div class="ui-cadastro contrato-formulario">';
+ if($podeEditar)$h.=$form('salvar',$id).$campos($cadastro).'<div class="ui-acoes contrato-acoes ui-rodape-formulario"><button class="ui-acao ui-novo">Salvar alterações</button></div></form>';
+ else $h.='<p>Somente consulta.</p><fieldset disabled>'.$campos($cadastro).'</fieldset>';
+ $h.='</div></details>';
+ if($editar&&in_array($v['situacao'],['ATIVO','SUSPENSO'],true)){
+ $h.='<details><summary>Alterar situação</summary>'.$form('situacao',$id).'<label>Nova situação<select name="situacao" required>';
+ foreach(['ATIVO'=>'Reativar','SUSPENSO'=>'Suspender','ENCERRADO'=>'Encerrar','CANCELADO'=>'Cancelar'] as $k=>$l)if(Contratos::transicao($v['situacao'],$k))$h.='<option value="'.$k.'">'.$l.'</option>';
+ $h.='</select></label><label>Motivo<textarea name="motivo" maxlength="250" required></textarea></label><p>Encerramento e cancelamento são definitivos. Cobranças já emitidas permanecem exigíveis; parcelas antecipadas sem histórico de baixa podem ser canceladas individualmente nesta consulta, mediante autorização e justificativa.</p><label><input type="checkbox" name="confirmar" value="1" required> Confirmo a alteração de situação.</label><button>Alterar situação</button></form></details>';
+ }
+ }
+ if($abaContrato==='servicos'){
  if(\Fulcrum\Nucleo\Ambiente::obter('ESTOQUE_HABILITADO','false')==='true'){
  $si=$db->prepare('SELECT nome,descricao,quantidade,preco,desconto,total FROM contratos_itens WHERE empresa_id=? AND contrato_id=? ORDER BY id');
  $si->execute([$e,$id]);$itens=$si->fetchAll(PDO::FETCH_ASSOC);
@@ -240,24 +262,9 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  $h.='</tbody></table></div><p>Acréscimo original: R$ '.$esc($v['acrescimo_original']).($v['acrescimo_percentual_original']!==null?' ('.$esc($v['acrescimo_percentual_original']).'%)':'').' | Desconto original: R$ '.$esc($v['desconto_original']).($v['desconto_percentual_original']!==null?' ('.$esc($v['desconto_percentual_original']).'%)':'').'</p><p>Os valores originais não substituem o histórico de mensalidades e reajustes.</p></details>';
  }
  }
- $s=$db->prepare('SELECT competencia,valor FROM contratos_valores WHERE empresa_id=? AND contrato_id=? ORDER BY competencia DESC LIMIT 24');$s->execute([$e,$id]);$h.='<details><summary>Histórico de mensalidades (até 24)</summary>';
- foreach($s->fetchAll(PDO::FETCH_ASSOC) as $x)$h.='<p>'.$esc($x['competencia']).' — R$ '.$esc($x['valor']).'</p>';
- $h.='</details>';
- $q=$db->prepare('SELECT * FROM contratos WHERE empresa_id=? AND id=?');$q->execute([$e,$id]);$cadastro=$q->fetch(PDO::FETCH_ASSOC);
- if(!$cadastro)throw new DomainException('Contrato indisponível.');
- $podeEditar=$editar&&in_array($v['situacao'],['ATIVO','SUSPENSO'],true);
- $h.='<details open><summary>Dados gerais e configuração financeira</summary><div class="ui-cadastro contrato-formulario">';
- if($podeEditar)$h.=$form('salvar',$id).$campos($cadastro).'<div class="ui-acoes contrato-acoes ui-rodape-formulario"><button class="ui-acao ui-novo">Salvar alterações</button></div></form>';
- else $h.='<p>Somente consulta.</p><fieldset disabled>'.$campos($cadastro).'</fieldset>';
- $h.='</div></details>';
- if($podeEditar){
- if(($v['modalidade_cobranca']??'RECORRENTE')==='RECORRENTE')$h.='<details><summary>Reajustar mensalidade</summary>'.$form('reajustar',$id).'<label>Competência (dia 01)<input type="date" name="competencia" required></label><label>Novo valor<input type="number" name="valor" min="0.01" step="0.01" required></label><button>Registrar reajuste</button></form></details>';
- elseif($cobrar)$h.='<details><summary>Reajustar parcelas antecipadas</summary>'.$form('prever_reajuste_antecipado',$id)
- .'<label>Primeira competência (dia 01)<input type="date" name="competencia" required></label>'
- .'<label>Reajuste (%)<input name="taxa" type="number" min="0.01" max="100" step="0.01" required></label>'
- .'<label>Motivo<textarea name="motivo" maxlength="250" required></textarea></label>'
- .'<p>O reajuste inclui parcelas a vencer, em aberto e sem histórico de baixa.</p><button>Conferir reajuste</button></form></details>';
+ $h.='<p>Composição original preservada. Consulte o histórico para reajustes.</p>';
  }
+ if($abaContrato==='cobrancas'){
  if($cobrar&&$v['situacao']==='ATIVO'&&$v['modalidade_cobranca']==='RECORRENTE')$h.='<details><summary>Gerar cobrança individual</summary>'.$form('cobrar',$id).'<label>Competência (dia 01)<input type="date" name="competencia" required></label><button>Gerar cobrança individual</button></form></details>';
  if($editar&&$cobrar&&$v['situacao']==='ATIVO'&&$v['modalidade_cobranca']==='RECORRENTE'){
  $h.='<details><summary>Gerar cobranças em lote</summary>';
@@ -272,15 +279,6 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  $h.='</select></label><div class="ui-acoes ui-rodape-formulario"><button class="ui-acao ui-novo">Conferir parcelas</button></div></form>';
  }}
  $h.='</details>';
- }
- $s=$db->prepare('SELECT anterior,nova,motivo,criado_em FROM contratos_situacoes WHERE empresa_id=? AND contrato_id=? ORDER BY id DESC LIMIT 50');$s->execute([$e,$id]);
- $h.='<details><summary>Histórico de situações (até 50)</summary>';
- foreach($s->fetchAll(PDO::FETCH_ASSOC) as $x)$h.='<p>'.$esc($x['criado_em']).' — '.$esc($x['anterior']).' → '.$esc($x['nova']).' — '.$esc($x['motivo']).'</p>';
- $h.='</details>';
- if($editar&&in_array($v['situacao'],['ATIVO','SUSPENSO'],true)){
- $h.='<details><summary>Alterar situação</summary>'.$form('situacao',$id).'<label>Nova situação<select name="situacao" required>';
- foreach(['ATIVO'=>'Reativar','SUSPENSO'=>'Suspender','ENCERRADO'=>'Encerrar','CANCELADO'=>'Cancelar'] as $k=>$l)if(Contratos::transicao($v['situacao'],$k))$h.='<option value="'.$k.'">'.$l.'</option>';
- $h.='</select></label><label>Motivo<textarea name="motivo" maxlength="250" required></textarea></label><p>Encerramento e cancelamento são definitivos. Cobranças já emitidas permanecem exigíveis; parcelas antecipadas sem histórico de baixa podem ser canceladas individualmente nesta consulta, mediante autorização e justificativa.</p><label><input type="checkbox" name="confirmar" value="1" required> Confirmo a alteração de situação.</label><button>Alterar situação</button></form></details>';
  }
  if(($v['modalidade_cobranca']??'RECORRENTE')==='ANTECIPADA'){
  $s=$db->prepare('SELECT cp.numero,cp.forma_pagamento_id,cp.observacao,t.categoria_id,t.centro_custo_id,(SELECT COUNT(*) FROM baixas_financeiras bh WHERE bh.empresa_id=p.empresa_id AND bh.parcela_id=p.id) AS historico,f.nome AS forma_pagamento,p.vencimento,p.valor,p.titulo_id,t.cancelado,COALESCE((SELECT SUM(CASE WHEN b.estorno_de IS NULL THEN b.principal ELSE -b.principal END) FROM baixas_financeiras b WHERE b.empresa_id=p.empresa_id AND b.parcela_id=p.id),0) AS liquidado FROM contratos_parcelas cp JOIN vendas_formas_pagamento f ON f.empresa_id=cp.empresa_id AND f.id=cp.forma_pagamento_id JOIN parcelas_financeiras p ON p.empresa_id=cp.empresa_id AND p.id=cp.parcela_id JOIN titulos_financeiros t ON t.empresa_id=p.empresa_id AND t.id=p.titulo_id WHERE cp.empresa_id=? AND cp.contrato_id=? ORDER BY cp.numero');
@@ -336,6 +334,37 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  }
  if(!$linhasCobranca)$h.='<tr><td colspan="8">Nenhuma cobrança emitida.</td></tr>';
  $h.='</tbody></table></div></details>';
+ }
+ if($abaContrato==='documentos'){
+ $h.='<details><summary>Documentos e anexos</summary>';
+ foreach(\Fulcrum\Modulos\Comercial\Servicos\Documentos::listar($c,$u,$o,$e,$id) as $doc){
+ $did=(int)$doc['id'];$h.='<p>'.$esc($doc['nome_original']).' — '.$esc($doc['tipo']).' — '.$esc($doc['descricao']).' — '.($doc['arquivado_em']?'Arquivado':'Ativo').' <a class="acao-icone" data-icone="baixar" title="Baixar documento" aria-label="Baixar documento" href="/comercial/documentos/baixar?empresa='.$e.'&amp;contrato='.$id.'&amp;documento='.$did.'">Baixar</a></p>';
+ if($editar){
+ $acaoDoc=$doc['arquivado_em']?'restaurar':'arquivar';$rotuloDoc=$doc['arquivado_em']?'Restaurar':'Arquivar';$janelaDoc='doc-contrato-'.$id.'-'.$did;
+ $h.='<button type="button" class="acao-icone" data-icone="'.$acaoDoc.'" data-janela="'.$janelaDoc.'" title="'.$rotuloDoc.' documento" aria-label="'.$rotuloDoc.' documento" aria-haspopup="dialog">'.$rotuloDoc.'</button>';
+ $h.='<dialog id="'.$janelaDoc.'" class="janela-sobreposta" aria-labelledby="'.$janelaDoc.'-titulo"><header class="janela-sobreposta-cabecalho"><h3 id="'.$janelaDoc.'-titulo">'.$rotuloDoc.' documento</h3><button type="button" class="janela-fechar" aria-label="Fechar">×</button></header><section class="janela-sobreposta-corpo"><p>Confirme a operação para '.$esc($doc['nome_original']).'.</p>'.$form($acaoDoc,$id).'<input type="hidden" name="documento" value="'.$did.'"><div class="ui-acoes ui-rodape-formulario"><button>Confirmar '.$rotuloDoc.'</button></div></form></section></dialog>';
+ }
+ }
+ if($editar)$h.=$form('anexar',$id).str_replace(['name="arquivo"','name="anexo_descricao"','Documento opcional','O envio é opcional.'],['name="arquivo" required','name="anexo_descricao" required','Documento','O envio é obrigatório.'],$anexo).'<div class="ui-acoes ui-rodape-formulario"><button class="ui-acao ui-novo">Anexar documento</button></div></form>';
+ $h.='</details>';
+ }
+ if($abaContrato==='historico'){
+ $s=$db->prepare('SELECT competencia,valor FROM contratos_valores WHERE empresa_id=? AND contrato_id=? ORDER BY competencia DESC LIMIT 24');$s->execute([$e,$id]);$h.='<details><summary>Histórico de mensalidades (até 24)</summary>';
+ foreach($s->fetchAll(PDO::FETCH_ASSOC) as $x)$h.='<p>'.$esc($x['competencia']).' — R$ '.$esc($x['valor']).'</p>';
+ $h.='</details>';
+ $podeEditar=$editar&&in_array($v['situacao'],['ATIVO','SUSPENSO'],true);
+ if($podeEditar){
+ if(($v['modalidade_cobranca']??'RECORRENTE')==='RECORRENTE')$h.='<details><summary>Reajustar mensalidade</summary>'.$form('reajustar',$id).'<label>Competência (dia 01)<input type="date" name="competencia" required></label><label>Novo valor<input type="number" name="valor" min="0.01" step="0.01" required></label><button>Registrar reajuste</button></form></details>';
+ elseif($cobrar)$h.='<details><summary>Reajustar parcelas antecipadas</summary>'.$form('prever_reajuste_antecipado',$id)
+ .'<label>Primeira competência (dia 01)<input type="date" name="competencia" required></label>'
+ .'<label>Reajuste (%)<input name="taxa" type="number" min="0.01" max="100" step="0.01" required></label>'
+ .'<label>Motivo<textarea name="motivo" maxlength="250" required></textarea></label>'
+ .'<p>O reajuste inclui parcelas a vencer, em aberto e sem histórico de baixa.</p><button>Conferir reajuste</button></form></details>';
+ }
+ $s=$db->prepare('SELECT anterior,nova,motivo,criado_em FROM contratos_situacoes WHERE empresa_id=? AND contrato_id=? ORDER BY id DESC LIMIT 50');$s->execute([$e,$id]);
+ $h.='<details><summary>Histórico de situações (até 50)</summary>';
+ foreach($s->fetchAll(PDO::FETCH_ASSOC) as $x)$h.='<p>'.$esc($x['criado_em']).' — '.$esc($x['anterior']).' → '.$esc($x['nova']).' — '.$esc($x['motivo']).'</p>';
+ $h.='</details>';
  $s=$db->prepare('SELECT termino_anterior,termino_novo,motivo,criado_em FROM contratos_renovacoes WHERE empresa_id=? AND contrato_id=? ORDER BY id DESC LIMIT 50');$s->execute([$e,$id]);
  $h.='<details><summary>Histórico de renovações</summary>';
  foreach($s->fetchAll(PDO::FETCH_ASSOC) as $x)$h.='<p>'.$esc($x['criado_em']).' — '.$esc($x['termino_anterior']).' → '.$esc($x['termino_novo']??'Indeterminado').' — '.$esc($x['motivo']).'</p>';
@@ -360,17 +389,8 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  $h.='<label>Motivo<textarea name="motivo" maxlength="250" required></textarea></label>'.$anexo;
  $h.='<label><input type="checkbox" name="confirmar" value="1" required> Confirmo a renovação e a geração das novas parcelas.</label><button>Renovar e gerar parcelas</button></form></details>';
  }
- $h.='<details><summary>Documentos e anexos</summary>';
- foreach(\Fulcrum\Modulos\Comercial\Servicos\Documentos::listar($c,$u,$o,$e,$id) as $doc){
- $did=(int)$doc['id'];$h.='<p>'.$esc($doc['nome_original']).' — '.$esc($doc['tipo']).' — '.$esc($doc['descricao']).' — '.($doc['arquivado_em']?'Arquivado':'Ativo').' <a class="acao-icone" data-icone="baixar" title="Baixar documento" aria-label="Baixar documento" href="/comercial/documentos/baixar?empresa='.$e.'&amp;contrato='.$id.'&amp;documento='.$did.'">Baixar</a></p>';
- if($editar){
- $acaoDoc=$doc['arquivado_em']?'restaurar':'arquivar';$rotuloDoc=$doc['arquivado_em']?'Restaurar':'Arquivar';$janelaDoc='doc-contrato-'.$id.'-'.$did;
- $h.='<button type="button" class="acao-icone" data-icone="'.$acaoDoc.'" data-janela="'.$janelaDoc.'" title="'.$rotuloDoc.' documento" aria-label="'.$rotuloDoc.' documento" aria-haspopup="dialog">'.$rotuloDoc.'</button>';
- $h.='<dialog id="'.$janelaDoc.'" class="janela-sobreposta" aria-labelledby="'.$janelaDoc.'-titulo"><header class="janela-sobreposta-cabecalho"><h3 id="'.$janelaDoc.'-titulo">'.$rotuloDoc.' documento</h3><button type="button" class="janela-fechar" aria-label="Fechar">×</button></header><section class="janela-sobreposta-corpo"><p>Confirme a operação para '.$esc($doc['nome_original']).'.</p>'.$form($acaoDoc,$id).'<input type="hidden" name="documento" value="'.$did.'"><div class="ui-acoes ui-rodape-formulario"><button>Confirmar '.$rotuloDoc.'</button></div></form></section></dialog>';
  }
- }
- if($editar)$h.=$form('anexar',$id).str_replace(['name="arquivo"','name="anexo_descricao"','Documento opcional','O envio é opcional.'],['name="arquivo" required','name="anexo_descricao" required','Documento','O envio é obrigatório.'],$anexo).'<div class="ui-acoes ui-rodape-formulario"><button class="ui-acao ui-novo">Anexar documento</button></div></form>';
- $h.='</details></section>';
+ $h.='</section>';
  }
  if(!$detalhe){
  if($linhas)$h.='</tbody></table></div>';
