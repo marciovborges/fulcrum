@@ -16,10 +16,16 @@ final class Financeiro {
         return $h.'</select></label><label>Descrição do anexo<input name="anexo_descricao" maxlength="180"></label><label>Arquivo PDF/JPEG/PNG até 10 MiB<input type="file" name="arquivo" accept=".pdf,.jpg,.jpeg,.png"></label><p>Se selecionar arquivo, informe a descrição. Outros documentos podem ser incluídos após salvar.</p></fieldset>';
     }
     private static function periodicidade():string{return '<label>Periodicidade<select name="modo"><option value="mensal">Mensal</option><option value="semanal">Semanal</option><option value="quinzenal">Quinzenal (15 dias)</option><option value="intervalo">Intervalo personalizado</option><option value="prazos">Prazos negociados</option><option value="datas">Datas e valores individuais</option></select></label><label>Intervalo personalizado (dias)<input name="intervalo" type="number" min="1" max="365" value="30"></label><label>Prazos em dias a partir da data-base (ex.: 30/60/90)<input name="prazos"></label><label>Parcelas individuais (uma por linha: AAAA-MM-DD;valor)<textarea name="parcelas_personalizadas" rows="5" placeholder="2026-12-10;500,00"></textarea></label><div class="previa-parcelas"></div><button type="button" class="gerar-previa">Gerar prévia editável</button>'; }
-    public static function renderizar(\PDO $db,array $empresas,array $editaveis,array $parcelas,string $natureza,int $pagina=1,bool $mais=false,string $anexos='todos',?int $empresa=null):string{
+    public static function renderizar(\PDO $db,array $empresas,array $editaveis,array $parcelas,string $natureza,int $pagina=1,bool $mais=false,string $anexos='todos',?int $empresa=null,string $periodo='atual',?string $inicio=null,?string $fim=null):string{
+        $contexto=['natureza'=>$natureza,'anexos'=>$anexos,'empresa'=>$empresa??'todas','periodo'=>$periodo,'inicio'=>$inicio,'fim'=>$fim];
+        $urlPeriodo='/financeiro?'.self::e(http_build_query($contexto));
+        $seletor='<form method="get" action="/financeiro" class="ui-acoes"><input type="hidden" name="natureza" value="'.$natureza.'"><input type="hidden" name="anexos" value="'.self::e($anexos).'"><input type="hidden" name="empresa" value="'.self::e($empresa??'todas').'"><label>Período<select name="periodo">';
+        foreach(['hoje'=>'Hoje','semana'=>'Esta semana','anterior'=>'Mês passado','atual'=>'Este mês','proximo'=>'Próximo mês','todos'=>'Todo o período','personalizado'=>'Escolher período'] as $k=>$l)$seletor.='<option value="'.$k.'"'.($periodo===$k?' selected':'').'>'.$l.'</option>';
+        $seletor.='</select></label><label>De<input type="date" name="inicio" value="'.self::e($inicio??'').'"></label><label>Até<input type="date" name="fim" value="'.self::e($fim??'').'"></label><button class="ui-acao">Consultar</button></form>';
+        $camposPeriodo='<input type="hidden" name="periodo" value="'.self::e($periodo).'"><input type="hidden" name="inicio" value="'.self::e($inicio??'').'"><input type="hidden" name="fim" value="'.self::e($fim??'').'">';
         $botoes='';
         $filtros='<button type="button" class="ui-acao" data-ui-painel aria-controls="financeiro-filtros" aria-expanded="false">Filtrar</button>';
-        $h='<section class="ui-painel ui-filtros filtros-financeiros" id="financeiro-filtros" data-ui-aberto="'.($anexos!=='todos'||$empresa!==null?'true':'false').'"><form method="get" action="/financeiro"><input type="hidden" name="natureza" value="'.$natureza.'"><label>Documentos:<select name="anexos">';
+        $h='<section class="ui-painel ui-filtros filtros-financeiros" id="financeiro-filtros" data-ui-aberto="'.($anexos!=='todos'||$empresa!==null?'true':'false').'"><form method="get" action="/financeiro"><input type="hidden" name="natureza" value="'.$natureza.'">'.$camposPeriodo.'<label>Documentos:<select name="anexos">';
         foreach(['todos'=>'Todos','com'=>'Com anexos','sem'=>'Sem anexos'] as $k=>$rotulo)$h.='<option value="'.$k.'"'.($anexos===$k?' selected':'').'>'.$rotulo.'</option>';
         $h.='</select></label>';
         if(count($empresas)>1){$h.='<label>Empresa<select name="empresa"><option value="todas">Todas as autorizadas</option>';foreach($empresas as $x)$h.='<option value="'.(int)$x['id'].'"'.($empresa===(int)$x['id']?' selected':'').'>'.self::e($x['nome']).'</option>';$h.='</select></label>';}
@@ -37,7 +43,7 @@ final class Financeiro {
             self::select('pessoa_id','Pessoa',$listas['pessoas']).self::select('categoria_id','Categoria',$listas['categorias_financeiras']).self::select('centro_custo_id','Centro de custo',$listas['centros_custo'],true).
             '<label>Descrição<input name="descricao" maxlength="250" required></label><label>Documento<input name="documento" maxlength="100"></label><label>Observações<textarea name="observacoes" maxlength="2000" rows="4"></textarea></label><label>Emissão<input type="date" name="data_emissao" required></label><label>Competência<input type="date" name="data_competencia" required></label><label>Valor total (R$)<input name="valor" type="number" min="0.01" step="0.01" required></label><label>Número de parcelas<input name="quantidade" type="number" min="1" max="360" value="1" required></label><label>Primeiro vencimento / data-base<input type="date" name="vencimento" required></label>'.self::periodicidade().self::anexo().'<button>Salvar título</button></form></section></dialog>';
         }
-        $h='<div class="ui-cadastro"><div class="ui-acoes">'.$botoes.$filtros.'</div>'.$h;
+        $h='<div class="ui-cadastro"><div class="ui-acoes">'.$botoes.$filtros.$seletor.'</div>'.$h;
         $baixas=[];$pids=[];
         foreach($parcelas as $p)if(in_array((int)$p['empresa_id'],$ids,true)&&!$p['cancelado'])$pids[]=(int)$p['id'];
         if($pids&&$ids){
@@ -48,8 +54,8 @@ final class Financeiro {
         }
         if(!$parcelas){
             $rotulo=$natureza==='RECEITA'?'a receber':'a pagar';
-            $h.='<div class="painel estado-vazio"><strong>'.($pagina===1?'Nenhuma conta '.$rotulo.' encontrada':'Nenhum registro nesta página').'</strong><p>'.($pagina===1?($editaveis?'Utilize a opção Novo título para cadastrar uma conta.':'Não há registros para as empresas selecionadas.'):'Retorne à página anterior.').'</p></div>';
-            return $h.($pagina>1?'<p><a href="/financeiro?natureza='.$natureza.'&amp;anexos='.$anexos.'&amp;empresa='.($empresa??'todas').'&amp;pagina='.($pagina-1).'">Anterior</a></p>':'').'</div>';
+            $h.='<div class="painel estado-vazio"><strong>'.($pagina===1?'Nenhuma conta '.$rotulo.' no período selecionado':'Nenhum registro nesta página').'</strong><p>'.($pagina===1?($editaveis?'Utilize a opção Novo título para cadastrar uma conta.':'Não há registros para as empresas selecionadas.'):'Retorne à página anterior.').'</p></div>';
+            return $h.($pagina>1?'<p><a href="'.$urlPeriodo.'&amp;pagina='.($pagina-1).'">Anterior</a></p>':'').'</div>';
         }
         $h.='<p class="ui-listagem-info">Até 50 parcelas por página, ordenadas por vencimento.</p><div class="tabela-rolagem ui-listagem"><table><thead><tr><th>Vencimento</th><th>Descrição</th><th>Pessoa</th><th>Empresa</th><th>Parcela</th><th>Valor (R$)</th><th>Saldo (R$)</th><th>Situação</th><th>Ações</th></tr></thead><tbody>';
         $janelas='';$origens=[];
@@ -100,7 +106,7 @@ final class Financeiro {
             }
             $h.='</div></td></tr>';
         }
-        $url='/financeiro?natureza='.$natureza.'&amp;anexos='.$anexos.'&amp;empresa='.($empresa??'todas').'&amp;pagina=';
+        $url=$urlPeriodo.'&amp;pagina=';
         return $h.'</tbody></table></div>'.$janelas.'<p class="rodape-financeiro">'.(int)($parcelas[0]['total_registros']??count($parcelas)).' registros — Página '.$pagina.' de '.max(1,(int)ceil(($parcelas[0]['total_registros']??count($parcelas))/50)) .($pagina>1?' | ':'').($pagina>1?'<a href="'.$url.($pagina-1).'">Anterior</a>':'').($mais&&$pagina<100000?' | ':'').($mais&&$pagina<100000?'<a href="'.$url.($pagina+1).'">Próxima</a>':'').'</p></div>';
     }
 }
