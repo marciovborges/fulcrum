@@ -389,33 +389,40 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  $h.='</details>';
  }
  if($abaContrato==='historico'){
- $s=$db->prepare('SELECT competencia,valor FROM contratos_valores WHERE empresa_id=? AND contrato_id=? ORDER BY competencia DESC LIMIT 24');$s->execute([$e,$id]);$h.='<details><summary>Histórico de mensalidades (até 24)</summary>';
- foreach($s->fetchAll(PDO::FETCH_ASSOC) as $x)$h.='<p>'.$esc($x['competencia']).' — R$ '.$esc($x['valor']).'</p>';
- $h.='</details>';
+ $s=$db->prepare('SELECT competencia,valor FROM contratos_valores WHERE empresa_id=? AND contrato_id=? ORDER BY competencia DESC LIMIT 24');$s->execute([$e,$id]);
+ $h.='<section class="painel"><h3>Histórico de mensalidades</h3><div class="ui-listagem tabela-rolagem"><table><thead><tr><th>Competência</th><th>Valor mensal (R$)</th></tr></thead><tbody>';
+ foreach($s->fetchAll(PDO::FETCH_ASSOC) as $x)$h.='<tr><td>'.$esc(\Fulcrum\Nucleo\Formato::competencia($x['competencia'])).'</td><td>'.$esc(\Fulcrum\Nucleo\Formato::numero($x['valor'])).'</td></tr>';
+ $h.='</tbody></table></div></section>';
+ $s=$db->prepare('SELECT competencia,anterior,nova,motivo,criado_em FROM contratos_revisoes_composicao WHERE empresa_id=? AND contrato_id=? ORDER BY id DESC LIMIT 50');$s->execute([$e,$id]);
+ $h.='<section class="painel"><h3>Revisões dos serviços</h3><div class="ui-listagem tabela-rolagem"><table><thead><tr><th>Registro</th><th>Competência</th><th>Valor anterior</th><th>Novo valor</th><th>Motivo</th></tr></thead><tbody>';
+ $revisoes=$s->fetchAll(PDO::FETCH_ASSOC);
+ foreach($revisoes as $x){$antes=json_decode($x['anterior'],true,512,JSON_THROW_ON_ERROR);$depois=json_decode($x['nova'],true,512,JSON_THROW_ON_ERROR);$h.='<tr><td>'.$esc(\Fulcrum\Nucleo\Formato::data($x['criado_em'])).'</td><td>'.$esc(\Fulcrum\Nucleo\Formato::competencia($x['competencia'])).'</td><td>'.$esc(\Fulcrum\Nucleo\Formato::moeda($antes['total']??null)).'</td><td>'.$esc(\Fulcrum\Nucleo\Formato::moeda($depois['total']??null)).'</td><td>'.$esc($x['motivo']??'').'</td></tr>';}
+ if(!$revisoes)$h.='<tr><td colspan="5">Nenhuma revisão registrada.</td></tr>';
+ $h.='</tbody></table></div></section>';
  $podeEditar=$editar&&in_array($v['situacao'],['ATIVO','SUSPENSO'],true);
  if($podeEditar){
- if(($v['modalidade_cobranca']??'RECORRENTE')==='RECORRENTE')$h.='<details><summary>Reajustar mensalidade</summary>'.$form('reajustar',$id).'<label>Competência (dia 01)<input type="date" name="competencia" required></label><label>Novo valor<input type="number" name="valor" min="0.01" step="0.01" required></label><button>Registrar reajuste</button></form></details>';
- elseif($cobrar)$h.='<details><summary>Reajustar parcelas antecipadas</summary>'.$form('prever_reajuste_antecipado',$id)
+ if(($v['modalidade_cobranca']??'RECORRENTE')==='RECORRENTE')$h.='<section class="painel"><h3>Reajustar mensalidade</h3>'.$form('reajustar',$id).'<label>Competência (dia 01)<input type="date" name="competencia" required></label><label>Novo valor<input type="number" name="valor" min="0.01" step="0.01" required></label><button>Registrar reajuste</button></form></section>';
+ elseif($cobrar)$h.='<section class="painel"><h3>Reajustar parcelas antecipadas</h3>'.$form('prever_reajuste_antecipado',$id)
  .'<label>Primeira competência (dia 01)<input type="date" name="competencia" required></label>'
  .'<label>Reajuste (%)<input name="taxa" type="number" min="0.01" max="100" step="0.01" required></label>'
  .'<label>Motivo<textarea name="motivo" maxlength="250" required></textarea></label>'
- .'<p>O reajuste inclui parcelas a vencer, em aberto e sem histórico de baixa.</p><button>Conferir reajuste</button></form></details>';
+ .'<p>O reajuste inclui parcelas a vencer, em aberto e sem histórico de baixa.</p><button>Conferir reajuste</button></form></section>';
  }
  $s=$db->prepare('SELECT anterior,nova,motivo,criado_em FROM contratos_situacoes WHERE empresa_id=? AND contrato_id=? ORDER BY id DESC LIMIT 50');$s->execute([$e,$id]);
- $h.='<details><summary>Histórico de situações (até 50)</summary>';
+ $h.='<section class="painel"><h3>Histórico de situações (até 50)</h3>';
  foreach($s->fetchAll(PDO::FETCH_ASSOC) as $x)$h.='<p>'.$esc($x['criado_em']).' — '.$esc($x['anterior']).' → '.$esc($x['nova']).' — '.$esc($x['motivo']).'</p>';
- $h.='</details>';
+ $h.='</section>';
  $s=$db->prepare('SELECT termino_anterior,termino_novo,motivo,criado_em FROM contratos_renovacoes WHERE empresa_id=? AND contrato_id=? ORDER BY id DESC LIMIT 50');$s->execute([$e,$id]);
- $h.='<details><summary>Histórico de renovações</summary>';
+ $h.='<section class="painel"><h3>Histórico de renovações</h3>';
  foreach($s->fetchAll(PDO::FETCH_ASSOC) as $x)$h.='<p>'.$esc($x['criado_em']).' — '.$esc($x['termino_anterior']).' → '.$esc($x['termino_novo']??'Indeterminado').' — '.$esc($x['motivo']).'</p>';
- $h.='</details>';
+ $h.='</section>';
  if($editar&&($v['modalidade_cobranca']??'RECORRENTE')==='RECORRENTE'&&$v['termino']!==null&&in_array($v['situacao'],['ATIVO','SUSPENSO'],true)){
- $h.='<details><summary>Renovar contrato</summary>'.$form('renovar',$id).'<input type="hidden" name="termino_esperado" value="'.$esc($v['termino']).'"><label>Novo término (vazio para prazo indeterminado)<input type="date" name="termino_novo"></label><label>Motivo<textarea name="motivo" maxlength="250" required></textarea></label>'.$anexo.'<p>A renovação não reativa contratos suspensos nem altera cobranças emitidas.</p><label><input type="checkbox" name="confirmar" value="1" required> Confirmo a nova vigência.</label><button>Renovar</button></form></details>';
+ $h.='<section class="painel"><h3>Renovar contrato</h3>'.$form('renovar',$id).'<input type="hidden" name="termino_esperado" value="'.$esc($v['termino']).'"><label>Novo término (vazio para prazo indeterminado)<input type="date" name="termino_novo"></label><label>Motivo<textarea name="motivo" maxlength="250" required></textarea></label>'.$anexo.'<p>A renovação não reativa contratos suspensos nem altera cobranças emitidas.</p><label><input type="checkbox" name="confirmar" value="1" required> Confirmo a nova vigência.</label><button>Renovar</button></form></section>';
  }
  if($editar&&$cobrar&&$v['modalidade_cobranca']==='ANTECIPADA'&&$v['situacao']==='ATIVO'&&$v['termino']!==null){
  $q=$db->prepare('SELECT id,nome FROM vendas_formas_pagamento WHERE empresa_id=? AND ativo=1 ORDER BY nome');
  $q->execute([$e]);
- $h.='<details><summary>Renovar com novo plano de parcelas</summary>'.$form('renovar',$id).'<input type="hidden" name="termino_esperado" value="'.$esc($v['termino']).'">';
+ $h.='<section class="painel"><h3>Renovar com novo plano de parcelas</h3>'.$form('renovar',$id).'<input type="hidden" name="termino_esperado" value="'.$esc($v['termino']).'">';
  $h.='<input type="hidden" name="plano_parcelas[termino_anterior]" value="'.$esc($v['termino']).'">';
  $h.='<div class="contrato-grade"><label>Novo término<input type="date" name="termino_novo" required></label>';
  $h.='<label>Valor a dividir ou repetir<input type="number" name="plano_parcelas[valor]" min="0.01" step="0.01" required></label>';
@@ -427,7 +434,7 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  foreach($q->fetchAll(PDO::FETCH_ASSOC) as $f)$h.='<option value="'.(int)$f['id'].'">'.$esc($f['nome']).'</option>';
  $h.='</select></label></div><p>As novas competências começam no mês seguinte ao término anterior. As parcelas já emitidas são preservadas.</p>';
  $h.='<label>Motivo<textarea name="motivo" maxlength="250" required></textarea></label>'.$anexo;
- $h.='<label><input type="checkbox" name="confirmar" value="1" required> Confirmo a renovação e a geração das novas parcelas.</label><button>Renovar e gerar parcelas</button></form></details>';
+ $h.='<label><input type="checkbox" name="confirmar" value="1" required> Confirmo a renovação e a geração das novas parcelas.</label><button>Renovar e gerar parcelas</button></form></section>';
  }
  }
  $h.='</section>';
