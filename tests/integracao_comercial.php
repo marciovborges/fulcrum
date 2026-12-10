@@ -514,6 +514,31 @@ foreach(['contratos_cobrancas','contratos_valores','contratos'] as $tabRec){
 }
 $db->prepare('DELETE FROM parcelas_financeiras WHERE empresa_id=1 AND titulo_id=?')->execute([$tituloRec]);
 $db->prepare('DELETE FROM titulos_financeiros WHERE empresa_id=1 AND id=?')->execute([$tituloRec]);
+// Conversão de contrato existente com competência já faturada.
+$conv=array_replace($recorrente,['numero'=>'CI-CONVERSAO','termino'=>'2099-03-31']);
+$idConv=$contratos::salvar($central,1,1,1,$conv);
+$tConv=Cobrancas::processar($db,1,1,$idConv,'2099-01-01','2099-01-31',true);
+conferir(is_int($tConv),'Cobrança original da conversão');
+$pc=\Fulcrum\Modulos\Comercial\Servicos\ParcelamentoContratual::class;
+$baseConv=$pc::baseExistente($db,1,$idConv);
+conferir($baseConv['competencia']==='2099-02-01'&&$baseConv['historico']===1,'Competências restantes');
+$planoConv=['quantidade'=>2,'modo'=>'REPETIR','primeiro_vencimento'=>'2099-02-28','forma_pagamento_id'=>$formaRenovacao];
+$nega(fn()=>$pc::gerarExistente($central,1,1,1,$idConv,array_replace($planoConv,['quantidade'=>1])));
+$nega(fn()=>$pc::gerarExistente($central,1,1,1,$idConv,array_replace($planoConv,['forma_pagamento_id'=>999999])));
+conferir($pc::baseExistente($db,1,$idConv)===$baseConv,'Falha preserva modalidade e histórico');
+$pc::gerarExistente($central,1,1,1,$idConv,$planoConv);
+$nega(fn()=>$pc::gerarExistente($central,1,1,1,$idConv,$planoConv));
+$qConv=$db->prepare('SELECT p.titulo_id,t.data_competencia,p.valor FROM contratos_parcelas cp JOIN parcelas_financeiras p ON p.empresa_id=cp.empresa_id AND p.id=cp.parcela_id JOIN titulos_financeiros t ON t.empresa_id=p.empresa_id AND t.id=p.titulo_id WHERE cp.empresa_id=1 AND cp.contrato_id=? ORDER BY cp.numero');
+$qConv->execute([$idConv]);$novasConv=$qConv->fetchAll(PDO::FETCH_ASSOC);
+conferir(array_column($novasConv,'data_competencia')===['2099-02-01','2099-03-01']&&array_column($novasConv,'valor')===['80.00','80.00'],'Conversão gera somente parcelas restantes');
+conferir(Cobrancas::processar($db,1,1,$idConv,'2099-02-01','2099-02-28',true)===null,'Conversão bloqueia emissão recorrente');
+Cobrancas::manter($central,1,1,1,$idConv,'2099-01-01','Manutenção após conversão','81.00','2099-02-05');
+$qRec->execute([$tConv]);conferir($qRec->fetch(PDO::FETCH_ASSOC)['valor']==='81.00','Histórico continua disponível');
+foreach(['contratos_parcelas','contratos_cobrancas','contratos_valores','contratos'] as $tabConv)$db->prepare('DELETE FROM '.$tabConv.' WHERE empresa_id=1 AND '.($tabConv==='contratos'?'id':'contrato_id').'=?')->execute([$idConv]);
+foreach(array_merge([$tConv],array_column($novasConv,'titulo_id')) as $t){
+ $db->prepare('DELETE FROM parcelas_financeiras WHERE empresa_id=1 AND titulo_id=?')->execute([$t]);
+ $db->prepare('DELETE FROM titulos_financeiros WHERE empresa_id=1 AND id=?')->execute([$t]);
+}
 $idRenovacao=$contratos::salvar($central,1,1,1,$antecipado);
 $renovar=['termino_anterior'=>'2099-01-31','valor'=>'100.01','quantidade'=>2,'modo'=>'DIVIDIR',
  'primeiro_vencimento'=>'2099-02-28','forma_pagamento_id'=>$formaRenovacao];
