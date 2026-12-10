@@ -265,16 +265,14 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  }
  if($cobrar&&$v['situacao']==='ATIVO'&&$v['modalidade_cobranca']==='RECORRENTE')$h.='<details><summary>Gerar cobrança</summary>'.$form('cobrar',$id).'<label>Competência (dia 01)<input type="date" name="competencia" required></label><button>Gerar cobrança</button></form></details>';
  if($editar&&$cobrar&&$v['situacao']==='ATIVO'&&$v['modalidade_cobranca']==='RECORRENTE'){
- $q=$db->prepare('SELECT competencia,valor FROM contratos_valores WHERE empresa_id=? AND contrato_id=? ORDER BY competencia');$q->execute([$e,$id]);$bases=$q->fetchAll(PDO::FETCH_ASSOC);
- $q=$db->prepare('SELECT COUNT(*) FROM contratos_cobrancas WHERE empresa_id=? AND contrato_id=?');$q->execute([$e,$id]);$historico=(int)$q->fetchColumn();
  $h.='<details><summary>Gerar parcelas do contrato</summary>';
- if($v['termino']===null||$historico||count($bases)!==1){$h.='<p>A conversão exige prazo determinado, sem cobranças anteriores e sem reajustes registrados.</p>';}
- else{
- $ini=new DateTimeImmutable($bases[0]['competencia']);$fim=new DateTimeImmutable($v['termino']);$n=((int)$fim->format('Y')-(int)$ini->format('Y'))*12+(int)$fim->format('m')-(int)$ini->format('m')+1;
+ try{$baseParcela=\Fulcrum\Modulos\Comercial\Servicos\ParcelamentoContratual::baseExistente($db,$e,$id);}catch(DomainException $ex){$baseParcela=null;$h.='<p>'.$esc($ex->getMessage()).'</p>';}
+ if($baseParcela!==null){
+ $ini=new DateTimeImmutable($baseParcela['competencia']);$fim=new DateTimeImmutable($v['termino']);$n=((int)$fim->format('Y')-(int)$ini->format('Y'))*12+(int)$fim->format('m')-(int)$ini->format('m')+1;
  $q=$db->prepare('SELECT id,nome FROM vendas_formas_pagamento WHERE empresa_id=? AND ativo=1 ORDER BY nome');$q->execute([$e]);$formas=$q->fetchAll(PDO::FETCH_ASSOC);
  if($n<1||$n>120||!$formas){$h.='<p>Vigência ou formas de pagamento indisponíveis para parcelamento.</p>';}
  else{
- $h.=$form('prever_parcelamento_existente',$id).'<p>Valor base: R$ '.$esc($bases[0]['valor']).' | Competências: '.$n.'</p><input type="hidden" name="plano_parcelas[quantidade]" value="'.$n.'"><label>Primeiro vencimento<input type="date" name="plano_parcelas[primeiro_vencimento]" required></label><label>Intervalo em dias (0 = mensal)<input type="number" name="plano_parcelas[intervalo]" min="0" max="365" value="0" required></label><label>Distribuição<select name="plano_parcelas[modo]"><option value="REPETIR">Repetir valor</option><option value="DIVIDIR">Dividir valor</option></select></label><label>Forma de pagamento<select name="plano_parcelas[forma_pagamento_id]" required>';
+ $h.=$form('prever_parcelamento_existente',$id).'<p>Valor base: R$ '.$esc($baseParcela['valor']).' | Cobranças preservadas: '.$baseParcela['historico'].' | Competências restantes: '.$n.'</p><input type="hidden" name="plano_parcelas[quantidade]" value="'.$n.'"><label>Primeiro vencimento<input type="date" name="plano_parcelas[primeiro_vencimento]" required></label><label>Intervalo em dias (0 = mensal)<input type="number" name="plano_parcelas[intervalo]" min="0" max="365" value="0" required></label><label>Distribuição<select name="plano_parcelas[modo]"><option value="REPETIR">Repetir valor</option>'.($baseParcela['historico']?'':'<option value="DIVIDIR">Dividir valor</option>').'</select></label><label>Forma de pagamento<select name="plano_parcelas[forma_pagamento_id]" required>';
  foreach($formas as $f)$h.='<option value="'.(int)$f['id'].'">'.$esc($f['nome']).'</option>';
  $h.='</select></label><div class="ui-acoes ui-rodape-formulario"><button class="ui-acao ui-novo">Conferir parcelas</button></div></form>';
  }}
@@ -422,8 +420,10 @@ $r->adicionar('POST','/comercial/contratos',static function():void{
  $serv::gerarExistente($c,$u,$o,$e,$id,$plano,$_POST['parcelas_contrato']);
  }else{
  $db=Contratos::contexto($c,$u,$o,$e,'comercial.editar');Contratos::contexto($c,$u,$o,$e,'comercial.cobrar');Contratos::contexto($c,$u,$o,$e,'financeiro.editar');
- $q=$db->prepare("SELECT cv.valor,c.primeira_competencia FROM contratos c JOIN contratos_valores cv ON cv.empresa_id=c.empresa_id AND cv.contrato_id=c.id WHERE c.empresa_id=? AND c.id=? AND c.situacao='ATIVO' AND c.modalidade_cobranca='RECORRENTE'");$q->execute([$e,$id]);$bases=$q->fetchAll(PDO::FETCH_ASSOC);if(count($bases)!==1)throw new DomainException('Contrato indisponível.');
- $ps=$serv::configurar((string)$bases[0]['valor'],$bases[0]['primeira_competencia'],$plano);
+ $baseParcela=$serv::baseExistente($db,$e,$id);
+ if($baseParcela['historico']&&($plano['modo']??null)!=='REPETIR')throw new DomainException('Utilize repetição do valor vigente.');
+ $ps=$serv::configurar($baseParcela['valor'],$baseParcela['competencia'],$plano);
+ if(substr($ps[count($ps)-1]['competencia'],0,7)!==substr($baseParcela['termino'],0,7))throw new DomainException('Plano não cobre as competências restantes.');
  $esc=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
  $h='<form method="post" action="/comercial/contratos">';
  foreach(['csrf'=>ProtecaoCsrf::token(),'empresa'=>$e,'id'=>$id,'acao'=>'gerar_parcelamento_existente'] as $k=>$val)$h.='<input type="hidden" name="'.$k.'" value="'.$esc($val).'">';
