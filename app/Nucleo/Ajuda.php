@@ -32,9 +32,10 @@ final class Ajuda {
  '/financeiro'=>['Contas a pagar e receber',[
    ['Cadastro de títulos','Cadastre títulos, informe competência, valor e parcelas. Gere a prévia editável antes de salvar.'],
    ['Baixas e documentos','Registre baixas totais ou parciais e estornos. No cadastro e na baixa, é possível incluir um arquivo opcional PDF, JPEG ou PNG de até 10 MiB, com tipo e descrição. Se o anexo falhar, a operação financeira não será gravada. Outros anexos podem ser incluídos posteriormente.'],
-   ['Edição e consulta','Edite ou reparcele conforme as restrições do histórico. Use os ícones individuais de documentos, edição, duplicação, baixa, cancelamento e estorno conforme a situação e suas permissões. Os formulários de operação abrem em janelas próprias. Use o filtro para identificar pendências.']
+   ['Edição e consulta','Edite ou reparcele conforme as restrições do histórico. Use os ícones individuais de documentos, edição, duplicação, baixa, cancelamento e estorno conforme a situação e suas permissões. Os formulários de operação abrem em janelas próprias. Use o filtro para identificar pendências.'],
+   ['Origem contratual','Títulos vinculados a contratos exibem a origem e acesso ao contrato. Alterações estruturais, reparcelamento e cancelamento devem ser realizados no módulo de Contratos. Baixas integrais, parciais sucessivas e estornos permanecem disponíveis conforme permissões.']
   ]],
- '/financeiro/editar'=>['Editar título','Revise os dados do título ou reparcele o saldo elegível. Baixas existentes restringem alterações. Confira datas e valores antes de confirmar.'],
+ '/financeiro/editar'=>['Editar título','Revise os dados do título ou reparcele o saldo elegível. Baixas existentes restringem alterações. Títulos contratuais devem ser mantidos no contrato de origem. Confira datas e valores antes de confirmar.'],
  '/financeiro/duplicar'=>['Duplicar título','Use os dados do título original como ponto de partida. Confira competência, vencimento e valor. Documentos e baixas não são copiados.'],
  '/financeiro/documentos'=>['Documentos financeiros','Selecione título, parcela, baixa ou estorno. Informe tipo e descrição e anexe PDF, JPEG ou PNG de até 10 MiB. Baixe documentos pelo ícone correspondente. Para arquivar ou restaurar, confirme a operação na janela sobreposta, conforme sua autorização.'],
  '/financeiro/extrato'=>['Extrato financeiro','Selecione empresa, conta e período para consultar movimentações financeiras.'],
