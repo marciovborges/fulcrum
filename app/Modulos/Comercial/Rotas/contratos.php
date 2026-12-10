@@ -264,6 +264,22 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  .'<p>O reajuste inclui parcelas a vencer, em aberto e sem histórico de baixa.</p><button>Conferir reajuste</button></form></details>';
  }
  if($cobrar&&$v['situacao']==='ATIVO'&&$v['modalidade_cobranca']==='RECORRENTE')$h.='<details><summary>Gerar cobrança</summary>'.$form('cobrar',$id).'<label>Competência (dia 01)<input type="date" name="competencia" required></label><button>Gerar cobrança</button></form></details>';
+ if($editar&&$cobrar&&$v['situacao']==='ATIVO'&&$v['modalidade_cobranca']==='RECORRENTE'){
+ $q=$db->prepare('SELECT competencia,valor FROM contratos_valores WHERE empresa_id=? AND contrato_id=? ORDER BY competencia');$q->execute([$e,$id]);$bases=$q->fetchAll(PDO::FETCH_ASSOC);
+ $q=$db->prepare('SELECT COUNT(*) FROM contratos_cobrancas WHERE empresa_id=? AND contrato_id=?');$q->execute([$e,$id]);$historico=(int)$q->fetchColumn();
+ $h.='<details><summary>Gerar parcelas do contrato</summary>';
+ if($v['termino']===null||$historico||count($bases)!==1){$h.='<p>A conversão exige prazo determinado, sem cobranças anteriores e sem reajustes registrados.</p>';}
+ else{
+ $ini=new DateTimeImmutable($bases[0]['competencia']);$fim=new DateTimeImmutable($v['termino']);$n=((int)$fim->format('Y')-(int)$ini->format('Y'))*12+(int)$fim->format('m')-(int)$ini->format('m')+1;
+ $q=$db->prepare('SELECT id,nome FROM vendas_formas_pagamento WHERE empresa_id=? AND ativo=1 ORDER BY nome');$q->execute([$e]);$formas=$q->fetchAll(PDO::FETCH_ASSOC);
+ if($n<1||$n>120||!$formas){$h.='<p>Vigência ou formas de pagamento indisponíveis para parcelamento.</p>';}
+ else{
+ $h.=$form('prever_parcelamento_existente',$id).'<p>Valor base: R$ '.$esc($bases[0]['valor']).' | Competências: '.$n.'</p><input type="hidden" name="plano_parcelas[quantidade]" value="'.$n.'"><label>Primeiro vencimento<input type="date" name="plano_parcelas[primeiro_vencimento]" required></label><label>Intervalo em dias (0 = mensal)<input type="number" name="plano_parcelas[intervalo]" min="0" max="365" value="0" required></label><label>Distribuição<select name="plano_parcelas[modo]"><option value="REPETIR">Repetir valor</option><option value="DIVIDIR">Dividir valor</option></select></label><label>Forma de pagamento<select name="plano_parcelas[forma_pagamento_id]" required>';
+ foreach($formas as $f)$h.='<option value="'.(int)$f['id'].'">'.$esc($f['nome']).'</option>';
+ $h.='</select></label><div class="ui-acoes ui-rodape-formulario"><button class="ui-acao ui-novo">Conferir parcelas</button></div></form>';
+ }}
+ $h.='</details>';
+ }
  $s=$db->prepare('SELECT anterior,nova,motivo,criado_em FROM contratos_situacoes WHERE empresa_id=? AND contrato_id=? ORDER BY id DESC LIMIT 50');$s->execute([$e,$id]);
  $h.='<details><summary>Histórico de situações (até 50)</summary>';
  foreach($s->fetchAll(PDO::FETCH_ASSOC) as $x)$h.='<p>'.$esc($x['criado_em']).' — '.$esc($x['anterior']).' → '.$esc($x['nova']).' — '.$esc($x['motivo']).'</p>';
@@ -398,6 +414,25 @@ $r->adicionar('POST','/comercial/contratos',static function():void{
  }
  Contratos::salvar($c,$u,$o,$e,$dados,$id?:null,\Fulcrum\Modulos\Comercial\Servicos\Documentos::opcional($_FILES['arquivo']??[],$_POST));
  }
+ elseif($id&&in_array($acao,['prever_parcelamento_existente','gerar_parcelamento_existente'],true)){
+ $plano=$_POST['plano_parcelas']??null;if(!is_array($plano))throw new DomainException('Plano inválido.');
+ $serv=\Fulcrum\Modulos\Comercial\Servicos\ParcelamentoContratual::class;
+ if($acao==='gerar_parcelamento_existente'){
+ if(($_POST['confirmar']??'')!=='1'||!is_array($_POST['parcelas_contrato']??null))throw new DomainException('Confirme as parcelas.');
+ $serv::gerarExistente($c,$u,$o,$e,$id,$plano,$_POST['parcelas_contrato']);
+ }else{
+ $db=Contratos::contexto($c,$u,$o,$e,'comercial.editar');Contratos::contexto($c,$u,$o,$e,'comercial.cobrar');Contratos::contexto($c,$u,$o,$e,'financeiro.editar');
+ $q=$db->prepare("SELECT cv.valor,c.primeira_competencia FROM contratos c JOIN contratos_valores cv ON cv.empresa_id=c.empresa_id AND cv.contrato_id=c.id WHERE c.empresa_id=? AND c.id=? AND c.situacao='ATIVO' AND c.modalidade_cobranca='RECORRENTE'");$q->execute([$e,$id]);$bases=$q->fetchAll(PDO::FETCH_ASSOC);if(count($bases)!==1)throw new DomainException('Contrato indisponível.');
+ $ps=$serv::configurar((string)$bases[0]['valor'],$bases[0]['primeira_competencia'],$plano);
+ $esc=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
+ $h='<form method="post" action="/comercial/contratos">';
+ foreach(['csrf'=>ProtecaoCsrf::token(),'empresa'=>$e,'id'=>$id,'acao'=>'gerar_parcelamento_existente'] as $k=>$val)$h.='<input type="hidden" name="'.$k.'" value="'.$esc($val).'">';
+ foreach(['quantidade','primeiro_vencimento','intervalo','modo','forma_pagamento_id'] as $k)$h.='<input type="hidden" name="plano_parcelas['.$k.']" value="'.$esc($plano[$k]??0).'">';
+ $h.='<div class="ui-listagem"><table><thead><tr><th>Competência</th><th>Vencimento</th><th>Valor</th></tr></thead><tbody>';
+ foreach($ps as $i=>$p)$h.='<tr><td>'.$esc($p['competencia']).'</td><td><input type="date" required name="parcelas_contrato['.$i.'][vencimento]" value="'.$esc($p['vencimento']).'"></td><td><input type="number" required min="0.01" step="0.01" name="parcelas_contrato['.$i.'][valor]" value="'.$esc($p['valor']).'"></td></tr>';
+ $h.='</tbody></table></div><p>O total original deve ser preservado. A confirmação gera os títulos financeiros e converte a modalidade do contrato.</p><label><input type="checkbox" name="confirmar" value="1" required> Confirmo a geração.</label><div class="ui-acoes ui-rodape-formulario"><a class="ui-acao" href="/comercial/contratos?empresa='.$e.'&amp;contrato='.$id.'">Cancelar</a><button class="ui-acao ui-novo">Gerar parcelas</button></div></form>';
+ pagina('Prévia das parcelas',$h);return;
+ }}
  elseif($id&&in_array($acao,['alterar_cobranca','cancelar_cobranca'],true)){
  $cancelar=$acao==='cancelar_cobranca';
  $competencia=$_POST['competencia']??null;$motivo=$_POST['motivo']??null;$valor=$_POST['valor']??null;$vencimento=$_POST['vencimento']??null;
