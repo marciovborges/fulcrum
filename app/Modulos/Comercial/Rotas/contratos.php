@@ -105,7 +105,7 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  if(count($emp)===1||isset($_GET['contrato']))$h='';
  $form=static fn($acao,$id=0)=>'<form method="post" enctype="multipart/form-data" action="/comercial/contratos"><input type="hidden" name="csrf" value="'.$esc(ProtecaoCsrf::token()).'"><input type="hidden" name="empresa" value="'.$e.'"><input type="hidden" name="acao" value="'.$acao.'"><input type="hidden" name="id" value="'.$id.'">'.($id?'<input type="hidden" name="carteira_empresa" value="'.$esc(($_GET['carteira_empresa']??'')==='todas'?'todas':$e).'"><input type="hidden" name="carteira_busca" value="'.$esc(is_string($_GET['busca']??null)?$_GET['busca']:'').'"><input type="hidden" name="carteira_estado" value="'.$esc(is_string($_GET['estado']??null)?$_GET['estado']:'').'"><input type="hidden" name="carteira_pagina" value="'.$esc(is_string($_GET['pagina']??null)?$_GET['pagina']:'1').'">':'');
  if($secao==='consulta'&&!isset($_GET['contrato'])){
- if($cobrar)$h.='<details class="painel"><summary>Processar cobranças do mês</summary><p>Processa competências com geração prevista neste mês. Contratos com registro de suspensão desde a competência são ignorados para revisão manual. Cada cobrança é gravada separadamente.</p>'.$form('lote').'<label><input type="checkbox" name="confirmar" value="1" required> Confirmo a emissão em lote.</label><button>Processar cobranças</button></form></details>';
+ if($cobrar)$h.='<section class="painel"><h3>Processar cobranças mensais</h3><p>Processa competências com geração prevista neste mês. Contratos com registro de suspensão desde a competência são ignorados para revisão manual. Cada cobrança é gravada separadamente.</p>'.$form('lote').'<label><input type="checkbox" name="confirmar" value="1" required> Confirmo a emissão em lote.</label><button>Processar cobranças</button></form></section>';
  if($cobrar&&($_GET['pendencias']??'')==='1'){
  $p=Cobrancas::pendencias($db,$e,date('Y-m-d'));
  $h.='<section class="painel"><h3>Diagnóstico de cobranças do mês</h3><p>Consulta sem emissão; a elegibilidade será revalidada ao gerar.</p>';
@@ -117,7 +117,7 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  }
  $h.='</section>';
  }
- if($cobrar)$h.='<p><a href="/comercial/contratos?empresa='.$e.'&amp;pendencias=1">Diagnosticar cobranças do mês</a></p>';
+ if($cobrar)$h.='<p><a class="ui-acao" href="/comercial/contratos?empresa='.$e.'&amp;pendencias=1">Diagnosticar cobranças do mês</a></p>';
  }
  if($secao==='feriados'){
  $nomes=array_column($emp,'nome','id');$ids=array_map('intval',array_keys($nomes));$empresa=$_GET['empresa']??'todas';
