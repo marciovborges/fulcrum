@@ -2,7 +2,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 find app bootstrap public tests scripts -type f -name '*.php' | while IFS= read -r arquivo; do php -l "$arquivo" >/dev/null || exit 1; done
-for teste in formato verificar contexto financeiro totp seguranca menu contratos parcelamento parcelas_individuais ajuda situacoes_contratuais indicadores_comerciais interface_cadastros previa_importacao estoque vendas_calculo valores_contratuais migracoes_homologacao; do php "tests/$teste.php"; done
+for teste in revisao_financeira formato verificar contexto financeiro totp seguranca menu contratos parcelamento parcelas_individuais ajuda situacoes_contratuais indicadores_comerciais interface_cadastros previa_importacao estoque vendas_calculo valores_contratuais migracoes_homologacao; do php "tests/$teste.php"; done
 
 # Exercita o verificador com arquivos descartáveis, sem bancos reais.
 TMP_BACKUP=$(mktemp -d)
