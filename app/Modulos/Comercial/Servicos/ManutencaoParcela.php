@@ -18,6 +18,8 @@ final class ManutencaoParcela
         if($numero<1||$forma<1||$motivo===''||!mb_check_encoding($motivo,'UTF-8')||mb_strlen($motivo)>250)throw new DomainException('Dados da alteração inválidos.');
         $db->beginTransaction();
         try{
+            $s=$db->prepare('SELECT id FROM empresas WHERE id=? AND ativa=1 FOR UPDATE');$s->execute([$empresa]);
+            if(!$s->fetchColumn())throw new DomainException('Empresa indisponível.');
             $s=$db->prepare("SELECT id FROM contratos WHERE empresa_id=? AND id=? AND modalidade_cobranca='ANTECIPADA' AND situacao IN ('ATIVO','SUSPENSO') FOR UPDATE");
             $s->execute([$empresa,$contrato]);
             if(!$s->fetchColumn())throw new DomainException('Contrato indisponível.');
