@@ -22,6 +22,6 @@ A CI com PHP 8.2 e MariaDB descartável aprovou os cenários de manutenção ant
 
 ## Parcelamento de contratos existentes
 
-Acesse **Contratos → Gestão**, abra o contrato e selecione **Gerar parcelas do contrato**. Informe o primeiro vencimento, intervalo, distribuição e forma de pagamento. Confira a prévia, personalize valores, vencimentos, formas de pagamento e observações, preservando o total, e confirme.
+Acesse **Contratos → Gestão**, abra o contrato e selecione **Gerar cobranças em lote**. Informe o primeiro vencimento, intervalo, distribuição e forma de pagamento. Confira a prévia, personalize valores, vencimentos, formas de pagamento e observações, preservando o total, e confirme.
 
 A operação exige contrato ativo com prazo determinado e permissões comercial.editar, comercial.cobrar e financeiro.editar. Cobranças anteriores consecutivas são preservadas, inclusive canceladas; apenas competências restantes são geradas. Havendo histórico, utilize repetição do valor vigente. Lacunas e reajustes futuros impedem a conversão até revisão. A conversão e a geração financeira são atômicas; uma falha reverte ambas. A cobrança recorrente automática deixa de emitir novos títulos para o contrato convertido. A manutenção de cobranças históricas continua disponível no contrato, respeitando o histórico de baixas. Recebimentos integrais, parciais e estornos continuam no Contas a Receber.
