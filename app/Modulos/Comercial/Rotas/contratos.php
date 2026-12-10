@@ -102,7 +102,7 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  if(in_array($secao,['consulta','comerciais','financeiros'],true))$h.='<option value="todas">Consolidar empresas selecionadas</option>';
  $h.='</select></label><button>Consultar</button></form>';
  if(count($emp)===1||isset($_GET['contrato']))$h='';
- $form=static fn($acao,$id=0)=>'<form method="post" enctype="multipart/form-data" action="/comercial/contratos"><input type="hidden" name="csrf" value="'.$esc(ProtecaoCsrf::token()).'"><input type="hidden" name="empresa" value="'.$e.'"><input type="hidden" name="acao" value="'.$acao.'"><input type="hidden" name="id" value="'.$id.'">';
+ $form=static fn($acao,$id=0)=>'<form method="post" enctype="multipart/form-data" action="/comercial/contratos"><input type="hidden" name="csrf" value="'.$esc(ProtecaoCsrf::token()).'"><input type="hidden" name="empresa" value="'.$e.'"><input type="hidden" name="acao" value="'.$acao.'"><input type="hidden" name="id" value="'.$id.'">'.($id?'<input type="hidden" name="carteira_empresa" value="'.$esc(($_GET['carteira_empresa']??'')==='todas'?'todas':$e).'"><input type="hidden" name="carteira_busca" value="'.$esc(is_string($_GET['busca']??null)?$_GET['busca']:'').'"><input type="hidden" name="carteira_estado" value="'.$esc(is_string($_GET['estado']??null)?$_GET['estado']:'').'"><input type="hidden" name="carteira_pagina" value="'.$esc(is_string($_GET['pagina']??null)?$_GET['pagina']:'1').'">':'');
  if($secao==='consulta'&&!isset($_GET['contrato'])){
  if($cobrar)$h.='<details class="painel"><summary>Processar cobranças do mês</summary><p>Processa competências com geração prevista neste mês. Contratos com registro de suspensão desde a competência são ignorados para revisão manual. Cada cobrança é gravada separadamente.</p>'.$form('lote').'<label><input type="checkbox" name="confirmar" value="1" required> Confirmo a emissão em lote.</label><button>Processar cobranças</button></form></details>';
  if($cobrar&&($_GET['pendencias']??'')==='1'){
@@ -252,7 +252,7 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  $cadastro['permite_primeira_competencia']=(int)$historico['cobrancas']===0&&(int)$historico['valores']===1;
  }
  $h.='<div class="ui-cadastro contrato-formulario">';
- if($podeEditar)$h.=$form('salvar',$id).'<input type="hidden" name="carteira_empresa" value="'.$esc($carteiraEmpresa).'"><input type="hidden" name="carteira_busca" value="'.$esc($busca).'"><input type="hidden" name="carteira_estado" value="'.$esc($estado).'"><input type="hidden" name="carteira_pagina" value="'.$pagina.'">'.$campos($cadastro).'<div class="ui-acoes contrato-acoes ui-rodape-formulario"><button class="ui-acao ui-novo">Salvar alterações</button></div></form>';
+ if($podeEditar)$h.=$form('salvar',$id).$campos($cadastro).'<div class="ui-acoes contrato-acoes ui-rodape-formulario"><button class="ui-acao ui-novo">Salvar alterações</button></div></form>';
  else $h.='<p>Somente consulta.</p><fieldset disabled>'.$campos($cadastro).'</fieldset>';
  $h.='</div>';
  if($editar&&in_array($v['situacao'],['ATIVO','SUSPENSO'],true)){
@@ -419,6 +419,13 @@ $r->adicionar('POST','/comercial/contratos',static function():void{
  $c=BancoDados::central();$u=(int)$_SESSION['usuario_id'];$o=(int)($_SESSION['organizacao_id']??0);
  Contratos::contexto($c,$u,$o,$e,'comercial.consultar');
  $acao=$_POST['acao']??'';
+ $retornoCarteira=[];
+ if($id){
+ $retornoCarteira=['carteira_empresa'=>($_POST['carteira_empresa']??'')==='todas'?'todas':$e,'busca'=>is_string($_POST['carteira_busca']??null)?mb_substr($_POST['carteira_busca'],0,100):'','estado'=>in_array($_POST['carteira_estado']??'',['ATIVO','SUSPENSO','ENCERRADO','CANCELADO'],true)?$_POST['carteira_estado']:'','pagina'=>filter_var($_POST['carteira_pagina']??1,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>100000]])?:1];
+ }
+ $contextoUrl=$retornoCarteira?'&amp;'.htmlspecialchars(http_build_query($retornoCarteira),ENT_QUOTES,'UTF-8'):'';
+ $contextoCampos='';foreach($retornoCarteira as $k=>$v){$nome=$k==='carteira_empresa'?$k:'carteira_'.$k;$contextoCampos.='<input type="hidden" name="'.$nome.'" value="'.htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8').'">';}
+
  if($acao==='salvar'){
  $dados=$_POST;unset($dados['itens']);
  foreach(['acrescimo_percentual','desconto_percentual'] as $campo)if(($dados[$campo]??null)==='')unset($dados[$campo]);
@@ -450,7 +457,7 @@ $r->adicionar('POST','/comercial/contratos',static function():void{
  $ps=$serv::configurar($baseParcela['valor'],$baseParcela['competencia'],$plano);
  if($baseParcela['termino']!==null&&substr($ps[count($ps)-1]['competencia'],0,7)!==substr($baseParcela['termino'],0,7))throw new DomainException('Plano não cobre as competências restantes.');
  $esc=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
- $h='<form method="post" action="/comercial/contratos">';
+ $h='<form method="post" action="/comercial/contratos">'.$contextoCampos;
  foreach(['csrf'=>ProtecaoCsrf::token(),'empresa'=>$e,'id'=>$id,'acao'=>'gerar_parcelamento_existente','assinatura_previa'=>$serv::assinaturaPrevia($baseParcela,$plano)] as $k=>$val)$h.='<input type="hidden" name="'.$k.'" value="'.$esc($val).'">';
  foreach(['quantidade','primeiro_vencimento','intervalo','modo','forma_pagamento_id'] as $k)$h.='<input type="hidden" name="plano_parcelas['.$k.']" value="'.$esc($plano[$k]??0).'">';
  $q=$db->prepare('SELECT id,nome FROM vendas_formas_pagamento WHERE empresa_id=? AND ativo=1 ORDER BY nome');$q->execute([$e]);$formas=$q->fetchAll(PDO::FETCH_ASSOC);
@@ -468,7 +475,7 @@ $r->adicionar('POST','/comercial/contratos',static function():void{
  foreach($centros as $f)$h.='<option value="'.(int)$f['id'].'"'.((int)$f['id']===(int)$classificacao['centro_custo_id']?' selected':'').'>'.$esc($f['nome']).'</option>';
  $h.='</select></td><td><input aria-label="Observação" name="parcelas_contrato['.$i.'][observacao]" maxlength="250"></td></tr>';
  }
- $h.='</tbody></table></div><p>O total original deve ser preservado. A confirmação gera os títulos financeiros. Contratos por prazo indeterminado permanecem recorrentes.</p><label><input type="checkbox" name="confirmar" value="1" required> Confirmo a geração.</label><div class="ui-acoes ui-rodape-formulario"><a class="ui-acao" href="/comercial/contratos?empresa='.$e.'&amp;contrato='.$id.'">Cancelar</a><button class="ui-acao ui-novo">Gerar cobranças em lote</button></div></form>';
+ $h.='</tbody></table></div><p>O total original deve ser preservado. A confirmação gera os títulos financeiros. Contratos por prazo indeterminado permanecem recorrentes.</p><label><input type="checkbox" name="confirmar" value="1" required> Confirmo a geração.</label><div class="ui-acoes ui-rodape-formulario"><a class="ui-acao" href="/comercial/contratos?empresa='.$e.'&amp;contrato='.$id.$contextoUrl.'">Cancelar</a><button class="ui-acao ui-novo">Gerar cobranças em lote</button></div></form>';
  pagina('Prévia das cobranças em lote',$h);return;
  }}
  elseif($id&&in_array($acao,['alterar_cobranca','cancelar_cobranca'],true)){
@@ -529,29 +536,25 @@ $r->adicionar('POST','/comercial/contratos',static function():void{
  $r=ReajusteAntecipado::executar($c,$u,$o,$e,$id,$competencia,$taxa,$motivo,$chave);
  if(!$aplicar){
  $esc=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
- $voltar='<a href="/comercial/contratos?empresa='.$e.'&amp;contrato='.$id.'">Voltar ao contrato</a>';
+ $voltar='<a href="/comercial/contratos?empresa='.$e.'&amp;contrato='.$id.$contextoUrl.'">Voltar ao contrato</a>';
  if(!$r['linhas']){pagina('Prévia do reajuste','<p>Nenhuma parcela elegível com alteração de valor.</p>'.$voltar);return;}
  $h='<p>Reajuste de '.$esc($r['taxa']).'% a partir de '.$esc($competencia).'. Impacto total de R$ '.$esc($r['impacto']).'.</p><p>Motivo: '.$esc($r['motivo']).'</p>';
  $h.='<div class="tabela-rolagem ui-listagem"><table><thead><tr><th>Parcela</th><th>Competência</th><th>Vencimento</th><th>Valor atual</th><th>Novo valor</th></tr></thead><tbody>';
  foreach($r['linhas'] as $l)$h.='<tr><td>'.(int)$l['numero'].'</td><td>'.$esc($l['competencia']).'</td><td>'.$esc($l['vencimento']).'</td><td>R$ '.$esc($l['antes']).'</td><td>R$ '.$esc($l['depois']).'</td></tr>';
- $h.='</tbody></table></div><form method="post" action="/comercial/contratos">';
+ $h.='</tbody></table></div><form method="post" action="/comercial/contratos">'.$contextoCampos;
  foreach(['csrf'=>ProtecaoCsrf::token(),'empresa'=>$e,'id'=>$id,'acao'=>'aplicar_reajuste_antecipado','competencia'=>$competencia,'taxa'=>$r['taxa'],'motivo'=>$r['motivo'],'chave'=>$r['chave']] as $k=>$valor)$h.='<input type="hidden" name="'.$k.'" value="'.$esc($valor).'">';
  $h.='<label><input type="checkbox" name="confirmar" value="1" required> Confirmo os valores apresentados.</label><button>Aplicar reajuste</button></form>';
  pagina('Prévia do reajuste',$h.$voltar);return;
  }
  }
  elseif($acao==='reajustar'&&$id)Contratos::reajustar($c,$u,$o,$e,$id,(string)($_POST['competencia']??''),(string)($_POST['valor']??''));
- elseif($acao==='cobrar'&&$id){$t=Cobrancas::gerar($c,$u,$o,$e,$id,(string)($_POST['competencia']??''));pagina('Resultado da cobrança','<p>'.($t===null?'Nenhuma nova cobrança elegível.':'Título financeiro #'.(int)$t).'</p><a href="/comercial/contratos?empresa='.$e.'&amp;contrato='.$id.'&amp;aba=cobrancas">Voltar às cobranças</a>');return;}
+ elseif($acao==='cobrar'&&$id){$t=Cobrancas::gerar($c,$u,$o,$e,$id,(string)($_POST['competencia']??''));pagina('Resultado da cobrança','<p>'.($t===null?'Nenhuma nova cobrança elegível.':'Título financeiro #'.(int)$t).'</p><a href="/comercial/contratos?empresa='.$e.'&amp;contrato='.$id.'&amp;aba=cobrancas'.$contextoUrl.'">Voltar às cobranças</a>');return;}
  else throw new DomainException('Operação inválida.');
  $abaRetorno=match($acao){
  'gerar_parcelamento_existente','alterar_cobranca','cancelar_cobranca','alterar_parcela','cancelar_parcela','cobrar'=>'cobrancas',
  'anexar','arquivar','restaurar'=>'documentos',
  'renovar','reajustar','aplicar_reajuste_antecipado'=>'historico',
  default=>'dados'};
- $retornoCarteira=[];
- if($acao==='salvar'&&$id){
- $retornoCarteira=['carteira_empresa'=>($_POST['carteira_empresa']??'')==='todas'?'todas':$e,'busca'=>is_string($_POST['carteira_busca']??null)?mb_substr($_POST['carteira_busca'],0,100):'','estado'=>in_array($_POST['carteira_estado']??'',['ATIVO','SUSPENSO','ENCERRADO','CANCELADO'],true)?$_POST['carteira_estado']:'','pagina'=>filter_var($_POST['carteira_pagina']??1,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>100000]])?:1];
- }
  ir('/comercial/contratos?empresa='.$e.(in_array($acao,['feriado_salvar','feriado_remover'],true)?'&secao=feriados':($id?'&contrato='.$id.'&aba='.$abaRetorno.($retornoCarteira?'&'.http_build_query($retornoCarteira):''):'')));
  }catch(DomainException $x){http_response_code(400);pagina('Operação recusada','<p>'.htmlspecialchars($x->getMessage(),ENT_QUOTES,'UTF-8').'</p><a href="/comercial/contratos?empresa='.$e.'">Voltar</a>');}
 });
