@@ -38,6 +38,21 @@ final class Edicao {
         if(!in_array($e,array_map('intval',array_column($emp,'id')),true))throw new DomainException('Empresa não autorizada.');
         return $db;
     }
+    // Executar dentro da transação, após bloquear o título financeiro.
+    public static function protegerOrigemContratual(PDO $db,int $empresa,int $titulo):void {
+        if(!$db->inTransaction())throw new \LogicException('Transação obrigatória.');
+        $consultas=[
+            'contratos_cobrancas'=>'SELECT 1 FROM contratos_cobrancas WHERE empresa_id=? AND titulo_id=? LIMIT 1',
+            'contratos_parcelas'=>'SELECT 1 FROM contratos_parcelas cp JOIN parcelas_financeiras p ON p.empresa_id=cp.empresa_id AND p.id=cp.parcela_id WHERE cp.empresa_id=? AND p.titulo_id=? LIMIT 1'
+        ];
+        foreach($consultas as $tabela=>$sql){
+            $q=$db->prepare('SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=?');
+            $q->execute([$tabela]);
+            if(!(int)$q->fetchColumn())continue;
+            $q=$db->prepare($sql);$q->execute([$empresa,$titulo]);
+            if($q->fetchColumn())throw new DomainException('Lançamento vinculado a contrato: altere os dados no módulo de Contratos.');
+        }
+    }
     public static function salvar(PDO $c,int $u,int $o,int $e,array $d):void {
         $db=self::contexto($c,$u,$o,$e);$acao=$d['acao']??'';
         $id=filter_var($d['titulo_id']??0,FILTER_VALIDATE_INT);$pid=filter_var($d['parcela_id']??0,FILTER_VALIDATE_INT);
@@ -48,6 +63,7 @@ final class Edicao {
         try{
             $s=$db->prepare('SELECT * FROM titulos_financeiros WHERE empresa_id=? AND id=? FOR UPDATE');$s->execute([$e,$id]);$t=$s->fetch(PDO::FETCH_ASSOC);
             if(!$t||$t['cancelado'])throw new DomainException('Título indisponível.');
+            self::protegerOrigemContratual($db,$e,(int)$id);
             // A tabela comercial é criada somente na migração 025.
             $q=$db->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='vendas_finalizacoes'");
             if((int)$q->fetchColumn()>0){
