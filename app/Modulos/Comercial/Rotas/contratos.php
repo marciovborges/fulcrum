@@ -270,17 +270,17 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  $h.='<details><summary>Gerar cobranças em lote</summary>';
  try{$baseParcela=\Fulcrum\Modulos\Comercial\Servicos\ParcelamentoContratual::baseExistente($db,$e,$id);}catch(DomainException $ex){$baseParcela=null;$h.='<p>'.$esc($ex->getMessage()).'</p>';}
  if($baseParcela!==null){
- $ini=new DateTimeImmutable($baseParcela['competencia']);$fim=new DateTimeImmutable($v['termino']);$n=((int)$fim->format('Y')-(int)$ini->format('Y'))*12+(int)$fim->format('m')-(int)$ini->format('m')+1;
+ $ini=new DateTimeImmutable($baseParcela['competencia']);$fim=$v['termino']===null?null:new DateTimeImmutable($v['termino']);$n=$fim===null?12:((int)$fim->format('Y')-(int)$ini->format('Y'))*12+(int)$fim->format('m')-(int)$ini->format('m')+1;
  $q=$db->prepare('SELECT id,nome FROM vendas_formas_pagamento WHERE empresa_id=? AND ativo=1 ORDER BY nome');$q->execute([$e]);$formas=$q->fetchAll(PDO::FETCH_ASSOC);
  if($n<1||$n>120||!$formas){$h.='<p>Vigência ou formas de pagamento indisponíveis para parcelamento.</p>';}
  else{
- $h.=$form('prever_parcelamento_existente',$id).'<p>Valor base: R$ '.$esc($baseParcela['valor']).' | Cobranças preservadas: '.$baseParcela['historico'].' | Competências restantes: '.$n.'</p><input type="hidden" name="plano_parcelas[quantidade]" value="'.$n.'"><label>Primeiro vencimento<input type="date" name="plano_parcelas[primeiro_vencimento]" required></label><label>Intervalo em dias (0 = mensal)<input type="number" name="plano_parcelas[intervalo]" min="0" max="365" value="0" required></label><label>Distribuição<select name="plano_parcelas[modo]"><option value="REPETIR">Repetir valor</option>'.($baseParcela['historico']?'':'<option value="DIVIDIR">Dividir valor</option>').'</select></label><label>Forma de pagamento<select name="plano_parcelas[forma_pagamento_id]" required>';
+ $h.=$form('prever_parcelamento_existente',$id).'<p>Valor base: R$ '.$esc($baseParcela['valor']).' | Cobranças preservadas: '.$baseParcela['historico'].' | Próxima competência: '.$esc($baseParcela['competencia']).'</p>'.($fim===null?'<label>Quantidade de cobranças<input type="number" name="plano_parcelas[quantidade]" min="1" max="120" value="12" required></label>':'<p>Competências restantes: '.$n.'</p><input type="hidden" name="plano_parcelas[quantidade]" value="'.$n.'">').'<label>Primeiro vencimento<input type="date" name="plano_parcelas[primeiro_vencimento]" required></label><label>Intervalo em dias (0 = mensal)<input type="number" name="plano_parcelas[intervalo]" min="0" max="365" value="0" required></label><label>Distribuição<select name="plano_parcelas[modo]"><option value="REPETIR">Repetir valor</option>'.(($baseParcela['historico']||$fim===null)?'':'<option value="DIVIDIR">Dividir valor</option>').'</select></label><label>Forma de pagamento<select name="plano_parcelas[forma_pagamento_id]" required>';
  foreach($formas as $f)$h.='<option value="'.(int)$f['id'].'">'.$esc($f['nome']).'</option>';
  $h.='</select></label><div class="ui-acoes ui-rodape-formulario"><button class="ui-acao ui-novo">Conferir parcelas</button></div></form>';
  }}
  $h.='</details>';
  }
- if(($v['modalidade_cobranca']??'RECORRENTE')==='ANTECIPADA'){
+ {
  $s=$db->prepare('SELECT cp.numero,cp.forma_pagamento_id,cp.observacao,t.categoria_id,t.centro_custo_id,(SELECT COUNT(*) FROM baixas_financeiras bh WHERE bh.empresa_id=p.empresa_id AND bh.parcela_id=p.id) AS historico,f.nome AS forma_pagamento,p.vencimento,p.valor,p.titulo_id,t.cancelado,COALESCE((SELECT SUM(CASE WHEN b.estorno_de IS NULL THEN b.principal ELSE -b.principal END) FROM baixas_financeiras b WHERE b.empresa_id=p.empresa_id AND b.parcela_id=p.id),0) AS liquidado FROM contratos_parcelas cp JOIN vendas_formas_pagamento f ON f.empresa_id=cp.empresa_id AND f.id=cp.forma_pagamento_id JOIN parcelas_financeiras p ON p.empresa_id=cp.empresa_id AND p.id=cp.parcela_id JOIN titulos_financeiros t ON t.empresa_id=p.empresa_id AND t.id=p.titulo_id WHERE cp.empresa_id=? AND cp.contrato_id=? ORDER BY cp.numero');
  $s->execute([$e,$id]);$parcelas=$s->fetchAll(PDO::FETCH_ASSOC);
  $formasManutencao=[];$categoriasManutencao=[];$centrosManutencao=[];
@@ -301,7 +301,7 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  $h.='<section class="contrato-secao"><h3>Resumo financeiro das parcelas</h3><div class="contrato-grade">';
  foreach(['Total das parcelas registradas'=>$emitido+$cancelado,'Emitido (sem cancelados)'=>$emitido,'Principal liquidado'=>$liquidado,'Saldo em aberto'=>max(0,$emitido-$liquidado),'Saldo vencido'=>$vencido,'Cancelado'=>$cancelado] as $rotulo=>$montante)$h.='<div><strong>'.$esc($rotulo).'</strong><p>R$ '.$esc(\Fulcrum\Modulos\Financeiro\Servicos\Titulos::decimal($montante)).'</p></div>';
  $h.='</div></section>';
- $h.='<section class="contrato-secao"><h3>Parcelas antecipadas</h3><div class="tabela-rolagem ui-listagem"><table><thead><tr><th>Parcela</th><th>Vencimento</th><th>Valor</th><th>Título</th><th>Forma de pagamento</th><th>Principal liquidado</th><th>Saldo a receber</th><th>Situação</th><th>Observação</th><th>Manutenção</th></tr></thead><tbody>';
+ $h.='<section class="contrato-secao"><h3>Cobranças geradas em lote</h3><div class="tabela-rolagem ui-listagem"><table><thead><tr><th>Parcela</th><th>Vencimento</th><th>Valor</th><th>Título</th><th>Forma de pagamento</th><th>Principal liquidado</th><th>Saldo a receber</th><th>Situação</th><th>Observação</th><th>Manutenção</th></tr></thead><tbody>';
  foreach($parcelas as $p){$h.='<tr><td>'.(int)$p['numero'].'</td><td>'.$esc($p['vencimento']).'</td><td>R$ '.$esc($p['valor']).'</td><td>#'.(int)$p['titulo_id'].'</td><td>'.$esc($p['forma_pagamento']).'</td><td>R$ '.$esc($p['liquidado']).'</td><td>R$ '.$esc(\Fulcrum\Modulos\Financeiro\Servicos\Titulos::decimal($p['cancelado']?0:max(0,\Fulcrum\Modulos\Financeiro\Servicos\Titulos::centavos((string)$p['valor'])-\Fulcrum\Modulos\Financeiro\Servicos\Titulos::centavos((string)$p['liquidado'])))).'</td><td>'.($p['cancelado']?'Cancelado':($p['liquidado']>=$p['valor']?'Liquidado':($p['liquidado']>0?($p['vencimento']<date('Y-m-d')?'Parcial vencido':'Parcial'):($p['vencimento']<date('Y-m-d')?'Vencido':'Em aberto')))).'</td><td>'.$esc($p['observacao']??'').'</td><td>';
  if($formasManutencao&&!$p['cancelado']&&!(int)$p['historico']){
  $h.='<details><summary>Alterar parcela</summary>'.$form('alterar_parcela',$id).'<input type="hidden" name="numero" value="'.(int)$p['numero'].'"><label>Vencimento<input type="date" name="vencimento" required value="'.$esc($p['vencimento']).'"></label><label>Forma de pagamento<select name="forma_pagamento_id" required>';
@@ -437,9 +437,9 @@ $r->adicionar('POST','/comercial/contratos',static function():void{
  }else{
  $db=Contratos::contexto($c,$u,$o,$e,'comercial.editar');Contratos::contexto($c,$u,$o,$e,'comercial.cobrar');Contratos::contexto($c,$u,$o,$e,'financeiro.editar');
  $baseParcela=$serv::baseExistente($db,$e,$id);
- if($baseParcela['historico']&&($plano['modo']??null)!=='REPETIR')throw new DomainException('Utilize repetição do valor vigente.');
+ if(($baseParcela['historico']||$baseParcela['termino']===null)&&($plano['modo']??null)!=='REPETIR')throw new DomainException('Utilize repetição do valor vigente.');
  $ps=$serv::configurar($baseParcela['valor'],$baseParcela['competencia'],$plano);
- if(substr($ps[count($ps)-1]['competencia'],0,7)!==substr($baseParcela['termino'],0,7))throw new DomainException('Plano não cobre as competências restantes.');
+ if($baseParcela['termino']!==null&&substr($ps[count($ps)-1]['competencia'],0,7)!==substr($baseParcela['termino'],0,7))throw new DomainException('Plano não cobre as competências restantes.');
  $esc=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
  $h='<form method="post" action="/comercial/contratos">';
  foreach(['csrf'=>ProtecaoCsrf::token(),'empresa'=>$e,'id'=>$id,'acao'=>'gerar_parcelamento_existente','assinatura_previa'=>$serv::assinaturaPrevia($baseParcela,$plano)] as $k=>$val)$h.='<input type="hidden" name="'.$k.'" value="'.$esc($val).'">';
@@ -459,7 +459,7 @@ $r->adicionar('POST','/comercial/contratos',static function():void{
  foreach($centros as $f)$h.='<option value="'.(int)$f['id'].'"'.((int)$f['id']===(int)$classificacao['centro_custo_id']?' selected':'').'>'.$esc($f['nome']).'</option>';
  $h.='</select></td><td><input aria-label="Observação" name="parcelas_contrato['.$i.'][observacao]" maxlength="250"></td></tr>';
  }
- $h.='</tbody></table></div><p>O total original deve ser preservado. A confirmação gera os títulos financeiros e converte a modalidade do contrato.</p><label><input type="checkbox" name="confirmar" value="1" required> Confirmo a geração.</label><div class="ui-acoes ui-rodape-formulario"><a class="ui-acao" href="/comercial/contratos?empresa='.$e.'&amp;contrato='.$id.'">Cancelar</a><button class="ui-acao ui-novo">Gerar cobranças em lote</button></div></form>';
+ $h.='</tbody></table></div><p>O total original deve ser preservado. A confirmação gera os títulos financeiros. Contratos por prazo indeterminado permanecem recorrentes.</p><label><input type="checkbox" name="confirmar" value="1" required> Confirmo a geração.</label><div class="ui-acoes ui-rodape-formulario"><a class="ui-acao" href="/comercial/contratos?empresa='.$e.'&amp;contrato='.$id.'">Cancelar</a><button class="ui-acao ui-novo">Gerar cobranças em lote</button></div></form>';
  pagina('Prévia das cobranças em lote',$h);return;
  }}
  elseif($id&&in_array($acao,['alterar_cobranca','cancelar_cobranca'],true)){
