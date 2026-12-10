@@ -55,7 +55,7 @@ final class Contratos {
                     if($dados[6]!==null&&$ultimoValor&&substr($dados[6],0,7)<substr($ultimoValor,0,7))throw new DomainException('A nova vigência exclui valores contratuais registrados.');
                     Permissoes::auditar($db,$u,'comercial.alterar_vigencia','empresa='.$empresa.' contrato='.$id.' anterior='.($anterior['termino']??'indeterminado').' novo='.($dados[6]??'indeterminado').' motivo='.trim($motivo));
                 }
-                $s=$db->prepare('SELECT MAX(competencia) FROM contratos_cobrancas WHERE empresa_id=? AND contrato_id=?');$s->execute([$empresa,$id]);$ultima=$s->fetchColumn();
+                $s=$db->prepare('SELECT MAX(competencia) FROM (SELECT competencia FROM contratos_cobrancas WHERE empresa_id=? AND contrato_id=? UNION ALL SELECT t.data_competencia FROM contratos_parcelas cp JOIN parcelas_financeiras p ON p.empresa_id=cp.empresa_id AND p.id=cp.parcela_id JOIN titulos_financeiros t ON t.empresa_id=p.empresa_id AND t.id=p.titulo_id WHERE cp.empresa_id=? AND cp.contrato_id=?) AS competencias');$s->execute([$empresa,$id,$empresa,$id]);$ultima=$s->fetchColumn();
                 if($ultima!==null&&$ultima!==false&&((int)$anterior['pessoa_id']!==$dados[0]||$anterior['inicio']!==$dados[5]||$anterior['primeira_competencia']!==$dados[7]||($dados[6]!==null&&substr($dados[6],0,7)<substr($ultima,0,7))))throw new DomainException('Alteração incompatível com cobranças existentes.');
             }
             $s=$db->prepare('SELECT id FROM pessoas WHERE empresa_id=? AND id=? AND ativa=1 AND cliente=1 FOR UPDATE');$s->execute([$empresa,$dados[0]]);if(!$s->fetchColumn())throw new DomainException('Cliente inválido.');
