@@ -544,7 +544,7 @@ try{
  $baixar=\Fulcrum\Modulos\Financeiro\Servicos\Baixas::class;
  $parcelaCI=(int)$parcelasCI[2];
  $dadosBaixa=['data_baixa'=>date('Y-m-d'),'conta_id'=>1,'principal'=>'20.00'];
- $baixar::registrarNaTransacao($db,1,1,$parcelaCI,$dadosBaixa);
+ $primeiraBaixaCI=$baixar::registrarNaTransacao($db,1,1,$parcelaCI,$dadosBaixa);
  $dadosBaixa['principal']='15.00';
  $baixar::registrarNaTransacao($db,1,1,$parcelaCI,$dadosBaixa);
  $saldoCI=$db->prepare('SELECT p.valor-COALESCE((SELECT SUM(CASE WHEN b.estorno_de IS NULL THEN b.principal ELSE -b.principal END) FROM baixas_financeiras b WHERE b.empresa_id=p.empresa_id AND b.parcela_id=p.id),0) FROM parcelas_financeiras p WHERE p.empresa_id=1 AND p.id=?');
@@ -554,6 +554,13 @@ try{
  $dadosBaixa['principal']='20.00';
  $baixar::registrarNaTransacao($db,1,1,$parcelaCI,$dadosBaixa);
  $saldoCI->execute([$parcelaCI]);conferir((float)$saldoCI->fetchColumn()===0.0,'Liquidação por baixas sucessivas');
+ $baixar::registrarNaTransacao($db,1,1,$parcelaCI,['data_baixa'=>date('Y-m-d')],$primeiraBaixaCI);
+ $saldoCI->execute([$parcelaCI]);conferir((float)$saldoCI->fetchColumn()===20.0,'Estorno recompõe saldo contratual');
+ $nega(fn()=>$baixar::registrarNaTransacao($db,1,1,$parcelaCI,['data_baixa'=>date('Y-m-d')],$primeiraBaixaCI));
+ $dadosBaixa['principal']='20.00';
+ $baixar::registrarNaTransacao($db,1,1,$parcelaCI,$dadosBaixa);
+ $saldoCI->execute([$parcelaCI]);conferir((float)$saldoCI->fetchColumn()===0.0,'Nova baixa após estorno');
+ conferir($edicaoFinanceira::origemContratual($db,1,(int)$resultado[2]['titulo_id'])===$idRenovacao,'Recebimentos e estornos preservam origem contratual');
 }finally{$db->rollBack();}
 $manutencao::cancelar($central,1,1,1,$idRenovacao,3,'Cancelamento CI');
 $q->execute([$resultado[2]['titulo_id']]);conferir((int)$q->fetch(PDO::FETCH_ASSOC)['cancelado']===1,'Cancelamento mantém título vinculado');
