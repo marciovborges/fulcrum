@@ -544,6 +544,27 @@ foreach(array_merge([$tConv],array_column($novasConv,'titulo_id')) as $t){
  $db->prepare('DELETE FROM parcelas_financeiras WHERE empresa_id=1 AND titulo_id=?')->execute([$t]);
  $db->prepare('DELETE FROM titulos_financeiros WHERE empresa_id=1 AND id=?')->execute([$t]);
 }
+// Lotes sucessivos em contrato de vigência indeterminada.
+$ind=array_replace($recorrente,['numero'=>'CI-INDETERMINADO','termino'=>'']);
+$idInd=$contratos::salvar($central,1,1,1,$ind);
+$planoInd=array_replace($planoConv,['primeiro_vencimento'=>'2099-02-10']);
+$baseInd=$pc::baseExistente($db,1,$idInd);
+$assinaturaInd=$pc::assinaturaPrevia($baseInd,$planoInd);
+$pc::gerarExistente($central,1,1,1,$idInd,$planoInd,null,$assinaturaInd);
+$nega(fn()=>$pc::gerarExistente($central,1,1,1,$idInd,$planoInd,null,$assinaturaInd));
+conferir(Cobrancas::processar($db,1,1,$idInd,'2099-01-01','2099-01-31',true)===null,'Lote impede cobrança individual duplicada');
+$baseInd2=$pc::baseExistente($db,1,$idInd);
+conferir($baseInd2['termino']===null&&$baseInd2['competencia']==='2099-03-01'&&$baseInd2['historico']===2,'Lote preserva vigência e avança competência');
+$planoInd2=array_replace($planoInd,['primeiro_vencimento'=>'2099-04-10']);
+$pc::gerarExistente($central,1,1,1,$idInd,$planoInd2,null,$pc::assinaturaPrevia($baseInd2,$planoInd2));
+$qConv->execute([$idInd]);$titulosInd=$qConv->fetchAll(PDO::FETCH_ASSOC);
+conferir(array_column($titulosInd,'data_competencia')===['2099-01-01','2099-02-01','2099-03-01','2099-04-01'],'Lotes sucessivos sem sobreposição');
+$nega(fn()=>$contratos::reajustar($central,1,1,1,$idInd,'2099-03-01','90.00'));
+foreach(['contratos_parcelas','contratos_valores','contratos'] as $tabInd)$db->prepare('DELETE FROM '.$tabInd.' WHERE empresa_id=1 AND '.($tabInd==='contratos'?'id':'contrato_id').'=?')->execute([$idInd]);
+foreach(array_column($titulosInd,'titulo_id') as $t){
+ $db->prepare('DELETE FROM parcelas_financeiras WHERE empresa_id=1 AND titulo_id=?')->execute([$t]);
+ $db->prepare('DELETE FROM titulos_financeiros WHERE empresa_id=1 AND id=?')->execute([$t]);
+}
 $idRenovacao=$contratos::salvar($central,1,1,1,$antecipado);
 $renovar=['termino_anterior'=>'2099-01-31','valor'=>'100.01','quantidade'=>2,'modo'=>'DIVIDIR',
  'primeiro_vencimento'=>'2099-02-28','forma_pagamento_id'=>$formaRenovacao];
