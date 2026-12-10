@@ -55,7 +55,7 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  if($busca!==''){$sql.=' AND (CONVERT(c.numero USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE CONCAT(CHAR(37),REPLACE(REPLACE(REPLACE(CONVERT(? USING utf8mb4),CHAR(33),CHAR(33,33)),CHAR(37),CHAR(33,37)),CHAR(95),CHAR(33,95)),CHAR(37)) COLLATE utf8mb4_unicode_ci ESCAPE CHAR(33) OR CONVERT(c.descricao USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE CONCAT(CHAR(37),REPLACE(REPLACE(REPLACE(CONVERT(? USING utf8mb4),CHAR(33),CHAR(33,33)),CHAR(37),CHAR(33,37)),CHAR(95),CHAR(33,95)),CHAR(37)) COLLATE utf8mb4_unicode_ci ESCAPE CHAR(33) OR CONVERT(p.nome USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE CONCAT(CHAR(37),REPLACE(REPLACE(REPLACE(CONVERT(? USING utf8mb4),CHAR(33),CHAR(33,33)),CHAR(37),CHAR(33,37)),CHAR(95),CHAR(33,95)),CHAR(37)) COLLATE utf8mb4_unicode_ci ESCAPE CHAR(33))';array_push($args,$busca,$busca,$busca);}
  $q=$db->prepare($sql.' ORDER BY c.id DESC,c.empresa_id LIMIT 21 OFFSET '.(($pg-1)*20));$q->execute($args);$linhas=$q->fetchAll(PDO::FETCH_ASSOC);
  $h.='<div class="tabela-rolagem ui-listagem"><table><thead><tr><th>Número</th><th>Descrição</th><th>Cliente</th><th>Empresa</th><th>Situação</th><th>Ações</th></tr></thead><tbody>';
- foreach(array_slice($linhas,0,20) as $v)$h.='<tr><td>'.$esc($v['numero']).'</td><td>'.$esc($v['descricao']).'</td><td>'.$esc($v['cliente']).'</td><td>'.$esc($nomes[$v['empresa_id']]).'</td><td>'.$esc($v['situacao']).'</td><td><a class="acao-icone" data-icone="ver" aria-label="Abrir contrato" href="/comercial/contratos?empresa='.(int)$v['empresa_id'].'&amp;contrato='.(int)$v['id'].'">Abrir contrato</a></td></tr>';
+ foreach(array_slice($linhas,0,20) as $v)$h.='<tr><td>'.$esc($v['numero']).'</td><td>'.$esc($v['descricao']).'</td><td>'.$esc($v['cliente']).'</td><td>'.$esc($nomes[$v['empresa_id']]).'</td><td>'.$esc($v['situacao']).'</td><td><a class="acao-icone" data-icone="ver" aria-label="Abrir contrato" href="'.$esc('/comercial/contratos?'.http_build_query(['empresa'=>(int)$v['empresa_id'],'contrato'=>(int)$v['id'],'carteira_empresa'=>$empresa,'busca'=>$busca,'estado'=>$estado,'pagina'=>$pg])).'">Abrir contrato</a></td></tr>';
  if(!$linhas)$h.='<tr><td colspan="6">Nenhum contrato encontrado.</td></tr>';
  $h.='</tbody></table></div><p>';
  foreach([$pg-1=>'Anterior',$pg+1=>'Próxima'] as $n=>$rotulo)if(($n>0&&$n<$pg)||($n>$pg&&count($linhas)>20))$h.='<a class="ui-acao" href="/comercial/contratos?'.$esc(http_build_query(['empresa'=>$empresa,'busca'=>$busca,'estado'=>$estado,'pagina'=>$n,'_ui_filtro'=>$_GET['_ui_filtro']??''])).'">'.$rotulo.'</a> ';
@@ -211,7 +211,8 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  if(mb_strlen($busca)>100||!in_array($estado,['','ATIVO','SUSPENSO','ENCERRADO','CANCELADO'],true))throw new DomainException('Filtro inválido.');
  $detalhe=filter_var($_GET['contrato']??0,FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);
  if($detalhe===false)throw new DomainException('Contrato inválido.');
- $base='/comercial/contratos?'.http_build_query(['empresa'=>$e,'busca'=>$busca,'estado'=>$estado,'pagina'=>$pagina]);
+ $carteiraEmpresa=($_GET['carteira_empresa']??'')==='todas'?'todas':$e;
+ $base='/comercial/contratos?'.http_build_query(['empresa'=>$carteiraEmpresa,'busca'=>$busca,'estado'=>$estado,'pagina'=>$pagina]);
  $h.='<div class="ui-cadastro">';
  if(!$detalhe){
  $h.='<div class="ui-acoes">'.($editar?'<a class="ui-acao ui-novo" href="/comercial/contratos?secao=novo&amp;empresa='.$e.'">+ Novo contrato</a>':'').'<button type="button" class="ui-acao" data-ui-painel aria-controls="contratos-filtros" aria-expanded="false">Filtrar</button><a class="ui-acao" href="/comercial/contratos?secao=consulta&amp;empresa='.$e.'">Limpar filtros</a></div><section class="ui-painel ui-filtros" id="contratos-filtros" data-ui-aberto="'.($busca!==''||$estado!==''?'true':'false').'"><form method="get"><input type="hidden" name="empresa" value="'.$e.'"><label>Pesquisar contrato ou cliente<input name="busca" maxlength="100" value="'.$esc($busca).'"></label><label>Situação<select name="estado">';
@@ -238,7 +239,7 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  $abaContrato=$_GET['aba']??'dados';
  if(!is_string($abaContrato)||!isset($abasContrato[$abaContrato]))throw new DomainException('Aba inválida.');
  $h.='<nav class="ui-acoes" aria-label="Seções do contrato">';
- foreach($abasContrato as $chave=>$rotulo)$h.='<a class="ui-acao'.($abaContrato===$chave?' ui-novo':'').'"'.($abaContrato===$chave?' aria-current="page"':'').' href="'.$esc('/comercial/contratos?'.http_build_query(['empresa'=>$e,'contrato'=>$id,'aba'=>$chave,'busca'=>$busca,'estado'=>$estado,'pagina'=>$pagina])).'">'.$esc($rotulo).'</a>';
+ foreach($abasContrato as $chave=>$rotulo)$h.='<a class="ui-acao'.($abaContrato===$chave?' ui-novo':'').'"'.($abaContrato===$chave?' aria-current="page"':'').' href="'.$esc('/comercial/contratos?'.http_build_query(['empresa'=>$e,'contrato'=>$id,'aba'=>$chave,'carteira_empresa'=>$carteiraEmpresa,'busca'=>$busca,'estado'=>$estado,'pagina'=>$pagina])).'">'.$esc($rotulo).'</a>';
  $h.='</nav>';
 
  if($abaContrato==='dados'){
@@ -251,7 +252,7 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  $cadastro['permite_primeira_competencia']=(int)$historico['cobrancas']===0&&(int)$historico['valores']===1;
  }
  $h.='<div class="ui-cadastro contrato-formulario">';
- if($podeEditar)$h.=$form('salvar',$id).$campos($cadastro).'<div class="ui-acoes contrato-acoes ui-rodape-formulario"><button class="ui-acao ui-novo">Salvar alterações</button></div></form>';
+ if($podeEditar)$h.=$form('salvar',$id).'<input type="hidden" name="carteira_empresa" value="'.$esc($carteiraEmpresa).'"><input type="hidden" name="carteira_busca" value="'.$esc($busca).'"><input type="hidden" name="carteira_estado" value="'.$esc($estado).'"><input type="hidden" name="carteira_pagina" value="'.$pagina.'">'.$campos($cadastro).'<div class="ui-acoes contrato-acoes ui-rodape-formulario"><button class="ui-acao ui-novo">Salvar alterações</button></div></form>';
  else $h.='<p>Somente consulta.</p><fieldset disabled>'.$campos($cadastro).'</fieldset>';
  $h.='</div>';
  if($editar&&in_array($v['situacao'],['ATIVO','SUSPENSO'],true)){
@@ -547,6 +548,10 @@ $r->adicionar('POST','/comercial/contratos',static function():void{
  'anexar','arquivar','restaurar'=>'documentos',
  'renovar','reajustar','aplicar_reajuste_antecipado'=>'historico',
  default=>'dados'};
- ir('/comercial/contratos?empresa='.$e.(in_array($acao,['feriado_salvar','feriado_remover'],true)?'&secao=feriados':($id?'&contrato='.$id.'&aba='.$abaRetorno:'')));
+ $retornoCarteira=[];
+ if($acao==='salvar'&&$id){
+ $retornoCarteira=['carteira_empresa'=>($_POST['carteira_empresa']??'')==='todas'?'todas':$e,'busca'=>is_string($_POST['carteira_busca']??null)?mb_substr($_POST['carteira_busca'],0,100):'','estado'=>in_array($_POST['carteira_estado']??'',['ATIVO','SUSPENSO','ENCERRADO','CANCELADO'],true)?$_POST['carteira_estado']:'','pagina'=>filter_var($_POST['carteira_pagina']??1,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>100000]])?:1];
+ }
+ ir('/comercial/contratos?empresa='.$e.(in_array($acao,['feriado_salvar','feriado_remover'],true)?'&secao=feriados':($id?'&contrato='.$id.'&aba='.$abaRetorno.($retornoCarteira?'&'.http_build_query($retornoCarteira):''):'')));
  }catch(DomainException $x){http_response_code(400);pagina('Operação recusada','<p>'.htmlspecialchars($x->getMessage(),ENT_QUOTES,'UTF-8').'</p><a href="/comercial/contratos?empresa='.$e.'">Voltar</a>');}
 });
