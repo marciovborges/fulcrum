@@ -37,7 +37,7 @@ final class RevisaoComposicao {
         if($data->format('d')!=='01')throw new DomainException('Competência inválida.');
         if($motivo!==null && (!mb_check_encoding($motivo,'UTF-8')||mb_strlen($motivo)>250))throw new DomainException('Motivo inválido.');
         $s=$db->prepare('INSERT INTO contratos_revisoes_composicao(empresa_id,contrato_id,usuario_id,competencia,anterior,nova,motivo) VALUES(?,?,?,?,?,?,?)');
-        $s->execute([$empresa,$contrato,$usuario,$data->format('Y-m-d'),json_encode($anterior,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE),json_encode($nova,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE),$motivo]);
+        $s->execute([$empresa,$contrato,$usuario,$data->format('Y-m-d'),json_encode(self::normalizarSnapshot($anterior),JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE),json_encode(self::normalizarSnapshot($nova),JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE),$motivo]);
     }
 
     /** Revisão inicial: somente contratos sem emissão e sem reajustes posteriores. */
@@ -116,12 +116,26 @@ final class RevisaoComposicao {
         if(!$c)throw new DomainException('Contrato indisponível.');
         $q=$db->prepare('SELECT nova FROM contratos_revisoes_composicao WHERE empresa_id=? AND contrato_id=? AND competencia<=? ORDER BY competencia DESC,id DESC LIMIT 1');
         $q->execute([$empresa,$contrato,$competencia]);$json=$q->fetchColumn();
-        if($json!==false)return json_decode($json,true,512,JSON_THROW_ON_ERROR);
+        if($json!==false)return self::normalizarSnapshot(json_decode($json,true,512,JSON_THROW_ON_ERROR));
         $q=$db->prepare('SELECT anterior FROM contratos_revisoes_composicao WHERE empresa_id=? AND contrato_id=? ORDER BY competencia,id LIMIT 1');
         $q->execute([$empresa,$contrato]);$json=$q->fetchColumn();
-        if($json!==false)return json_decode($json,true,512,JSON_THROW_ON_ERROR);
+        if($json!==false)return self::normalizarSnapshot(json_decode($json,true,512,JSON_THROW_ON_ERROR));
         $q=$db->prepare('SELECT * FROM contratos_itens WHERE empresa_id=? AND contrato_id=? ORDER BY id');
         $q->execute([$empresa,$contrato]);
         return ['itens'=>$q->fetchAll(PDO::FETCH_ASSOC),'acrescimo'=>$c['acrescimo_original'],'desconto'=>$c['desconto_original'],'acrescimo_percentual'=>$c['acrescimo_percentual_original'],'desconto_percentual'=>$c['desconto_percentual_original']];
+    }
+
+    /** Uniformiza snapshots históricos e os itens posicionais do serviço de cálculo. */
+    public static function normalizarSnapshot(array $snapshot):array {
+        $campos=['servico_id','nome','descricao','quantidade','preco','desconto','total'];
+        $snapshot['itens']=array_map(static function(array $item)use($campos):array{
+            if(array_is_list($item)){
+                if(count($item)!==count($campos))throw new DomainException('Composição histórica inválida.');
+                return array_combine($campos,$item);
+            }
+            foreach($campos as $campo)if(!array_key_exists($campo,$item))throw new DomainException('Composição histórica inválida.');
+            return array_intersect_key($item,array_flip($campos));
+        },$snapshot['itens']??[]);
+        return $snapshot;
     }
 }
