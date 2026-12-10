@@ -25,3 +25,11 @@ A CI com PHP 8.2 e MariaDB descartável aprovou os cenários de manutenção ant
 Acesse **Contratos → Gestão**, abra o contrato e selecione **Gerar cobranças em lote**. Informe o primeiro vencimento, intervalo, distribuição e forma de pagamento. Confira a prévia, personalize valores, vencimentos, formas de pagamento e observações, preservando o total, e confirme.
 
 A operação exige contrato ativo com prazo determinado e permissões comercial.editar, comercial.cobrar e financeiro.editar. Cobranças anteriores consecutivas são preservadas, inclusive canceladas; apenas competências restantes são geradas. Havendo histórico, utilize repetição do valor vigente. Lacunas e reajustes futuros impedem a conversão até revisão. A conversão e a geração financeira são atômicas; uma falha reverte ambas. A cobrança recorrente automática deixa de emitir novos títulos para o contrato convertido. A manutenção de cobranças históricas continua disponível no contrato, respeitando o histórico de baixas. Recebimentos integrais, parciais e estornos continuam no Contas a Receber.
+
+## Gestão unificada e contratos indeterminados
+
+Em Contratos → Gestão → Abrir contrato, utilize as abas Dados gerais, Serviços, Cobranças, Documentos e Histórico. Usuários sem permissão de edição consultam os dados na mesma tela.
+
+Na aba Cobranças, contratos recorrentes ativos sem término permitem gerar lotes de 1 a 120 cobranças, repetindo o valor vigente. A próxima competência é calculada a partir do histórico individual e em lote. A confirmação preserva a modalidade recorrente e a vigência indeterminada. Lotes posteriores exigem nova prévia. Históricos com lacunas e reajustes futuros exigem revisão. A competência permanece mensal, mesmo quando o intervalo de vencimentos é personalizado.
+
+Em Dados gerais, alterações de término em contratos recorrentes exigem motivo e não podem excluir competências faturadas ou valores registrados. A primeira competência pode ser corrigida antes de cobranças e reajustes, com atualização do valor inicial e auditoria. Contratos antecipados seguem as regras de renovação. Reajustes recorrentes não podem atingir competências já faturadas individualmente ou em lote.
