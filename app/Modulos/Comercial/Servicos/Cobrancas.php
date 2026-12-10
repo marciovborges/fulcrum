@@ -91,4 +91,35 @@ final class Cobrancas {
         }
         return $resultado;
     }
+    public static function manter(PDO $central,int $u,int $org,int $empresa,int $contrato,string $competencia,string $motivo,?string $valor=null,?string $vencimento=null,bool $cancelar=false):void {
+        $db=Contratos::contexto($central,$u,$org,$empresa,'comercial.editar');
+        Contratos::contexto($central,$u,$org,$empresa,'comercial.cobrar');
+        Contratos::contexto($central,$u,$org,$empresa,'financeiro.editar');
+        $motivo=trim($motivo);
+        if(CalendarioContratual::data($competencia)->format('d')!=='01'||$motivo===''||!mb_check_encoding($motivo,'UTF-8')||mb_strlen($motivo)>250)throw new DomainException('Competência ou motivo inválido.');
+        if(!$cancelar){
+            if($valor===null||$vencimento===null)throw new DomainException('Informe valor e vencimento.');
+            $centavos=Titulos::centavos($valor);if($centavos<=0)throw new DomainException('Valor inválido.');
+            $valor=Titulos::decimal($centavos);CalendarioContratual::data($vencimento);
+        }
+        $db->beginTransaction();
+        try{
+            $s=$db->prepare('SELECT id FROM empresas WHERE id=? AND ativa=1 FOR UPDATE');$s->execute([$empresa]);if(!$s->fetchColumn())throw new DomainException('Empresa indisponível.');
+            $s=$db->prepare("SELECT situacao FROM contratos WHERE empresa_id=? AND id=? AND modalidade_cobranca='RECORRENTE' FOR UPDATE");$s->execute([$empresa,$contrato]);$situacao=$s->fetchColumn();
+            if(!$situacao||(!$cancelar&&!in_array($situacao,['ATIVO','SUSPENSO'],true)))throw new DomainException('Contrato indisponível para manutenção.');
+            $s=$db->prepare('SELECT titulo_id FROM contratos_cobrancas WHERE empresa_id=? AND contrato_id=? AND competencia=?');$s->execute([$empresa,$contrato,$competencia]);$titulo=$s->fetchColumn();if(!$titulo)throw new DomainException('Cobrança indisponível.');
+            $s=$db->prepare("SELECT valor FROM titulos_financeiros WHERE empresa_id=? AND id=? AND natureza='RECEITA' AND cancelado=0 FOR UPDATE");$s->execute([$empresa,$titulo]);$anterior=$s->fetchColumn();if($anterior===false)throw new DomainException('Título indisponível.');
+            $s=$db->prepare('SELECT id,valor,vencimento FROM parcelas_financeiras WHERE empresa_id=? AND titulo_id=? FOR UPDATE');$s->execute([$empresa,$titulo]);$ps=$s->fetchAll(PDO::FETCH_ASSOC);
+            if(count($ps)!==1||Titulos::centavos((string)$ps[0]['valor'])!==Titulos::centavos((string)$anterior))throw new DomainException('Composição financeira incompatível.');
+            $p=$ps[0];$s=$db->prepare('SELECT id FROM baixas_financeiras WHERE empresa_id=? AND parcela_id=? LIMIT 1 FOR UPDATE');$s->execute([$empresa,$p['id']]);if($s->fetchColumn())throw new DomainException('Cobrança possui histórico de recebimento.');
+            if($cancelar)$db->prepare('UPDATE titulos_financeiros SET cancelado=1 WHERE empresa_id=? AND id=?')->execute([$empresa,$titulo]);
+            else{
+                $db->prepare('UPDATE titulos_financeiros SET valor=? WHERE empresa_id=? AND id=?')->execute([$valor,$empresa,$titulo]);
+                $db->prepare('UPDATE parcelas_financeiras SET valor=?,vencimento=? WHERE empresa_id=? AND id=?')->execute([$valor,$vencimento,$empresa,$p['id']]);
+            }
+            Permissoes::auditar($db,$u,$cancelar?'comercial.cancelar_cobranca':'comercial.alterar_cobranca',"empresa=$empresa contrato=$contrato competencia=$competencia titulo=$titulo valor_anterior=$anterior valor=$valor vencimento_anterior={$p['vencimento']} vencimento=$vencimento motivo=$motivo");
+            $db->commit();
+        }catch(\Throwable $x){if($db->inTransaction())$db->rollBack();throw $x;}
+    }
+
 }
