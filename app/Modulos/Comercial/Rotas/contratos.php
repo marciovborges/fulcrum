@@ -45,7 +45,8 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  $pg=filter_var($_GET['pagina']??1,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>100000]]);if($pg===false)throw new DomainException('Página inválida.');
  $ed=[];try{[, $ed]=CadastrosBasicos::contexto($c,$u,$o,'comercial.editar');}catch(DomainException $ex){}
  $ed=array_values(array_intersect(array_map('intval',array_column($ed,'id')),array_map('intval',array_keys($nomes))));
- $h='<div class="ui-cadastro"><div class="ui-acoes">'.($ed?'<a class="ui-acao ui-novo" href="/comercial/contratos?secao=novo">+ Novo contrato</a>':'').'<button type="button" class="ui-acao" data-ui-painel aria-controls="contratos-filtros" aria-expanded="false">Filtrar</button><a class="ui-acao" href="/comercial/contratos">Limpar filtros</a></div><section class="ui-painel ui-filtros" id="contratos-filtros"><form method="get">';
+ $acoesCobranca='';foreach($emp as $x){if(!in_array((int)$x['id'],$ids,true))continue;try{Contratos::contexto($c,$u,$o,(int)$x['id'],'comercial.cobrar');Contratos::contexto($c,$u,$o,(int)$x['id'],'financeiro.editar');$acoesCobranca.='<a class="ui-acao" href="/comercial/contratos?operacoes=1&amp;empresa='.(int)$x['id'].'">Processar cobranças mensais'.(count($emp)>1?' — '.$esc($x['nome']):'').'</a>';}catch(DomainException $ex){}}
+ $h='<div class="ui-cadastro"><div class="ui-acoes">'.($ed?'<a class="ui-acao ui-novo" href="/comercial/contratos?secao=novo">+ Novo contrato</a>':'').$acoesCobranca.'<button type="button" class="ui-acao" data-ui-painel aria-controls="contratos-filtros" aria-expanded="false">Filtrar</button><a class="ui-acao" href="/comercial/contratos">Limpar filtros</a></div><section class="ui-painel ui-filtros" id="contratos-filtros"><form method="get">';
  if(count($nomes)>1){$h.='<label>Empresa<select name="empresa"><option value="todas">Todas as autorizadas</option>';foreach($nomes as $id=>$nome)$h.='<option value="'.(int)$id.'"'.((string)$empresa===(string)$id?' selected':'').'>'.$esc($nome).'</option>';$h.='</select></label>';}
  $h.='<label>Pesquisar<input name="busca" maxlength="100" value="'.$esc($busca).'"></label><label>Situação<select name="estado">';
  foreach([''=>'Todas','ATIVO'=>'Ativo','SUSPENSO'=>'Suspenso','ENCERRADO'=>'Encerrado','CANCELADO'=>'Cancelado'] as $k=>$l)$h.='<option value="'.$k.'"'.($estado===$k?' selected':'').'>'.$l.'</option>';
@@ -60,7 +61,7 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  $h.='</tbody></table></div><p>';
  foreach([$pg-1=>'Anterior',$pg+1=>'Próxima'] as $n=>$rotulo)if(($n>0&&$n<$pg)||($n>$pg&&count($linhas)>20))$h.='<a class="ui-acao" href="/comercial/contratos?'.$esc(http_build_query(['empresa'=>$empresa,'busca'=>$busca,'estado'=>$estado,'pagina'=>$n,'_ui_filtro'=>$_GET['_ui_filtro']??''])).'">'.$rotulo.'</a> ';
  $h.='</p>';
- foreach($emp as $x){try{Contratos::contexto($c,$u,$o,(int)$x['id'],'comercial.cobrar');Contratos::contexto($c,$u,$o,(int)$x['id'],'financeiro.editar');$h.='<p><a href="/comercial/contratos?operacoes=1&amp;empresa='.(int)$x['id'].'">Cobranças — '.$esc($x['nome']).'</a></p>';}catch(DomainException $ex){}}
+
  pagina($titulos[$secao],$h.'</div>');return;
  }
  if(in_array($secao,['comerciais','financeiros'],true)){
