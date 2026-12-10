@@ -19,3 +19,9 @@ A manutenção individual exige comercial.editar, comercial.cobrar e financeiro.
 ## Validação e publicação
 
 A CI com PHP 8.2 e MariaDB descartável aprovou os cenários de manutenção antecipada, proteção da origem, baixas sucessivas, estornos, manutenção recorrente e não reemissão (commit 6d1bf83). Isso não substitui a homologação visual e funcional na Hostinger. Antes de publicar: confirmar CI do candidato, verificar migrações, preservar configurações, realizar backup verificável e validar em homologação. Não atualizar produção nesta etapa.
+
+## Parcelamento de contratos existentes
+
+Acesse **Contratos → Gestão**, abra o contrato e selecione **Gerar parcelas do contrato**. Informe o primeiro vencimento, intervalo, distribuição e forma de pagamento. Confira a prévia, personalize valores, vencimentos, formas de pagamento e observações, preservando o total, e confirme.
+
+A operação exige contrato ativo com prazo determinado e permissões comercial.editar, comercial.cobrar e financeiro.editar. Cobranças anteriores consecutivas são preservadas, inclusive canceladas; apenas competências restantes são geradas. Havendo histórico, utilize repetição do valor vigente. Lacunas e reajustes futuros impedem a conversão até revisão. A conversão e a geração financeira são atômicas; uma falha reverte ambas. A cobrança recorrente automática deixa de emitir novos títulos para o contrato convertido. A manutenção de cobranças históricas continua disponível no contrato, respeitando o histórico de baixas. Recebimentos integrais, parciais e estornos continuam no Contas a Receber.
