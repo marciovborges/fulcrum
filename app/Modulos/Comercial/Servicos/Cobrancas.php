@@ -105,7 +105,7 @@ final class Cobrancas {
         $db->beginTransaction();
         try{
             $s=$db->prepare('SELECT id FROM empresas WHERE id=? AND ativa=1 FOR UPDATE');$s->execute([$empresa]);if(!$s->fetchColumn())throw new DomainException('Empresa indisponível.');
-            $s=$db->prepare("SELECT situacao FROM contratos WHERE empresa_id=? AND id=? AND modalidade_cobranca='RECORRENTE' FOR UPDATE");$s->execute([$empresa,$contrato]);$situacao=$s->fetchColumn();
+            $s=$db->prepare("SELECT situacao FROM contratos WHERE empresa_id=? AND id=? FOR UPDATE");$s->execute([$empresa,$contrato]);$situacao=$s->fetchColumn();
             if(!$situacao||(!$cancelar&&!in_array($situacao,['ATIVO','SUSPENSO'],true)))throw new DomainException('Contrato indisponível para manutenção.');
             $s=$db->prepare('SELECT titulo_id FROM contratos_cobrancas WHERE empresa_id=? AND contrato_id=? AND competencia=?');$s->execute([$empresa,$contrato,$competencia]);$titulo=$s->fetchColumn();if(!$titulo)throw new DomainException('Cobrança indisponível.');
             $s=$db->prepare("SELECT valor FROM titulos_financeiros WHERE empresa_id=? AND id=? AND natureza='RECEITA' AND cancelado=0 FOR UPDATE");$s->execute([$empresa,$titulo]);$anterior=$s->fetchColumn();if($anterior===false)throw new DomainException('Título indisponível.');
