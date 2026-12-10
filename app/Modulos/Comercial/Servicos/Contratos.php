@@ -93,7 +93,13 @@ final class Contratos {
                     ParcelamentoContratual::inserirNaTransacao($db,$u,$empresa,$id,$parcelas);
                 }
             }else{
-                if($anterior['primeira_competencia']!==$dados[7])throw new DomainException('Primeira competência é imutável após cadastro.');
+                if($anterior['primeira_competencia']!==$dados[7]){
+                    if($anterior['modalidade_cobranca']!=='RECORRENTE')throw new DomainException('Primeira competência protegida.');
+                    $s=$db->prepare('SELECT competencia FROM contratos_valores WHERE empresa_id=? AND contrato_id=? FOR UPDATE');$s->execute([$empresa,$id]);$valores=$s->fetchAll(PDO::FETCH_COLUMN);
+                    if($valores!==[$anterior['primeira_competencia']])throw new DomainException('Primeira competência protegida por histórico de valores.');
+                    $db->prepare('UPDATE contratos_valores SET competencia=? WHERE empresa_id=? AND contrato_id=? AND competencia=?')->execute([$dados[7],$empresa,$id,$anterior['primeira_competencia']]);
+                    Permissoes::auditar($db,$u,'comercial.alterar_primeira_competencia','empresa='.$empresa.' contrato='.$id.' anterior='.$anterior['primeira_competencia'].' nova='.$dados[7]);
+                }
                 $db->prepare('UPDATE contratos SET pessoa_id=?,categoria_id=?,centro_custo_id=?,numero=?,descricao=?,inicio=?,termino=?,primeira_competencia=?,dia_geracao=?,dia_vencimento=?,mes_cobranca=?,proporcional=? WHERE empresa_id=? AND id=?')->execute([...$dados,$empresa,$id]);
             }
             Permissoes::auditar($db,$u,'comercial.salvar_contrato','empresa='.$empresa.' contrato='.$id);
@@ -110,6 +116,7 @@ final class Contratos {
             $s=$db->prepare('SELECT primeira_competencia,termino,situacao,modalidade_cobranca FROM contratos WHERE empresa_id=? AND id=? FOR UPDATE');$s->execute([$empresa,$id]);$c=$s->fetch(PDO::FETCH_ASSOC);
             if(!$c||$c['modalidade_cobranca']==='ANTECIPADA'||!in_array($c['situacao'],['ATIVO','SUSPENSO'],true)||$competencia<=$c['primeira_competencia']||($c['termino']&&$competencia>$c['termino']))throw new DomainException('Competência indisponível.');
             $s=$db->prepare('SELECT 1 FROM contratos_cobrancas WHERE empresa_id=? AND contrato_id=? AND competencia>=? LIMIT 1');$s->execute([$empresa,$id,$competencia]);if($s->fetchColumn())throw new DomainException('Já existem cobranças nesta competência ou posteriores.');
+            $s=$db->prepare('SELECT 1 FROM contratos_parcelas cp JOIN parcelas_financeiras p ON p.empresa_id=cp.empresa_id AND p.id=cp.parcela_id JOIN titulos_financeiros t ON t.empresa_id=p.empresa_id AND t.id=p.titulo_id WHERE cp.empresa_id=? AND cp.contrato_id=? AND t.data_competencia>=? LIMIT 1');$s->execute([$empresa,$id,$competencia]);if($s->fetchColumn())throw new DomainException('Já existem cobranças em lote nesta competência ou posteriores.');
             $db->prepare('INSERT INTO contratos_valores(empresa_id,contrato_id,competencia,valor) VALUES(?,?,?,?)')->execute([$empresa,$id,$competencia,Titulos::decimal($v)]);
             Permissoes::auditar($db,$u,'comercial.reajuste','empresa='.$empresa.' contrato='.$id.' competencia='.$competencia.' valor='.Titulos::decimal($v));
             $db->commit();
