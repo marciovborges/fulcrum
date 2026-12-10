@@ -41,17 +41,21 @@ final class Edicao {
     // Executar dentro da transação, após bloquear o título financeiro.
     public static function protegerOrigemContratual(PDO $db,int $empresa,int $titulo):void {
         if(!$db->inTransaction())throw new \LogicException('Transação obrigatória.');
+        if(self::origemContratual($db,$empresa,$titulo)!==null)throw new DomainException('Lançamento vinculado a contrato: altere os dados no módulo de Contratos.');
+    }
+    public static function origemContratual(PDO $db,int $empresa,int $titulo):?int {
         $consultas=[
-            'contratos_cobrancas'=>'SELECT 1 FROM contratos_cobrancas WHERE empresa_id=? AND titulo_id=? LIMIT 1',
-            'contratos_parcelas'=>'SELECT 1 FROM contratos_parcelas cp JOIN parcelas_financeiras p ON p.empresa_id=cp.empresa_id AND p.id=cp.parcela_id WHERE cp.empresa_id=? AND p.titulo_id=? LIMIT 1'
+            'contratos_cobrancas'=>'SELECT contrato_id FROM contratos_cobrancas WHERE empresa_id=? AND titulo_id=? LIMIT 1',
+            'contratos_parcelas'=>'SELECT cp.contrato_id FROM contratos_parcelas cp JOIN parcelas_financeiras p ON p.empresa_id=cp.empresa_id AND p.id=cp.parcela_id WHERE cp.empresa_id=? AND p.titulo_id=? LIMIT 1'
         ];
         foreach($consultas as $tabela=>$sql){
             $q=$db->prepare('SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=?');
             $q->execute([$tabela]);
             if(!(int)$q->fetchColumn())continue;
             $q=$db->prepare($sql);$q->execute([$empresa,$titulo]);
-            if($q->fetchColumn())throw new DomainException('Lançamento vinculado a contrato: altere os dados no módulo de Contratos.');
+            $id=$q->fetchColumn();if($id!==false)return (int)$id;
         }
+        return null;
     }
     public static function salvar(PDO $c,int $u,int $o,int $e,array $d):void {
         $db=self::contexto($c,$u,$o,$e);$acao=$d['acao']??'';
