@@ -431,10 +431,17 @@ $r->adicionar('POST','/comercial/contratos',static function():void{
  foreach(['quantidade','primeiro_vencimento','intervalo','modo','forma_pagamento_id'] as $k)$h.='<input type="hidden" name="plano_parcelas['.$k.']" value="'.$esc($plano[$k]??0).'">';
  $q=$db->prepare('SELECT id,nome FROM vendas_formas_pagamento WHERE empresa_id=? AND ativo=1 ORDER BY nome');$q->execute([$e]);$formas=$q->fetchAll(PDO::FETCH_ASSOC);
  if(!in_array((int)$plano['forma_pagamento_id'],array_map('intval',array_column($formas,'id')),true))throw new DomainException('Forma de pagamento indisponível.');
- $h.='<div class="ui-listagem"><table><thead><tr><th>Competência</th><th>Vencimento</th><th>Valor</th><th>Forma de pagamento</th><th>Observação</th></tr></thead><tbody>';
+ $q=$db->prepare("SELECT id,nome FROM categorias_financeiras WHERE empresa_id=? AND ativa=1 AND natureza='RECEITA' ORDER BY nome");$q->execute([$e]);$cats=$q->fetchAll(PDO::FETCH_ASSOC);
+ $q=$db->prepare('SELECT id,nome FROM centros_custo WHERE empresa_id=? AND ativo=1 ORDER BY nome');$q->execute([$e]);$centros=$q->fetchAll(PDO::FETCH_ASSOC);
+ $q=$db->prepare('SELECT categoria_id,centro_custo_id FROM contratos WHERE empresa_id=? AND id=?');$q->execute([$e,$id]);$classificacao=$q->fetch(PDO::FETCH_ASSOC);
+ $h.='<div class="ui-listagem"><table><thead><tr><th>Competência</th><th>Vencimento</th><th>Valor</th><th>Forma de pagamento</th><th>Plano de contas</th><th>Centro de custo</th><th>Observação</th></tr></thead><tbody>';
  foreach($ps as $i=>$p){
  $h.='<tr><td>'.$esc($p['competencia']).'</td><td><input aria-label="Vencimento" type="date" required name="parcelas_contrato['.$i.'][vencimento]" value="'.$esc($p['vencimento']).'"></td><td><input aria-label="Valor" type="number" required min="0.01" step="0.01" name="parcelas_contrato['.$i.'][valor]" value="'.$esc($p['valor']).'"></td><td><select aria-label="Forma de pagamento" name="parcelas_contrato['.$i.'][forma_pagamento_id]" required>';
  foreach($formas as $f)$h.='<option value="'.(int)$f['id'].'"'.((int)$f['id']===(int)$p['forma_pagamento_id']?' selected':'').'>'.$esc($f['nome']).'</option>';
+ $h.='</select></td><td><select aria-label="Plano de contas" name="parcelas_contrato['.$i.'][categoria_id]" required>';
+ foreach($cats as $f)$h.='<option value="'.(int)$f['id'].'"'.((int)$f['id']===(int)$classificacao['categoria_id']?' selected':'').'>'.$esc($f['nome']).'</option>';
+ $h.='</select></td><td><select aria-label="Centro de custo" name="parcelas_contrato['.$i.'][centro_custo_id]"><option value="0">Sem centro de custo</option>';
+ foreach($centros as $f)$h.='<option value="'.(int)$f['id'].'"'.((int)$f['id']===(int)$classificacao['centro_custo_id']?' selected':'').'>'.$esc($f['nome']).'</option>';
  $h.='</select></td><td><input aria-label="Observação" name="parcelas_contrato['.$i.'][observacao]" maxlength="250"></td></tr>';
  }
  $h.='</tbody></table></div><p>O total original deve ser preservado. A confirmação gera os títulos financeiros e converte a modalidade do contrato.</p><label><input type="checkbox" name="confirmar" value="1" required> Confirmo a geração.</label><div class="ui-acoes ui-rodape-formulario"><a class="ui-acao" href="/comercial/contratos?empresa='.$e.'&amp;contrato='.$id.'">Cancelar</a><button class="ui-acao ui-novo">Gerar parcelas</button></div></form>';
