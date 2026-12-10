@@ -264,15 +264,17 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  }
  if($abaContrato==='servicos'){
  if(\Fulcrum\Nucleo\Ambiente::obter('ESTOQUE_HABILITADO','false')==='true'){
- $si=$db->prepare('SELECT nome,descricao,quantidade,preco,desconto,total FROM contratos_itens WHERE empresa_id=? AND contrato_id=? ORDER BY id');
- $si->execute([$e,$id]);$itens=$si->fetchAll(PDO::FETCH_ASSOC);
+ $competencia=date('Y-m-01');
+ $composicao=\Fulcrum\Modulos\Comercial\Servicos\RevisaoComposicao::vigente($db,$e,$id,$competencia);
+ $itens=$composicao['itens'];
+ $h.='<section class="painel"><h3>Serviços contratados — '.$esc(\Fulcrum\Nucleo\Formato::competencia($competencia)).'</h3>';
  if($itens){
- $h.='<details open><summary>Composição original dos serviços contratados</summary><div class="tabela-rolagem"><table><thead><tr><th>Serviço</th><th>Quantidade</th><th>Preço (R$)</th><th>Desconto (R$)</th><th>Total (R$)</th></tr></thead><tbody>';
- foreach($itens as $item)$h.='<tr><td>'.$esc($item['nome']).'<p>'.$esc($item['descricao']??'').'</p></td><td>'.$esc($item['quantidade']).'</td><td>'.$esc($item['preco']).'</td><td>'.$esc($item['desconto']).'</td><td>'.$esc($item['total']).'</td></tr>';
- $h.='</tbody></table></div><p>Acréscimo original: R$ '.$esc($v['acrescimo_original']).($v['acrescimo_percentual_original']!==null?' ('.$esc($v['acrescimo_percentual_original']).'%)':'').' | Desconto original: R$ '.$esc($v['desconto_original']).($v['desconto_percentual_original']!==null?' ('.$esc($v['desconto_percentual_original']).'%)':'').'</p><p>Os valores originais não substituem o histórico de mensalidades e reajustes.</p></details>';
- }
- }
- $h.='<p>Composição original preservada. Consulte o histórico para reajustes.</p>';
+ $h.='<div class="tabela-rolagem"><table><thead><tr><th>Serviço</th><th>Quantidade</th><th>Preço (R$)</th><th>Desconto (R$)</th><th>Total (R$)</th></tr></thead><tbody>';
+ foreach($itens as $item)$h.='<tr><td>'.$esc($item['nome']).'<p>'.$esc($item['descricao']??'').'</p></td><td>'.$esc(\Fulcrum\Nucleo\Formato::numero($item['quantidade'],3)).'</td><td>'.$esc(\Fulcrum\Nucleo\Formato::numero($item['preco'])).'</td><td>'.$esc(\Fulcrum\Nucleo\Formato::numero($item['desconto'])).'</td><td>'.$esc(\Fulcrum\Nucleo\Formato::numero($item['total'])).'</td></tr>';
+ $h.='</tbody></table></div>';
+ }else $h.='<p>Nenhum serviço vinculado à composição nesta competência.</p>';
+ $h.='<p>Acréscimo: '.$esc(\Fulcrum\Nucleo\Formato::moeda($composicao['acrescimo']??0)).' | Desconto: '.$esc(\Fulcrum\Nucleo\Formato::moeda($composicao['desconto']??0)).'</p><p>A composição não substitui o histórico de mensalidades e reajustes.</p></section>';
+ }else $h.='<p>Cadastro de serviços indisponível neste ambiente.</p>';
  }
  if($abaContrato==='cobrancas'){
  if($cobrar&&$v['situacao']==='ATIVO'&&$v['modalidade_cobranca']==='RECORRENTE')$h.='<details><summary>Gerar cobrança individual</summary>'.$form('cobrar',$id).'<label>Competência (dia 01)<input type="date" name="competencia" required></label><button>Gerar cobrança individual</button></form></details>';
