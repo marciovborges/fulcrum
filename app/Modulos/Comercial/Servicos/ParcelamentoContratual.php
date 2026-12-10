@@ -38,7 +38,7 @@ final class ParcelamentoContratual {
     }
 
     // Conversão inicial: preserva o cadastro e impede sobreposição com cobranças anteriores.
-    public static function gerarExistente(PDO $central,int $u,int $org,int $empresa,int $contrato,array $plano,?array $ajustes=null):void {
+    public static function gerarExistente(PDO $central,int $u,int $org,int $empresa,int $contrato,array $plano,?array $ajustes=null,?string $previa=null):void {
         $db=Contratos::contexto($central,$u,$org,$empresa,'comercial.editar');
         Contratos::contexto($central,$u,$org,$empresa,'comercial.cobrar');
         Contratos::contexto($central,$u,$org,$empresa,'financeiro.editar');
@@ -50,6 +50,7 @@ final class ParcelamentoContratual {
             $s->execute([$empresa,$contrato]);$c=$s->fetch(PDO::FETCH_ASSOC);
             if(!$c||$c['termino']===null)throw new DomainException('A geração exige contrato ativo, recorrente e com prazo determinado.');
             $base=self::baseExistente($db,$empresa,$contrato);
+            if($previa!==null&&!hash_equals(self::assinaturaPrevia($base,$plano),$previa))throw new DomainException('Prévia desatualizada. Confira novamente as parcelas.');
             $parcelas=self::configurar($base['valor'],$base['competencia'],$plano);
             if($base['historico']&&($plano['modo']??null)!=='REPETIR')throw new DomainException('Com cobranças anteriores, utilize repetição do valor vigente.');
             if($ajustes!==null)$parcelas=self::personalizar($parcelas,$ajustes);
@@ -60,6 +61,11 @@ final class ParcelamentoContratual {
             Permissoes::auditar($db,$u,'comercial.converter_parcelamento','empresa='.$empresa.' contrato='.$contrato);
             $db->commit();
         }catch(\Throwable $x){if($db->inTransaction())$db->rollBack();throw $x;}
+    }
+
+    public static function assinaturaPrevia(array $base,array $plano):string {
+        $normalizado=self::configurar($base['valor'],$base['competencia'],$plano);
+        return hash('sha256',json_encode([$base,$normalizado],JSON_THROW_ON_ERROR));
     }
 
     public static function baseExistente(PDO $db,int $empresa,int $contrato):array {
