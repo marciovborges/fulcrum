@@ -162,7 +162,7 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  $h.='</select></label>';$camposHtml[$k]=$h;
  }
  foreach(['numero'=>['Número','text',80],'descricao'=>['Descrição','text',180],'inicio'=>['Início','date',0],'termino'=>['Término (opcional)','date',0],'primeira_competencia'=>['Primeira competência (dia 01)','date',0],'dia_geracao'=>['Dia de geração','number',0],'dia_vencimento'=>['Dia de vencimento','number',0]] as $k=>[$label,$tipo,$max]){
- $camposHtml[$k]='<label>'.$label.'<input name="'.$k.'" type="'.$tipo.'" value="'.$esc($v[$k]??'').'"'.($max?' maxlength="'.$max.'"':'').($tipo==='number'?' min="1" max="31"':'').($k==='termino'?'':' required').(isset($v['id'])&&($k==='primeira_competencia'||($k==='termino'&&($v['modalidade_cobranca']??'RECORRENTE')==='ANTECIPADA'))?' readonly':'').'></label>';
+ $camposHtml[$k]='<label>'.$label.'<input name="'.$k.'" type="'.$tipo.'" value="'.$esc($v[$k]??'').'"'.($max?' maxlength="'.$max.'"':'').($tipo==='number'?' min="1" max="31"':'').($k==='termino'?'':' required').(isset($v['id'])&&(($k==='primeira_competencia'&&!($v['permite_primeira_competencia']??false))||($k==='termino'&&($v['modalidade_cobranca']??'RECORRENTE')==='ANTECIPADA'))?' readonly':'').'></label>';
  }
  $h='<label>Mês de cobrança<select name="mes_cobranca" required>';
  foreach(['PROPRIO'=>'Próprio mês','SEGUINTE'=>'Mês seguinte'] as $k=>$l)$h.='<option value="'.$k.'"'.(($v['mes_cobranca']??'PROPRIO')===$k?' selected':'').'>'.$l.'</option>';
@@ -242,6 +242,11 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  $q=$db->prepare('SELECT * FROM contratos WHERE empresa_id=? AND id=?');$q->execute([$e,$id]);$cadastro=$q->fetch(PDO::FETCH_ASSOC);
  if(!$cadastro)throw new DomainException('Contrato indisponível.');
  $podeEditar=$editar&&in_array($v['situacao'],['ATIVO','SUSPENSO'],true);
+ if($podeEditar&&$cadastro['modalidade_cobranca']==='RECORRENTE'){
+ $q=$db->prepare('SELECT (SELECT COUNT(*) FROM contratos_cobrancas WHERE empresa_id=? AND contrato_id=?)+(SELECT COUNT(*) FROM contratos_parcelas WHERE empresa_id=? AND contrato_id=?) AS cobrancas,(SELECT COUNT(*) FROM contratos_valores WHERE empresa_id=? AND contrato_id=?) AS valores');
+ $q->execute([$e,$id,$e,$id,$e,$id]);$historico=$q->fetch(PDO::FETCH_ASSOC);
+ $cadastro['permite_primeira_competencia']=(int)$historico['cobrancas']===0&&(int)$historico['valores']===1;
+ }
  $h.='<details open><summary>Dados gerais e configuração financeira</summary><div class="ui-cadastro contrato-formulario">';
  if($podeEditar)$h.=$form('salvar',$id).$campos($cadastro).'<div class="ui-acoes contrato-acoes ui-rodape-formulario"><button class="ui-acao ui-novo">Salvar alterações</button></div></form>';
  else $h.='<p>Somente consulta.</p><fieldset disabled>'.$campos($cadastro).'</fieldset>';
