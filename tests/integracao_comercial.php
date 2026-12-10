@@ -494,6 +494,26 @@ $antecipado=array_replace($antecipado,[
  'numero'=>'CI-RENOVACAO','termino'=>'2099-01-31','valor'=>'80.00','modalidade_cobranca'=>'ANTECIPADA',
  'plano_parcelas'=>['quantidade'=>1,'modo'=>'DIVIDIR','primeiro_vencimento'=>'2099-01-31','forma_pagamento_id'=>$formaRenovacao],
 ]);
+// Cobrança recorrente isolada, sem interferir nos indicadores anteriores.
+$recorrente=$antecipado;
+unset($recorrente['plano_parcelas']);
+$recorrente['numero']='CI-MANUTENCAO-REC';
+$recorrente['modalidade_cobranca']='RECORRENTE';
+$idRec=$contratos::salvar($central,1,1,1,$recorrente);
+$tituloRec=Cobrancas::processar($db,1,1,$idRec,'2099-01-01','2099-01-31',true);
+conferir(is_int($tituloRec)&&$tituloRec>0,'Emissão recorrente para manutenção');
+Cobrancas::manter($central,1,1,1,$idRec,'2099-01-01','Alteração CI','85.00','2099-02-05');
+$qRec=$db->prepare('SELECT t.valor,p.valor AS parcela,p.vencimento,t.cancelado FROM titulos_financeiros t JOIN parcelas_financeiras p ON p.empresa_id=t.empresa_id AND p.titulo_id=t.id WHERE t.empresa_id=1 AND t.id=?');
+$qRec->execute([$tituloRec]);$linhaRec=$qRec->fetch(PDO::FETCH_ASSOC);
+conferir($linhaRec['valor']==='85.00'&&$linhaRec['parcela']==='85.00'&&$linhaRec['vencimento']==='2099-02-05','Manutenção recorrente sincronizada');
+Cobrancas::manter($central,1,1,1,$idRec,'2099-01-01','Cancelamento CI',null,null,true);
+$qRec->execute([$tituloRec]);conferir((int)$qRec->fetch(PDO::FETCH_ASSOC)['cancelado']===1,'Cancelamento recorrente');
+conferir(Cobrancas::processar($db,1,1,$idRec,'2099-01-01','2099-01-31',true)===null,'Competência cancelada não é reemitida');
+foreach(['contratos_cobrancas','contratos_valores','contratos'] as $tabRec){
+ $db->prepare('DELETE FROM '.$tabRec.' WHERE empresa_id=1 AND '.($tabRec==='contratos'?'id':'contrato_id').'=?')->execute([$idRec]);
+}
+$db->prepare('DELETE FROM parcelas_financeiras WHERE empresa_id=1 AND titulo_id=?')->execute([$tituloRec]);
+$db->prepare('DELETE FROM titulos_financeiros WHERE empresa_id=1 AND id=?')->execute([$tituloRec]);
 $idRenovacao=$contratos::salvar($central,1,1,1,$antecipado);
 $renovar=['termino_anterior'=>'2099-01-31','valor'=>'100.01','quantidade'=>2,'modo'=>'DIVIDIR',
  'primeiro_vencimento'=>'2099-02-28','forma_pagamento_id'=>$formaRenovacao];
