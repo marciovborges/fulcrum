@@ -39,6 +39,9 @@ final class Cobrancas {
         $s=$db->prepare('SELECT titulo_id FROM contratos_cobrancas WHERE empresa_id=? AND contrato_id=? AND competencia=?');
         $s->execute([$empresa,$contrato,$competencia]);
         if($s->fetchColumn())return ['estado'=>'EMITIDA'];
+        $s=$db->prepare('SELECT t.id FROM contratos_parcelas cp JOIN parcelas_financeiras p ON p.empresa_id=cp.empresa_id AND p.id=cp.parcela_id JOIN titulos_financeiros t ON t.empresa_id=p.empresa_id AND t.id=p.titulo_id WHERE cp.empresa_id=? AND cp.contrato_id=? AND t.data_competencia=? LIMIT 1');
+        $s->execute([$empresa,$contrato,$competencia]);
+        if($s->fetchColumn())return ['estado'=>'EMITIDA'];
         if($c['situacao']!=='ATIVO'||$competencia<$c['primeira_competencia'])return ['estado'=>'FORA_VIGENCIA'];
         $s=$db->prepare('SELECT valor FROM contratos_valores WHERE empresa_id=? AND contrato_id=? AND competencia<=? ORDER BY competencia DESC LIMIT 1');
         $s->execute([$empresa,$contrato,$competencia]);$v=$s->fetchColumn();
