@@ -544,6 +544,21 @@ foreach(array_merge([$tConv],array_column($novasConv,'titulo_id')) as $t){
  $db->prepare('DELETE FROM parcelas_financeiras WHERE empresa_id=1 AND titulo_id=?')->execute([$t]);
  $db->prepare('DELETE FROM titulos_financeiros WHERE empresa_id=1 AND id=?')->execute([$t]);
 }
+// Correção de vigência e primeira competência antes da emissão.
+$vig=array_replace($recorrente,['numero'=>'CI-VIGENCIA','termino'=>'']);
+$idVig=$contratos::salvar($central,1,1,1,$vig);
+$vig['primeira_competencia']='2099-02-01';
+$contratos::salvar($central,1,1,1,$vig,$idVig);
+conferir($pc::baseExistente($db,1,$idVig)['competencia']==='2099-02-01','Primeira competência e valor inicial sincronizados');
+$vig['termino']='2099-06-30';
+$nega(fn()=>$contratos::salvar($central,1,1,1,$vig,$idVig));
+$vig['motivo_vigencia']='Correção de vigência CI';
+$contratos::salvar($central,1,1,1,$vig,$idVig);
+conferir($pc::baseExistente($db,1,$idVig)['termino']==='2099-06-30','Vigência determinada após correção');
+$vig['termino']='';
+$contratos::salvar($central,1,1,1,$vig,$idVig);
+conferir($pc::baseExistente($db,1,$idVig)['termino']===null,'Retorno à vigência indeterminada');
+foreach(['contratos_valores','contratos'] as $tabVig)$db->prepare('DELETE FROM '.$tabVig.' WHERE empresa_id=1 AND '.($tabVig==='contratos'?'id':'contrato_id').'=?')->execute([$idVig]);
 // Lotes sucessivos em contrato de vigência indeterminada.
 $ind=array_replace($recorrente,['numero'=>'CI-INDETERMINADO','termino'=>'']);
 $idInd=$contratos::salvar($central,1,1,1,$ind);
