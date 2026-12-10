@@ -20,7 +20,7 @@ final class ManutencaoParcela
         try{
             $s=$db->prepare('SELECT id FROM empresas WHERE id=? AND ativa=1 FOR UPDATE');$s->execute([$empresa]);
             if(!$s->fetchColumn())throw new DomainException('Empresa indisponível.');
-            $s=$db->prepare("SELECT id FROM contratos WHERE empresa_id=? AND id=? AND modalidade_cobranca='ANTECIPADA' AND situacao IN ('ATIVO','SUSPENSO') FOR UPDATE");
+            $s=$db->prepare("SELECT id FROM contratos WHERE empresa_id=? AND id=? AND situacao IN ('ATIVO','SUSPENSO') FOR UPDATE");
             $s->execute([$empresa,$contrato]);
             if(!$s->fetchColumn())throw new DomainException('Contrato indisponível.');
             $s=$db->prepare('SELECT cp.parcela_id,cp.forma_pagamento_id,p.titulo_id FROM contratos_parcelas cp JOIN parcelas_financeiras p ON p.empresa_id=cp.empresa_id AND p.id=cp.parcela_id WHERE cp.empresa_id=? AND cp.contrato_id=? AND cp.numero=?');
@@ -69,7 +69,7 @@ final class ManutencaoParcela
         try{
             $s=$db->prepare('SELECT id FROM empresas WHERE id=? AND ativa=1 FOR UPDATE');$s->execute([$empresa]);
             if(!$s->fetchColumn())throw new DomainException('Empresa indisponível.');
-            $s=$db->prepare("SELECT id FROM contratos WHERE empresa_id=? AND id=? AND modalidade_cobranca='ANTECIPADA' AND situacao IN ('ATIVO','SUSPENSO','ENCERRADO','CANCELADO') FOR UPDATE");
+            $s=$db->prepare("SELECT id FROM contratos WHERE empresa_id=? AND id=? AND situacao IN ('ATIVO','SUSPENSO','ENCERRADO','CANCELADO') FOR UPDATE");
             $s->execute([$empresa,$contrato]);if(!$s->fetchColumn())throw new DomainException('Contrato indisponível.');
             $s=$db->prepare('SELECT cp.parcela_id,p.titulo_id FROM contratos_parcelas cp JOIN parcelas_financeiras p ON p.empresa_id=cp.empresa_id AND p.id=cp.parcela_id WHERE cp.empresa_id=? AND cp.contrato_id=? AND cp.numero=?');
             $s->execute([$empresa,$contrato,$numero]);$p=$s->fetch(PDO::FETCH_ASSOC);
