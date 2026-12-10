@@ -274,6 +274,34 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  $h.='</tbody></table></div>';
  }else $h.='<p>Nenhum serviço vinculado à composição nesta competência.</p>';
  $h.='<p>Acréscimo: '.$esc(\Fulcrum\Nucleo\Formato::moeda($composicao['acrescimo']??0)).' | Desconto: '.$esc(\Fulcrum\Nucleo\Formato::moeda($composicao['desconto']??0)).'</p><p>A composição não substitui o histórico de mensalidades e reajustes.</p></section>';
+ if($editar&&$v['modalidade_cobranca']==='RECORRENTE'&&in_array($v['situacao'],['ATIVO','SUSPENSO'],true)){
+ $q=$db->prepare('SELECT (SELECT COUNT(*) FROM contratos_cobrancas WHERE empresa_id=? AND contrato_id=?)+(SELECT COUNT(*) FROM contratos_parcelas WHERE empresa_id=? AND contrato_id=?) AS cobrancas,(SELECT COUNT(*) FROM contratos_valores WHERE empresa_id=? AND contrato_id=?) AS valores');
+ $q->execute([$e,$id,$e,$id,$e,$id]);$estadoRevisao=$q->fetch(PDO::FETCH_ASSOC);
+ $inicial=(int)$estadoRevisao['cobrancas']===0&&(int)$estadoRevisao['valores']===1;
+ $q=$db->prepare('SELECT id,nome,preco FROM estoque_servicos WHERE empresa_id=? AND ativo=1 ORDER BY nome,id');$q->execute([$e]);$catalogo=$q->fetchAll(PDO::FETCH_ASSOC);
+ $q=$db->prepare('SELECT MAX(competencia) FROM contratos_valores WHERE empresa_id=? AND contrato_id=?');$q->execute([$e,$id]);$ultima=$q->fetchColumn();
+ $baseEdicao=\Fulcrum\Modulos\Comercial\Servicos\RevisaoComposicao::vigente($db,$e,$id,$ultima?:$competencia);
+ $linhas=$baseEdicao['itens'];
+ if(count($linhas)>100)$h.='<p>Composição excede o limite de edição desta interface.</p>';
+ elseif($catalogo){
+ $h.='<section class="painel"><h3>Revisar serviços</h3>'.$form('revisar_servicos',$id).'<input type="hidden" name="modo_revisao" value="'.($inicial?'inicial':'futura').'">';
+ if(!$inicial){$minimo=max($competencia,(new DateTimeImmutable($ultima))->modify('+1 month')->format('Y-m-01'));$h.='<label>Competência de início (dia 01)<input type="date" name="competencia" min="'.$esc($minimo).'" value="'.$esc($minimo).'" required></label>';}
+ $h.='<p>Selecione “Não utilizar” para excluir um serviço. Cobranças emitidas não serão alteradas.</p><div class="tabela-rolagem"><table><thead><tr><th>Serviço</th><th>Quantidade</th><th>Preço unitário</th><th>Desconto</th></tr></thead><tbody>';
+ for($n=0;$n<min(100,max(10,count($linhas)+5));$n++){
+ $item=$linhas[$n]??[];$prefixo='linhas_servicos['.$n.']';$atual=(int)($item['servico_id']??0);
+ $h.='<tr><td><select aria-label="Serviço '.($n+1).'" name="'.$prefixo.'[servico_id]"><option value="">Não utilizar</option>';
+ if($atual&&!in_array($atual,array_map('intval',array_column($catalogo,'id')),true))$h.='<option selected value="'.$atual.'">'.$esc($item['nome']).' (inativo)</option>';
+ foreach($catalogo as $servico)$h.='<option value="'.(int)$servico['id'].'"'.($atual===(int)$servico['id']?' selected':'').'>'.$esc($servico['nome']).' — '.$esc(\Fulcrum\Nucleo\Formato::moeda($servico['preco'])).'</option>';
+ $h.='</select></td><td><input aria-label="Quantidade" type="number" min="0.0001" step="0.0001" name="'.$prefixo.'[quantidade]" value="'.$esc($item['quantidade']??'1').'"></td><td><input aria-label="Preço unitário" type="number" min="0" step="0.01" name="'.$prefixo.'[preco]" value="'.$esc($item['preco']??'').'"></td><td><input aria-label="Desconto" type="number" min="0" step="0.01" name="'.$prefixo.'[desconto]" value="'.$esc($item['desconto']??'0').'"></td></tr>';
+ }
+ $h.='</tbody></table></div><div class="contrato-grade">';
+ foreach(['acrescimo'=>'Acréscimo','desconto'=>'Desconto'] as $tipo=>$rotulo){
+ $taxa=$baseEdicao[$tipo.'_percentual']??null;
+ $h.='<label>'.$rotulo.' global (R$)<input type="number" min="0" step="0.01" name="'.$tipo.'_global" value="'.$esc($taxa===null?($baseEdicao[$tipo]??0):0).'"></label><label>'.$rotulo.' percentual (%)<input type="number" min="0" max="100" step="0.01" name="'.$tipo.'_percentual" value="'.$esc($taxa??'').'"></label>';
+ }
+ $h.='</div><label>Motivo<textarea name="motivo" maxlength="250"></textarea></label><label><input type="checkbox" name="confirmar" value="1" required> Confirmo a revisão da composição.</label><div class="ui-acoes ui-rodape-formulario"><button class="ui-acao ui-novo">Salvar revisão</button></div></form></section>';
+ }
+ }
  }else $h.='<p>Cadastro de serviços indisponível neste ambiente.</p>';
  }
  if($abaContrato==='cobrancas'){
