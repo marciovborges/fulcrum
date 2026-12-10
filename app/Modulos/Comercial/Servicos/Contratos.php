@@ -47,7 +47,14 @@ final class Contratos {
                     $s->execute([$empresa,$id]);
                     if($s->fetchColumn()&&((int)$anterior['pessoa_id']!==$dados[0]||(int)$anterior['categoria_id']!==$dados[1]||(int)$anterior['centro_custo_id']!==(int)$dados[2]||$anterior['inicio']!==$dados[5]||$anterior['primeira_competencia']!==$dados[7]))throw new DomainException('Alteração exige revisão das parcelas financeiras vinculadas.');
                 }
-                if($anterior['termino']!==$dados[6])throw new DomainException('Use a renovação para alterar o término contratual.');
+                if($anterior['termino']!==$dados[6]){
+                    if($anterior['modalidade_cobranca']==='ANTECIPADA')throw new DomainException('Use a renovação para alterar a vigência de contratos com parcelamento antecipado.');
+                    $motivo=$d['motivo_vigencia']??'';
+                    if(!is_string($motivo)||trim($motivo)===''||!mb_check_encoding($motivo,'UTF-8')||mb_strlen(trim($motivo))>250)throw new DomainException('Informe o motivo da alteração de vigência.');
+                    $s=$db->prepare('SELECT MAX(competencia) FROM contratos_valores WHERE empresa_id=? AND contrato_id=?');$s->execute([$empresa,$id]);$ultimoValor=$s->fetchColumn();
+                    if($dados[6]!==null&&$ultimoValor&&substr($dados[6],0,7)<substr($ultimoValor,0,7))throw new DomainException('A nova vigência exclui valores contratuais registrados.');
+                    Permissoes::auditar($db,$u,'comercial.alterar_vigencia','empresa='.$empresa.' contrato='.$id.' anterior='.($anterior['termino']??'indeterminado').' novo='.($dados[6]??'indeterminado').' motivo='.trim($motivo));
+                }
                 $s=$db->prepare('SELECT MAX(competencia) FROM contratos_cobrancas WHERE empresa_id=? AND contrato_id=?');$s->execute([$empresa,$id]);$ultima=$s->fetchColumn();
                 if($ultima!==null&&$ultima!==false&&((int)$anterior['pessoa_id']!==$dados[0]||$anterior['inicio']!==$dados[5]||$anterior['primeira_competencia']!==$dados[7]||($dados[6]!==null&&substr($dados[6],0,7)<substr($ultima,0,7))))throw new DomainException('Alteração incompatível com cobranças existentes.');
             }
