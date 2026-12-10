@@ -132,7 +132,7 @@ final class Contratos {
         }catch(\Throwable $x){if($db->inTransaction())$db->rollBack();throw $x;}
     }
 
-    public static function renovar(PDO $central,int $u,int $org,int $empresa,int $id,?string $fim,string $motivo,?array $anexo=null, mixed $plano=null):void {
+    public static function renovar(PDO $central,int $u,int $org,int $empresa,int $id,?string $fim,string $motivo,?array $anexo=null, mixed $plano=null,?string $terminoEsperado=null):void {
         $db=self::contexto($central,$u,$org,$empresa,'comercial.editar');
         $motivo=trim($motivo);
         if($motivo===''||!mb_check_encoding($motivo,'UTF-8')||mb_strlen($motivo)>250)throw new DomainException('Informe o motivo da renovação.');
@@ -142,6 +142,7 @@ final class Contratos {
             $s=$db->prepare('SELECT situacao,termino,modalidade_cobranca FROM contratos WHERE empresa_id=? AND id=? FOR UPDATE');
             $s->execute([$empresa,$id]);$v=$s->fetch(PDO::FETCH_ASSOC);
             if(!$v||!in_array($v['situacao'],['ATIVO','SUSPENSO'],true)||$v['termino']===null)throw new DomainException('Contrato não elegível para renovação.');
+            if($terminoEsperado!==null&&$terminoEsperado!==$v['termino'])throw new DomainException('A vigência mudou. Reabra o contrato antes de renovar.');
             if($fim!==null&&($fim<=$v['termino']||$fim<date('Y-m-d')))throw new DomainException('A nova vigência deve superar o término anterior e não estar expirada.');
             $parcelas = [];
             if ($v['modalidade_cobranca'] === 'ANTECIPADA') {
