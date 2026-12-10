@@ -29,4 +29,14 @@ final class RevisaoComposicao {
         if(Titulos::centavos($total)<=0)throw new DomainException('Valor contratual deve ser positivo.');
         return ['itens'=>$composicao['itens'],'subtotal'=>$composicao['total'],'total'=>$total,...$ajustes];
     }
+
+    /** Registra snapshots completos na mesma transação da revisão. */
+    public static function registrar(PDO $db,int $empresa,int $contrato,int $usuario,string $competencia,array $anterior,array $nova,?string $motivo=null):void {
+        if(!$db->inTransaction())throw new \LogicException('Transação obrigatória.');
+        $data=CalendarioContratual::data($competencia);
+        if($data->format('d')!=='01')throw new DomainException('Competência inválida.');
+        if($motivo!==null && (!mb_check_encoding($motivo,'UTF-8')||mb_strlen($motivo)>250))throw new DomainException('Motivo inválido.');
+        $s=$db->prepare('INSERT INTO contratos_revisoes_composicao(empresa_id,contrato_id,usuario_id,competencia,anterior,nova,motivo) VALUES(?,?,?,?,?,?,?)');
+        $s->execute([$empresa,$contrato,$usuario,$data->format('Y-m-d'),json_encode($anterior,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE),json_encode($nova,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE),$motivo]);
+    }
 }
