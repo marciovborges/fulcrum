@@ -55,7 +55,7 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  if($busca!==''){$sql.=' AND (CONVERT(c.numero USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE CONCAT(CHAR(37),REPLACE(REPLACE(REPLACE(CONVERT(? USING utf8mb4),CHAR(33),CHAR(33,33)),CHAR(37),CHAR(33,37)),CHAR(95),CHAR(33,95)),CHAR(37)) COLLATE utf8mb4_unicode_ci ESCAPE CHAR(33) OR CONVERT(c.descricao USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE CONCAT(CHAR(37),REPLACE(REPLACE(REPLACE(CONVERT(? USING utf8mb4),CHAR(33),CHAR(33,33)),CHAR(37),CHAR(33,37)),CHAR(95),CHAR(33,95)),CHAR(37)) COLLATE utf8mb4_unicode_ci ESCAPE CHAR(33) OR CONVERT(p.nome USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE CONCAT(CHAR(37),REPLACE(REPLACE(REPLACE(CONVERT(? USING utf8mb4),CHAR(33),CHAR(33,33)),CHAR(37),CHAR(33,37)),CHAR(95),CHAR(33,95)),CHAR(37)) COLLATE utf8mb4_unicode_ci ESCAPE CHAR(33))';array_push($args,$busca,$busca,$busca);}
  $q=$db->prepare($sql.' ORDER BY c.id DESC,c.empresa_id LIMIT 21 OFFSET '.(($pg-1)*20));$q->execute($args);$linhas=$q->fetchAll(PDO::FETCH_ASSOC);
  $h.='<div class="tabela-rolagem ui-listagem"><table><thead><tr><th>Número</th><th>Descrição</th><th>Cliente</th><th>Empresa</th><th>Situação</th><th>Ações</th></tr></thead><tbody>';
- foreach(array_slice($linhas,0,20) as $v)$h.='<tr><td>'.$esc($v['numero']).'</td><td>'.$esc($v['descricao']).'</td><td>'.$esc($v['cliente']).'</td><td>'.$esc($nomes[$v['empresa_id']]).'</td><td>'.$esc($v['situacao']).'</td><td><a class="acao-icone" data-icone="ver" aria-label="Abrir contrato" href="/comercial/contratos?empresa='.(int)$v['empresa_id'].'&amp;contrato='.(int)$v['id'].'">Abrir contrato</a>'.(in_array((int)$v['empresa_id'],$ed,true)&&in_array($v['situacao'],['ATIVO','SUSPENSO'],true)?'<a class="acao-icone" data-icone="editar" title="Editar contrato" aria-label="Editar contrato" href="/comercial/contratos?secao=editar&amp;empresa='.(int)$v['empresa_id'].'&amp;contrato='.(int)$v['id'].'">Editar contrato</a>':'').'</td></tr>';
+ foreach(array_slice($linhas,0,20) as $v)$h.='<tr><td>'.$esc($v['numero']).'</td><td>'.$esc($v['descricao']).'</td><td>'.$esc($v['cliente']).'</td><td>'.$esc($nomes[$v['empresa_id']]).'</td><td>'.$esc($v['situacao']).'</td><td><a class="acao-icone" data-icone="ver" aria-label="Abrir contrato" href="/comercial/contratos?empresa='.(int)$v['empresa_id'].'&amp;contrato='.(int)$v['id'].'">Abrir contrato</a></td></tr>';
  if(!$linhas)$h.='<tr><td colspan="6">Nenhum contrato encontrado.</td></tr>';
  $h.='</tbody></table></div><p>';
  foreach([$pg-1=>'Anterior',$pg+1=>'Próxima'] as $n=>$rotulo)if(($n>0&&$n<$pg)||($n>$pg&&count($linhas)>20))$h.='<a class="ui-acao" href="/comercial/contratos?'.$esc(http_build_query(['empresa'=>$empresa,'busca'=>$busca,'estado'=>$estado,'pagina'=>$n,'_ui_filtro'=>$_GET['_ui_filtro']??''])).'">'.$rotulo.'</a> ';
@@ -174,21 +174,9 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  foreach(['CONTRATO'=>'Contrato','ADITIVO'=>'Aditivo','PROPOSTA'=>'Proposta','RENOVACAO'=>'Renovação','DISTRATO'=>'Distrato','OUTRO'=>'Outro'] as $k=>$l)$anexo.='<option value="'.$k.'">'.$l.'</option>';
  $anexo.='</select></label><label>Descrição<input name="anexo_descricao" maxlength="180"></label><label class="ui-anexo">Selecionar documento<input type="file" name="arquivo" accept=".pdf,.jpg,.jpeg,.png"><small>Formatos PDF, JPEG e PNG. Limite de 10 MiB. O envio é opcional.</small></label></div></fieldset>';
  if($secao==='editar'){
- if(!$editar)throw new DomainException('Sem autorização para editar contratos.');
  $id=filter_var($_GET['contrato'],FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
  if(!$id)throw new DomainException('Contrato inválido.');
- $q=$db->prepare("SELECT * FROM contratos WHERE empresa_id=? AND id=? AND situacao IN ('ATIVO','SUSPENSO')");$q->execute([$e,$id]);$v=$q->fetch(PDO::FETCH_ASSOC);
- if(!$v)throw new DomainException('Contrato indisponível.');
- $voltar='/comercial/contratos?empresa='.$e.'&amp;contrato='.$id;
- $h='<div class="ui-cadastro contrato-formulario">'.$form('salvar',$id).$campos($v).'<fieldset class="contrato-secao"><legend>3. Serviços e valores</legend>';
- if(\Fulcrum\Nucleo\Ambiente::obter('ESTOQUE_HABILITADO','false')==='true'){
- $q=$db->prepare('SELECT nome,quantidade,preco,desconto,total FROM contratos_itens WHERE empresa_id=? AND contrato_id=? ORDER BY id');$q->execute([$e,$id]);$itens=$q->fetchAll(PDO::FETCH_ASSOC);
- if($itens){$h.='<div class="tabela-rolagem ui-listagem"><table><thead><tr><th>Serviço</th><th>Quantidade</th><th>Preço</th><th>Desconto</th><th>Total</th></tr></thead><tbody>';foreach($itens as $item){$h.='<tr>';foreach($item as $valor)$h.='<td>'.$esc($valor).'</td>';$h.='</tr>';}$h.='</tbody></table></div>';}
- }
- $q=$db->prepare('SELECT competencia,valor FROM contratos_valores WHERE empresa_id=? AND contrato_id=? ORDER BY competencia DESC LIMIT 1');$q->execute([$e,$id]);$mensal=$q->fetch(PDO::FETCH_ASSOC);
- if($mensal)$h.='<p>Último valor registrado: R$ '.$esc($mensal['valor']).' — competência '.$esc($mensal['competencia']).'</p>';
- $h.='<p>A composição original é preservada. Para reajustes e renovação, utilize as operações na visualização do contrato.</p></fieldset>'.$anexo.'<div class="ui-acoes contrato-acoes ui-rodape-formulario"><a class="ui-acao" href="'.$voltar.'">Cancelar</a><button class="ui-acao ui-novo">Salvar alterações</button></div></form></div>';
- pagina($titulos[$secao],$h);return;
+ ir('/comercial/contratos?empresa='.$e.'&contrato='.$id);return;
  }
  if($secao==='novo'){
  $pagamento='';
@@ -256,7 +244,9 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  foreach($s->fetchAll(PDO::FETCH_ASSOC) as $x)$h.='<p>'.$esc($x['competencia']).' — R$ '.$esc($x['valor']).'</p>';
  $h.='</details>';
  if($editar&&in_array($v['situacao'],['ATIVO','SUSPENSO'],true)){
- $h.='<p><a class="ui-acao" href="/comercial/contratos?secao=editar&amp;empresa='.$e.'&amp;contrato='.$id.'">Editar contrato</a></p>'; if(($v['modalidade_cobranca']??'RECORRENTE')==='RECORRENTE')$h.='<details><summary>Reajustar mensalidade</summary>'.$form('reajustar',$id).'<label>Competência (dia 01)<input type="date" name="competencia" required></label><label>Novo valor<input type="number" name="valor" min="0.01" step="0.01" required></label><button>Registrar reajuste</button></form></details>';
+ $q=$db->prepare('SELECT * FROM contratos WHERE empresa_id=? AND id=?');$q->execute([$e,$id]);$cadastro=$q->fetch(PDO::FETCH_ASSOC);
+ if(!$cadastro)throw new DomainException('Contrato indisponível.');
+ $h.='<details open><summary>Dados gerais e configuração financeira</summary><div class="ui-cadastro contrato-formulario">'.$form('salvar',$id).$campos($cadastro).'<div class="ui-acoes contrato-acoes ui-rodape-formulario"><small>Os campos obrigatórios são identificados por *.</small><button class="ui-acao ui-novo">Salvar alterações</button></div></form></div></details>'; if(($v['modalidade_cobranca']??'RECORRENTE')==='RECORRENTE')$h.='<details><summary>Reajustar mensalidade</summary>'.$form('reajustar',$id).'<label>Competência (dia 01)<input type="date" name="competencia" required></label><label>Novo valor<input type="number" name="valor" min="0.01" step="0.01" required></label><button>Registrar reajuste</button></form></details>';
  elseif($cobrar)$h.='<details><summary>Reajustar parcelas antecipadas</summary>'.$form('prever_reajuste_antecipado',$id)
  .'<label>Primeira competência (dia 01)<input type="date" name="competencia" required></label>'
  .'<label>Reajuste (%)<input name="taxa" type="number" min="0.01" max="100" step="0.01" required></label>'
