@@ -58,7 +58,7 @@ final class ParcelamentoContratual {
             if($c['termino']!==null&&substr($ultima,0,7)!==substr($c['termino'],0,7))throw new DomainException('O plano deve abranger todas as competências da vigência contratual.');
             if($c['termino']!==null)$db->prepare("UPDATE contratos SET modalidade_cobranca='ANTECIPADA' WHERE empresa_id=? AND id=?")->execute([$empresa,$contrato]);
             self::inserirNaTransacao($db,$u,$empresa,$contrato,$parcelas,null,$base['competencia']);
-            Permissoes::auditar($db,$u,'comercial.converter_parcelamento','empresa='.$empresa.' contrato='.$contrato);
+            Permissoes::auditar($db,$u,$c['termino']===null?'comercial.gerar_lote_recorrente':'comercial.converter_parcelamento','empresa='.$empresa.' contrato='.$contrato.' quantidade='.count($parcelas));
             $db->commit();
         }catch(\Throwable $x){if($db->inTransaction())$db->rollBack();throw $x;}
     }
