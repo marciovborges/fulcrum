@@ -77,7 +77,7 @@ echo "Regressao estrutural PDV e caixa OK\n";
 $consultaFinanceira=file_get_contents(dirname(__DIR__).'/app/Modulos/Financeiro/Servicos/ConsultasFinanceiras.php');
 exigirInterface(str_contains($consultaFinanceira,'in_array($empresa,$ids,true)')&&str_contains($consultaFinanceira,'ORDER BY p.vencimento,p.id,p.empresa_id'),'Filtro financeiro deve validar empresa e ordenar de modo estavel');
 exigirInterface(str_contains($financeiro,'name="empresa"')&&str_contains($financeiro,"count(\$empresas)>1"),'Filtro empresarial financeiro ausente');
-exigirInterface(str_contains($entrada,'::parcelas($c,$u,$o,$n,$pg,$anexos,$empresa)'),'Filtro empresarial nao encaminhado ao servico');
+exigirInterface(str_contains($entrada,'::parcelas($c,$u,$o,$n,$pg,$anexos,$empresa,$inicio,$fim)'),'Filtro empresarial nao encaminhado ao servico');
 echo "Regressao estrutural filtro financeiro OK\n";
 
 $p=['centros_custo'=>['total'=>151,'pagina'=>2,'limite'=>50]];
