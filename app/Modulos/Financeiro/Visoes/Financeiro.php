@@ -43,7 +43,7 @@ final class Financeiro {
             self::select('pessoa_id','Pessoa',$listas['pessoas']).self::select('categoria_id','Categoria',$listas['categorias_financeiras']).self::select('centro_custo_id','Centro de custo',$listas['centros_custo'],true).
             '<label>Descrição<input name="descricao" maxlength="250" required></label><label>Documento<input name="documento" maxlength="100"></label><label>Observações<textarea name="observacoes" maxlength="2000" rows="4"></textarea></label><label>Emissão<input type="date" name="data_emissao" required></label><label>Competência<input type="date" name="data_competencia" required></label><label>Valor total (R$)<input name="valor" type="number" min="0.01" step="0.01" required></label><label>Número de parcelas<input name="quantidade" type="number" min="1" max="360" value="1" required></label><label>Primeiro vencimento / data-base<input type="date" name="vencimento" required></label>'.self::periodicidade().self::anexo().'<button>Salvar título</button></form></section></dialog>';
         }
-        $h='<div class="ui-cadastro"><div class="ui-acoes">'.$botoes.$filtros.$seletor.'</div>'.$h;
+        $h='<div class="ui-cadastro"><div class="ui-acoes">'.$botoes.$filtros.'</div>'.$seletor.$h;
         $baixas=[];$pids=[];
         foreach($parcelas as $p)if(in_array((int)$p['empresa_id'],$ids,true)&&!$p['cancelado'])$pids[]=(int)$p['id'];
         if($pids&&$ids){
