@@ -14,6 +14,7 @@ final class Movimentacoes {
             if(!$s->fetchColumn())throw new DomainException('Empresa indisponível.');
             $s=$db->prepare('SELECT cancelado FROM titulos_financeiros WHERE empresa_id=? AND id=? FOR UPDATE');$s->execute([$empresa,$titulo]);$v=$s->fetchColumn();
             if($v===false||(int)$v!==0)throw new DomainException('Título indisponível.');
+            Edicao::protegerOrigemContratual($db,$empresa,$titulo);
             $s=$db->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='vendas_finalizacoes'");
             if((int)$s->fetchColumn()>0){
                 $s=$db->prepare('SELECT venda_id FROM vendas_finalizacoes WHERE empresa_id=? AND titulo_id=?');$s->execute([$empresa,$titulo]);
