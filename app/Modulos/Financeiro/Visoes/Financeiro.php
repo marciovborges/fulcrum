@@ -22,6 +22,16 @@ final class Financeiro {
         $seletor='<form method="get" action="/financeiro" class="ui-acoes"><input type="hidden" name="natureza" value="'.$natureza.'"><input type="hidden" name="anexos" value="'.self::e($anexos).'"><input type="hidden" name="empresa" value="'.self::e($empresa??'todas').'"><label>Período<select name="periodo">';
         foreach(['hoje'=>'Hoje','semana'=>'Esta semana','anterior'=>'Mês passado','atual'=>'Este mês','proximo'=>'Próximo mês','todos'=>'Todo o período','personalizado'=>'Escolher período'] as $k=>$l)$seletor.='<option value="'.$k.'"'.($periodo===$k?' selected':'').'>'.$l.'</option>';
         $seletor.='</select></label><label>De<input type="date" name="inicio" value="'.self::e($inicio??'').'"></label><label>Até<input type="date" name="fim" value="'.self::e($fim??'').'"></label><button class="ui-acao">Consultar</button></form>';
+        $referencia=new \DateTimeImmutable($inicio??date('Y-m-01'));
+        $mes=$referencia->modify('first day of this month');
+        $navegacao='';
+        foreach([-1=>'‹ Mês anterior',1=>'Próximo mês ›'] as $passo=>$rotulo){
+            $alvo=$mes->modify(($passo<0?'-1':'+1').' month');
+            $parametros=array_replace($contexto,['periodo'=>'personalizado','inicio'=>$alvo->format('Y-m-01'),'fim'=>$alvo->format('Y-m-t')]);
+            $navegacao.='<a class="ui-acao" href="/financeiro?'.self::e(http_build_query($parametros)).'">'.self::e($rotulo).'</a>';
+        }
+        $rotuloPeriodo=$inicio!==null&&$fim!==null?\Fulcrum\Nucleo\Formato::data($inicio).' a '.\Fulcrum\Nucleo\Formato::data($fim):'Todo o período';
+        $seletor='<div class="ui-acoes">'.$navegacao.'<strong>'.self::e($rotuloPeriodo).'</strong></div>'.$seletor;
         $camposPeriodo='<input type="hidden" name="periodo" value="'.self::e($periodo).'"><input type="hidden" name="inicio" value="'.self::e($inicio??'').'"><input type="hidden" name="fim" value="'.self::e($fim??'').'">';
         $botoes='';
         $filtros='<button type="button" class="ui-acao" data-ui-painel aria-controls="financeiro-filtros" aria-expanded="false">Filtrar</button>';
