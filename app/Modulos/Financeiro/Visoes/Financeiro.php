@@ -52,27 +52,35 @@ final class Financeiro {
             return $h.($pagina>1?'<p><a href="/financeiro?natureza='.$natureza.'&amp;anexos='.$anexos.'&amp;empresa='.($empresa??'todas').'&amp;pagina='.($pagina-1).'">Anterior</a></p>':'').'</div>';
         }
         $h.='<p class="ui-listagem-info">Até 50 parcelas por página, ordenadas por vencimento.</p><div class="tabela-rolagem ui-listagem"><table><thead><tr><th>Vencimento</th><th>Descrição</th><th>Pessoa</th><th>Empresa</th><th>Parcela</th><th>Valor (R$)</th><th>Saldo (R$)</th><th>Situação</th><th>Ações</th></tr></thead><tbody>';
-        $janelas='';
+        $janelas='';$origens=[];
         foreach($parcelas as $p){
             $id=(int)$p['empresa_id'];$pid=(int)$p['id'];
+            $titulo=(int)$p['titulo_id'];
+            $chave=$id.':'.$titulo;
+            if(!array_key_exists($chave,$origens))$origens[$chave]=\Fulcrum\Modulos\Financeiro\Servicos\Edicao::origemContratual($db,$id,$titulo);
+            $contrato=$origens[$chave];
             $estado=$p['cancelado']?'Cancelado':((float)$p['saldo']<=0?'Quitado':($p['vencimento']<date('Y-m-d')?'Vencido':((float)$p['saldo']<(float)$p['valor']?'Parcial':'Em aberto')));
             $classe=match($estado){'Cancelado'=>'cancelado','Quitado'=>'quitado','Vencido'=>'vencido','Parcial'=>'parcial',default=>'aberto'};
-            $h.='<tr><td>'.self::e(date('d/m/Y',strtotime($p['vencimento']))).'</td><td>'.self::e($p['descricao']).'</td><td>'.self::e($p['pessoa']).'</td><td>'.self::e($nomes[$id]??'').'</td><td>'.(int)$p['numero'].'/'.(int)($p['total_parcelas']??$p['numero']).'</td><td class="valor-tabela">'.number_format((float)$p['valor'],2,',','.').'</td><td class="valor-tabela">'.number_format((float)$p['saldo'],2,',','.').'</td><td><span class="situacao-financeira '.$classe.'">'.$estado.'</span></td><td><div class="acoes-registro"><a class="acao-icone" data-icone="anexo" title="Documentos: '.(int)$p['anexos'].'" aria-label="Documentos: '.(int)$p['anexos'].'" href="/financeiro/documentos?empresa='.$id.'&amp;titulo='.(int)$p['titulo_id'].'">Documentos</a>';
+            $h.='<tr><td>'.self::e(date('d/m/Y',strtotime($p['vencimento']))).'</td><td>'.self::e($p['descricao']).($contrato!==null?'<br><small>Origem: contrato #'.$contrato.' — edição bloqueada</small>':'').'</td><td>'.self::e($p['pessoa']).'</td><td>'.self::e($nomes[$id]??'').'</td><td>'.(int)$p['numero'].'/'.(int)($p['total_parcelas']??$p['numero']).'</td><td class="valor-tabela">'.number_format((float)$p['valor'],2,',','.').'</td><td class="valor-tabela">'.number_format((float)$p['saldo'],2,',','.').'</td><td><span class="situacao-financeira '.$classe.'">'.$estado.'</span></td><td><div class="acoes-registro"><a class="acao-icone" data-icone="anexo" title="Documentos: '.(int)$p['anexos'].'" aria-label="Documentos: '.(int)$p['anexos'].'" href="/financeiro/documentos?empresa='.$id.'&amp;titulo='.(int)$p['titulo_id'].'">Documentos</a>';
             $linha=$h;$h='';
             if(in_array($id,$ids,true)&&!$p['cancelado']){
+                if($contrato===null){
                 if((float)$p['saldo']>0)$h.='<details><summary>Editar parcela</summary>'.self::inicio('editar_parcela',$id,$natureza).'<input type="hidden" name="parcela_id" value="'.$pid.'"><label>Vencimento<input type="date" name="vencimento" value="'.self::e($p['vencimento']).'" required></label><label>Valor<input type="number" name="valor" min="0.01" step="0.01" value="'.self::e($p['valor']).'" required></label><button>Salvar parcela</button></form></details>';
                 $h.='<p><a href="/financeiro/editar?empresa='.$id.'&amp;titulo='.(int)$p['titulo_id'].'">Editar título / reparcelar</a> | <a href="/financeiro/duplicar?empresa='.$id.'&amp;titulo='.(int)$p['titulo_id'].'">Duplicar título</a></p>';
                 $h.='<details><summary>Cancelar título inteiro</summary>'.self::inicio('cancelar',$id,$natureza).'<input type="hidden" name="titulo_id" value="'.(int)$p['titulo_id'].'"><p>Todas as parcelas serão canceladas. Estorne previamente as baixas.</p><button>Confirmar cancelamento</button></form></details>';
+                }
                 if((float)$p['saldo']>0)$h.='<details><summary>Registrar baixa</summary>'.self::inicio('baixa',$id,$natureza).'<input type="hidden" name="parcela_id" value="'.$pid.'">'.self::select('conta_id','Conta',$contas[$id]).'<label>Data<input type="date" name="data_baixa" required></label><label>Principal<input type="number" name="principal" min="0.01" step="0.01" max="'.self::e($p['saldo']).'" required></label>';
                 if((float)$p['saldo']>0){foreach(['juros','multa','desconto'] as $c)$h.='<label>'.ucfirst($c).'<input type="number" name="'.$c.'" min="0" step="0.01" value="0" required></label>';$h.=self::anexo(true).'<button>Registrar</button></form></details>';}
                 foreach(($baixas[$id][$pid]??[]) as $b)$h.='<details><summary>Estornar baixa de R$ '.self::e($b['principal']).' em '.self::e($b['data_baixa']).'</summary>'.self::inicio('estorno',$id,$natureza).'<input type="hidden" name="parcela_id" value="'.$pid.'"><input type="hidden" name="estorno_id" value="'.(int)$b['id'].'"><label>Data do estorno<input type="date" name="data_baixa" required></label><button>Confirmar estorno</button></form></details>';
             }
             $acoes=$h;$h=$linha;
+            if($contrato!==null)$h.='<a class="acao-icone" data-icone="ver" title="Consultar contrato de origem" aria-label="Consultar contrato de origem" href="/comercial/contratos?empresa='.$id.'&amp;contrato='.$contrato.'">Contrato</a>';
             if($acoes!==''){
                 $base='parcela-'.$id.'-'.$pid;
                 $titulo=(int)$p['titulo_id'];
-                $h.='<a class="acao-icone" data-icone="editar" title="Editar título ou reparcelar" aria-label="Editar título ou reparcelar" href="/financeiro/editar?empresa='.$id.'&amp;titulo='.$titulo.'">Editar título</a>';
-                $h.='<details class="mais-acoes"><summary title="Mais opções" aria-label="Mais opções">⋯</summary><div class="mais-acoes-conteudo"><a class="acao-icone" data-icone="duplicar" title="Duplicar título" aria-label="Duplicar título" href="/financeiro/duplicar?empresa='.$id.'&amp;titulo='.$titulo.'">Duplicar</a>';
+                if($contrato===null)$h.='<a class="acao-icone" data-icone="editar" title="Editar título ou reparcelar" aria-label="Editar título ou reparcelar" href="/financeiro/editar?empresa='.$id.'&amp;titulo='.$titulo.'">Editar título</a>';
+                $h.='<details class="mais-acoes"><summary title="Mais opções" aria-label="Mais opções">⋯</summary><div class="mais-acoes-conteudo">';
+                if($contrato===null)$h.='<a class="acao-icone" data-icone="duplicar" title="Duplicar título" aria-label="Duplicar título" href="/financeiro/duplicar?empresa='.$id.'&amp;titulo='.$titulo.'">Duplicar</a>';
                 // Cada formulário mantém sua ação, autorização e token originais.
                 preg_match_all('~<details><summary>(.*?)</summary>(.*?)</details>~s',$acoes,$blocos,PREG_SET_ORDER);
                 foreach($blocos as $i=>$bloco){
