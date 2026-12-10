@@ -271,7 +271,7 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  if($editar&&in_array($v['situacao'],['ATIVO','SUSPENSO'],true)){
  $h.='<details><summary>Alterar situação</summary>'.$form('situacao',$id).'<label>Nova situação<select name="situacao" required>';
  foreach(['ATIVO'=>'Reativar','SUSPENSO'=>'Suspender','ENCERRADO'=>'Encerrar','CANCELADO'=>'Cancelar'] as $k=>$l)if(Contratos::transicao($v['situacao'],$k))$h.='<option value="'.$k.'">'.$l.'</option>';
- $h.='</select></label><label>Motivo<textarea name="motivo" maxlength="250" required></textarea></label><p>Encerramento e cancelamento são definitivos. Cobranças já emitidas não são alteradas.</p><label><input type="checkbox" name="confirmar" value="1" required> Confirmo a alteração de situação.</label><button>Alterar situação</button></form></details>';
+ $h.='</select></label><label>Motivo<textarea name="motivo" maxlength="250" required></textarea></label><p>Encerramento e cancelamento são definitivos. Cobranças já emitidas permanecem exigíveis; parcelas antecipadas sem histórico de baixa podem ser canceladas individualmente nesta consulta, mediante autorização e justificativa.</p><label><input type="checkbox" name="confirmar" value="1" required> Confirmo a alteração de situação.</label><button>Alterar situação</button></form></details>';
  }
  if(($v['modalidade_cobranca']??'RECORRENTE')==='ANTECIPADA'){
  $s=$db->prepare('SELECT cp.numero,cp.forma_pagamento_id,cp.observacao,t.categoria_id,t.centro_custo_id,(SELECT COUNT(*) FROM baixas_financeiras bh WHERE bh.empresa_id=p.empresa_id AND bh.parcela_id=p.id) AS historico,f.nome AS forma_pagamento,p.vencimento,p.valor,p.titulo_id,t.cancelado,COALESCE((SELECT SUM(CASE WHEN b.estorno_de IS NULL THEN b.principal ELSE -b.principal END) FROM baixas_financeiras b WHERE b.empresa_id=p.empresa_id AND b.parcela_id=p.id),0) AS liquidado FROM contratos_parcelas cp JOIN vendas_formas_pagamento f ON f.empresa_id=cp.empresa_id AND f.id=cp.forma_pagamento_id JOIN parcelas_financeiras p ON p.empresa_id=cp.empresa_id AND p.id=cp.parcela_id JOIN titulos_financeiros t ON t.empresa_id=p.empresa_id AND t.id=p.titulo_id WHERE cp.empresa_id=? AND cp.contrato_id=? ORDER BY cp.numero');
@@ -304,6 +304,8 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  $h.='</select></label><label>Centro de custo<select name="centro_custo_id"><option value="">Manter atual</option><option value="0"'.($p['centro_custo_id']===null?' selected':'').'>Nenhum</option>';
  foreach($centrosManutencao as $f)$h.='<option value="'.(int)$f['id'].'"'.((int)$f['id']===(int)$p['centro_custo_id']?' selected':'').'>'.$esc($f['nome']).'</option>';
  $h.='</select></label><label>Motivo<textarea name="motivo" maxlength="250" required></textarea></label><div class="ui-acoes ui-rodape-formulario"><button class="ui-acao ui-novo">Salvar alteração</button></div></form></details>';
+ }
+ if($editar&&$cobrar&&!$p['cancelado']&&!(int)$p['historico']){
  $h.='<details><summary>Cancelar parcela</summary>'.$form('cancelar_parcela',$id).'<input type="hidden" name="numero" value="'.(int)$p['numero'].'"><label>Motivo<textarea name="motivo" maxlength="250" required></textarea></label><p>O título financeiro será cancelado, mantendo o vínculo e o histórico.</p><label><input type="checkbox" name="confirmar" value="1" required> Confirmo o cancelamento.</label><div class="ui-acoes ui-rodape-formulario"><button class="ui-acao">Cancelar parcela</button></div></form></details>';
  }else $h.='Indisponível';
  $h.='</td></tr>';}
