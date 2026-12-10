@@ -13,9 +13,9 @@ foreach([0=>'producao',1=>'remoto',2=>'conta_fulcrum_core',3=>'remoto',4=>'conta
 }
 $d=$dest;$d[4]='outra_fulcrum_cli_t';rejeitar(fn()=>M::validarDestino(...$d));
 $r=['controle'=>true,'linhas'=>[]];
-for($i=1;$i<=39;$i++)$r['linhas'][]=['arquivo'=>sprintf('%03d_teste.sql',$i),'estado'=>$i<=16?'REGISTRADA':'NAO_REGISTRADA'];
-if(count(M::pendentes($r))!==23)throw new RuntimeException('Total incorreto.');
-foreach([[0,'NAO_REGISTRADA'],[16,'DIVERGENTE'],[17,'REGISTRADA'],[38,'ARQUIVO_AUSENTE']] as [$i,$v]){
+for($i=1;$i<=40;$i++)$r['linhas'][]=['arquivo'=>sprintf('%03d_teste.sql',$i),'estado'=>$i<=16?'REGISTRADA':'NAO_REGISTRADA'];
+if(count(M::pendentes($r))!==24)throw new RuntimeException('Total incorreto.');
+foreach([[0,'NAO_REGISTRADA'],[16,'DIVERGENTE'],[17,'REGISTRADA'],[39,'ARQUIVO_AUSENTE']] as [$i,$v]){
  $x=$r;$x['linhas'][$i]['estado']=$v;rejeitar(fn()=>M::pendentes($x));
 }
 $x=$r;$x['controle']=false;rejeitar(fn()=>M::pendentes($x));
