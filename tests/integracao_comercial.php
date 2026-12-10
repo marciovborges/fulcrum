@@ -547,6 +547,7 @@ foreach(array_merge([$tConv],array_column($novasConv,'titulo_id')) as $t){
 // Correção de vigência e primeira competência antes da emissão.
 $vig=array_replace($recorrente,['numero'=>'CI-VIGENCIA','termino'=>'']);
 $idVig=$contratos::salvar($central,1,1,1,$vig);
+unset($vig['modalidade_cobranca']);
 $vig['primeira_competencia']='2099-02-01';
 $contratos::salvar($central,1,1,1,$vig,$idVig);
 conferir($pc::baseExistente($db,1,$idVig)['competencia']==='2099-02-01','Primeira competência e valor inicial sincronizados');
