@@ -29,6 +29,9 @@ final class ReajusteAntecipado
 
         $db->beginTransaction();
         try {
+            $s = $db->prepare('SELECT id FROM empresas WHERE id=? AND ativa=1 FOR UPDATE');
+            $s->execute([$empresa]);
+            if (!$s->fetchColumn()) throw new DomainException('Empresa indisponível.');
             $s = $db->prepare("SELECT id FROM contratos WHERE empresa_id=? AND id=? AND modalidade_cobranca='ANTECIPADA'
                 AND situacao IN ('ATIVO','SUSPENSO') FOR UPDATE");
             $s->execute([$empresa, $contrato]);
@@ -50,7 +53,7 @@ final class ReajusteAntecipado
                 if (!$t || $t['cancelado'] || $t['data_competencia'] < $competencia) continue;
                 $parcelas->execute([$empresa, $candidata['titulo_id']]);
                 $ps = $parcelas->fetchAll(PDO::FETCH_ASSOC);
-                if (count($ps) !== 1 || $ps[0]['id'] != $candidata['parcela_id'] || $ps[0]['valor'] !== $t['valor']
+                if (count($ps) !== 1 || $ps[0]['id'] != $candidata['parcela_id'] || Titulos::centavos((string)$ps[0]['valor']) !== Titulos::centavos((string)$t['valor'])
                     || $ps[0]['vencimento'] <= $hoje) continue;
                 $baixas->execute([$empresa, $candidata['parcela_id']]);
                 if ($baixas->fetchColumn()) continue;
