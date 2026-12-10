@@ -11,7 +11,7 @@ final class MigracoesHomologacao {
  public static function pendentes(array $resultado):array {
   if(($resultado['controle']??false)!==true)throw new \DomainException('Controle ausente.');
   $linhas=$resultado['linhas']??[];
-  if(count($linhas)!==39)throw new \DomainException('Inventario inesperado.');
+  if(count($linhas)!==40)throw new \DomainException('Inventario inesperado.');
   $pendentes=[];$lacuna=false;$n=0;
   foreach($linhas as $l){
    $n++;
