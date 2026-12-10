@@ -33,6 +33,7 @@ final class Contratos {
         if($id===null&&$modalidade==='ANTECIPADA'){
             self::contexto($central,$u,$org,$empresa,'comercial.cobrar');
             self::contexto($central,$u,$org,$empresa,'financeiro.editar');
+            if($dados[6]===null)throw new DomainException('Informe o término do contrato para gerar parcelas ao salvar. Para prazo indeterminado, utilize cobrança recorrente.');
             if(!is_array($d['plano_parcelas']??null)||(array_key_exists('parcelas_contrato',$d)&&!is_array($d['parcelas_contrato'])))throw new DomainException('Informe as parcelas.');
         }elseif(array_key_exists('parcelas_contrato',$d))throw new DomainException('Parcelas exigem modalidade antecipada.');
         $db->beginTransaction();
