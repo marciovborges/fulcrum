@@ -54,12 +54,16 @@ final class Ajuda {
    ['Carteira e navegação','Pesquise por número, descrição ou cliente e filtre por situação. A carteira apresenta 20 contratos por página; abra um contrato para acessar seus históricos, documentos e operações. O término é somente leitura na edição; use Renovar para prorrogar a vigência.'],
    ['Indicadores comerciais e financeiros','Consulte os indicadores da carteira: contratos vigentes ativos, suspensos, próximos do término em 30 dias, receita mensal nominal e projeção anual nominal. Com permissão financeira de consulta, veja saldo principal em aberto, principal vencido e parcelas vencidas, descontadas baixas e estornos, além dos títulos não cancelados emitidos por competência nos últimos 12 meses. A série representa a posição atual dos títulos, não um histórico congelado. Os valores nominais de MRR e ARR não representam recebimentos nem consideram proporcionalidade, inadimplência ou renovações futuras.'],
    ['Cadastro e calendário','Cadastre cliente, categoria de receita, vigência, primeira competência no dia 01, mensalidade e calendário. Cadastre feriados da empresa no calendário; alterações afetam somente cobranças futuras ainda não emitidas. A geração deve anteceder ou coincidir com o dia de vencimento.'],
-   ['Reajustes e emissão de cobranças','Reajustes valem a partir da competência informada, sem alterar cobranças existentes. Gere cobranças elegíveis manualmente conforme permissões ou processe em lote as competências com geração prevista no mês atual. O lote ignora contratos com histórico de suspensão desde a competência, para revisão manual, e não recupera meses anteriores indiscriminadamente. Cada emissão é independente; confira o resultado.'],
+   ['Reajustes e emissão de cobranças','Na modalidade recorrente, reajustes valem a partir da competência informada, sem alterar cobranças existentes. Gere cobranças elegíveis manualmente conforme permissões ou processe em lote as competências com geração prevista no mês atual. O lote ignora contratos com histórico de suspensão desde a competência, para revisão manual, e não recupera meses anteriores indiscriminadamente. Cada emissão é independente; confira o resultado.'],
    ['Diagnóstico e limites','Use Diagnosticar cobranças do mês para consultar, sem emitir, vínculos existentes, pendências de calendário, suspensões para revisão e falhas. A elegibilidade financeira definitiva é validada na emissão. Limite de mil contratos ativos. A primeira competência não pode ser alterada após cadastro.'],
    ['Documentos no cadastro e edição','Anexe um contrato assinado ou outro documento PDF, JPEG ou PNG de até 10 MiB no cadastro ou edição, com descrição obrigatória se houver arquivo. Falha no anexo reverte o cadastro ou edição.'],
    ['Situação contratual','Suspenda ou reative contratos conforme a vigência. Encerramento e cancelamento são definitivos; informe motivo e confirme. Cobranças existentes permanecem intactas.'],
-   ['Renovação e históricos','Renove contratos ativos ou suspensos de prazo determinado, estendendo o término ou tornando a vigência indeterminada. Informe motivo, confirme e anexe opcionalmente o documento de renovação. A situação não muda e cobranças existentes permanecem intactas. Consulte históricos de renovações, situações e cobranças. A reativação não define automaticamente quais competências suspensas devem ser cobradas; revise antes de gerar.'],
-   ['Gerenciamento de documentos','Na seção Documentos e anexos, inclua outros arquivos, baixe, arquive ou restaure conforme permissões.']
+   ['Renovação e históricos','Renove contratos ativos ou suspensos de prazo determinado, estendendo o término ou, na modalidade recorrente, tornando a vigência indeterminada. Informe motivo, confirme e anexe opcionalmente o documento de renovação. A situação não muda e cobranças existentes permanecem intactas. Consulte históricos de renovações, situações e cobranças. A reativação não define automaticamente quais competências suspensas devem ser cobradas; revise antes de gerar.'],
+   ['Gerenciamento de documentos','Na seção Documentos e anexos, inclua outros arquivos, baixe, arquive ou restaure conforme permissões.'],
+   ['Pagamento e parcelas','Escolha cobrança recorrente por competência ou geração antecipada ao salvar. A antecipada exige término definido. Informe quantidade, primeiro vencimento, intervalo e forma de pagamento; divida o total ou repita o valor base. Confira e personalize a prévia antes de salvar.'],
+   ['Integração com Contas a Receber','Os títulos permanecem vinculados ao contrato. Altere valores e vencimentos ou cancele cobranças pelo contrato, não diretamente no Financeiro. Nas parcelas antecipadas também é possível alterar forma de pagamento, categoria e centro de custo. Informe o motivo; qualquer histórico de baixa impede manutenção estrutural.'],
+   ['Recebimentos e estornos','Realize baixas integrais ou parciais sucessivas e estornos no Financeiro. O saldo principal é refletido no contrato. Cancelar uma cobrança não elimina seu histórico nem permite reemissão automática.'],
+   ['Renovação e reajuste antecipados','Na modalidade antecipada, renove com novo término definido e plano de parcelas. O reajuste antecipado exige prévia e confirmação e exclui parcelas vencidas, canceladas ou com histórico de baixa.']
   ]],
  '/relatorios'=>['Relatórios','Consulte o resultado simplificado por competência. Use os filtros e as opções de exportação disponíveis.'],
  '/plataforma'=>['Plataforma SaaS','Administre organizações, planos e assinaturas conforme sua autorização.'],
@@ -73,13 +77,13 @@ final class Ajuda {
   if($rota==='/comercial/contratos'){
    $secao=$_GET['secao']??'consulta';
    $secoes=[
-    'novo'=>['Novo contrato',[$texto[3],$texto[6]]],
+    'novo'=>['Novo contrato',[$texto[3],$texto[10],$texto[6]]],
     'comerciais'=>['Indicadores comerciais',[['Carteira','Selecione uma empresa ou consolide as empresas autorizadas. Consulte contratos ativos vigentes, suspensos, próximos do término e receitas nominais mensais e anuais. Valores nominais não representam recebimentos.']]],
     'financeiros'=>['Indicadores financeiros',[['Cobertura','Selecione uma empresa ou consolide empresas com autorização comercial e financeira.'],['Valores','Consulte principal em aberto, vencido e títulos não cancelados por competência nos últimos 12 meses. A série reflete a posição atual, não um histórico congelado.']]],
     'feriados'=>['Feriados',[['Calendário','Selecione a empresa. Cadastre data e descrição ou remova um feriado pelo ícone de ação, confirmando na janela. Alterações afetam somente cobranças futuras ainda não emitidas.']]]
    ];
    if(is_string($secao)&&isset($secoes[$secao]))[$nome,$texto]=$secoes[$secao];
-   else $texto=array_intersect_key($texto,array_flip([0,1,4,5,6,7,8,9]));
+   else $texto=array_intersect_key($texto,array_flip([0,1,4,5,6,7,8,9,10,11,12,13]));
   }
   $corpo='';
   if(is_array($texto)){
