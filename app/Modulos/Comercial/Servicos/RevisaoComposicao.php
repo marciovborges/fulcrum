@@ -72,4 +72,39 @@ final class RevisaoComposicao {
             $db->commit();
         } catch(\Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
     }
+
+    /** Revisão prospectiva: não altera nenhuma cobrança já emitida. */
+    public static function salvarFutura(PDO $central,int $usuario,int $org,int $empresa,int $contrato,string $competencia,array $dados):void {
+        $db=Contratos::contexto($central,$usuario,$org,$empresa,'comercial.editar');
+        if(CalendarioContratual::data($competencia)->format('d')!=='01'||$competencia<date('Y-m-01'))throw new DomainException('Informe competência atual ou futura.');
+        $db->beginTransaction();
+        try {
+            $q=$db->prepare('SELECT * FROM contratos WHERE empresa_id=? AND id=? FOR UPDATE');
+            $q->execute([$empresa,$contrato]);$c=$q->fetch(PDO::FETCH_ASSOC);
+            if(!$c||$c['modalidade_cobranca']!=='RECORRENTE'||!in_array($c['situacao'],['ATIVO','SUSPENSO'],true)||$competencia<=$c['primeira_competencia']||($c['termino']&&$competencia>$c['termino']))throw new DomainException('Competência indisponível.');
+            $q=$db->prepare('SELECT 1 FROM contratos_cobrancas WHERE empresa_id=? AND contrato_id=? AND competencia>=? LIMIT 1');
+            $q->execute([$empresa,$contrato,$competencia]);if($q->fetchColumn())throw new DomainException('Existem cobranças emitidas a partir da competência.');
+            $q=$db->prepare('SELECT 1 FROM contratos_parcelas cp JOIN parcelas_financeiras p ON p.empresa_id=cp.empresa_id AND p.id=cp.parcela_id JOIN titulos_financeiros t ON t.empresa_id=p.empresa_id AND t.id=p.titulo_id WHERE cp.empresa_id=? AND cp.contrato_id=? AND t.data_competencia>=? LIMIT 1');
+            $q->execute([$empresa,$contrato,$competencia]);if($q->fetchColumn())throw new DomainException('Existem parcelas emitidas a partir da competência.');
+            $q=$db->prepare('SELECT competencia,valor FROM contratos_valores WHERE empresa_id=? AND contrato_id=? ORDER BY competencia DESC LIMIT 1 FOR UPDATE');
+            $q->execute([$empresa,$contrato]);$ultimo=$q->fetch(PDO::FETCH_ASSOC);
+            if(!$ultimo||$ultimo['competencia']>=$competencia)throw new DomainException('A competência deve superar o último valor registrado.');
+            $q=$db->prepare('SELECT nova FROM contratos_revisoes_composicao WHERE empresa_id=? AND contrato_id=? ORDER BY id DESC LIMIT 1');
+            $q->execute([$empresa,$contrato]);$snapshot=$q->fetchColumn();
+            if($snapshot!==false){$anterior=json_decode($snapshot,true,512,JSON_THROW_ON_ERROR);}
+            else{
+                $q=$db->prepare('SELECT * FROM contratos_itens WHERE empresa_id=? AND contrato_id=? ORDER BY id');
+                $q->execute([$empresa,$contrato]);
+                $anterior=['itens'=>$q->fetchAll(PDO::FETCH_ASSOC),'acrescimo'=>$c['acrescimo_original'],'desconto'=>$c['desconto_original'],'acrescimo_percentual'=>$c['acrescimo_percentual_original'],'desconto_percentual'=>$c['desconto_percentual_original']];
+            }
+            $anterior['total']=$ultimo['valor'];
+            $nova=self::preparar($db,$empresa,$dados);
+            $motivo=$dados['motivo']??null;
+            if($motivo!==null&&!is_string($motivo))throw new DomainException('Motivo inválido.');
+            self::registrar($db,$empresa,$contrato,$usuario,$competencia,$anterior,$nova,$motivo);
+            $db->prepare('INSERT INTO contratos_valores(empresa_id,contrato_id,competencia,valor) VALUES(?,?,?,?)')->execute([$empresa,$contrato,$competencia,$nova['total']]);
+            \Fulcrum\Nucleo\Permissoes::auditar($db,$usuario,'comercial.revisar_composicao','empresa='.$empresa.' contrato='.$contrato.' competencia='.$competencia.' valor='.$nova['total']);
+            $db->commit();
+        }catch(\Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
+    }
 }
