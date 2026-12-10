@@ -39,4 +39,37 @@ final class RevisaoComposicao {
         $s=$db->prepare('INSERT INTO contratos_revisoes_composicao(empresa_id,contrato_id,usuario_id,competencia,anterior,nova,motivo) VALUES(?,?,?,?,?,?,?)');
         $s->execute([$empresa,$contrato,$usuario,$data->format('Y-m-d'),json_encode($anterior,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE),json_encode($nova,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE),$motivo]);
     }
+
+    /** Revisão inicial: somente contratos sem emissão e sem reajustes posteriores. */
+    public static function salvarInicial(PDO $central,int $usuario,int $org,int $empresa,int $contrato,array $dados):void {
+        $db=Contratos::contexto($central,$usuario,$org,$empresa,'comercial.editar');
+        $db->beginTransaction();
+        try {
+            $q=$db->prepare('SELECT id FROM empresas WHERE id=? AND ativa=1 FOR UPDATE');
+            $q->execute([$empresa]);if(!$q->fetchColumn())throw new DomainException('Empresa indisponível.');
+            $q=$db->prepare('SELECT * FROM contratos WHERE empresa_id=? AND id=? FOR UPDATE');
+            $q->execute([$empresa,$contrato]);$c=$q->fetch(PDO::FETCH_ASSOC);
+            if(!$c||!in_array($c['situacao'],['ATIVO','SUSPENSO'],true)||$c['modalidade_cobranca']!=='RECORRENTE')throw new DomainException('Contrato indisponível para revisão inicial.');
+            foreach(['contratos_cobrancas','contratos_parcelas'] as $t){
+                $q=$db->prepare("SELECT COUNT(*) FROM $t WHERE empresa_id=? AND contrato_id=?");
+                $q->execute([$empresa,$contrato]);if((int)$q->fetchColumn()>0)throw new DomainException('Contrato possui cobranças emitidas; exige revisão por competência.');
+            }
+            $q=$db->prepare('SELECT competencia,valor FROM contratos_valores WHERE empresa_id=? AND contrato_id=? FOR UPDATE');
+            $q->execute([$empresa,$contrato]);$valores=$q->fetchAll(PDO::FETCH_ASSOC);
+            if(count($valores)!==1||$valores[0]['competencia']!==$c['primeira_competencia'])throw new DomainException('Contrato possui histórico de valores; exige revisão por competência.');
+            $q=$db->prepare('SELECT * FROM contratos_itens WHERE empresa_id=? AND contrato_id=? ORDER BY id FOR UPDATE');
+            $q->execute([$empresa,$contrato]);$itens=$q->fetchAll(PDO::FETCH_ASSOC);
+            $anterior=['itens'=>$itens,'total'=>$valores[0]['valor'],'acrescimo'=>$c['acrescimo_original'],'desconto'=>$c['desconto_original'],'acrescimo_percentual'=>$c['acrescimo_percentual_original'],'desconto_percentual'=>$c['desconto_percentual_original']];
+            $nova=self::preparar($db,$empresa,$dados);
+            $motivo=$dados['motivo']??null;
+            if($motivo!==null&&!is_string($motivo))throw new DomainException('Motivo inválido.');
+            self::registrar($db,$empresa,$contrato,$usuario,$c['primeira_competencia'],$anterior,$nova,$motivo);
+            $db->prepare('DELETE FROM contratos_itens WHERE empresa_id=? AND contrato_id=?')->execute([$empresa,$contrato]);
+            ItensContratuais::inserir($db,$empresa,$contrato,$nova['itens']);
+            $db->prepare('UPDATE contratos SET acrescimo_original=?,desconto_original=?,acrescimo_percentual_original=?,desconto_percentual_original=? WHERE empresa_id=? AND id=?')->execute([$nova['acrescimo'],$nova['desconto'],$nova['acrescimo_percentual'],$nova['desconto_percentual'],$empresa,$contrato]);
+            $db->prepare('UPDATE contratos_valores SET valor=? WHERE empresa_id=? AND contrato_id=? AND competencia=?')->execute([$nova['total'],$empresa,$contrato,$c['primeira_competencia']]);
+            \Fulcrum\Nucleo\Permissoes::auditar($db,$usuario,'comercial.revisar_composicao','empresa='.$empresa.' contrato='.$contrato.' valor='.$nova['total']);
+            $db->commit();
+        } catch(\Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
+    }
 }
