@@ -537,6 +537,24 @@ $s->execute([$idRenovacao]);conferir(array_column($s->fetchAll(PDO::FETCH_ASSOC)
 $q=$db->prepare('SELECT t.valor,p.vencimento,t.cancelado FROM titulos_financeiros t JOIN parcelas_financeiras p ON p.empresa_id=t.empresa_id AND p.titulo_id=t.id WHERE t.empresa_id=1 AND t.id=?');
 $q->execute([$resultado[2]['titulo_id']]);$alterada=$q->fetch(PDO::FETCH_ASSOC);
 conferir($alterada['valor']==='55.00'&&$alterada['vencimento']==='2099-04-15','Alteração refletida no financeiro');
+// Recebimentos sucessivos em título contratual protegido, com estornos.
+$idsReajuste->execute([$idRenovacao]);$parcelasCI=$idsReajuste->fetchAll(PDO::FETCH_COLUMN);
+$db->beginTransaction();
+try{
+ $baixar=\Fulcrum\Modulos\Financeiro\Servicos\Baixas::class;
+ $parcelaCI=(int)$parcelasCI[2];
+ $dadosBaixa=['data_baixa'=>date('Y-m-d'),'conta_id'=>1,'principal'=>'20.00'];
+ $baixar::registrarNaTransacao($db,1,1,$parcelaCI,$dadosBaixa);
+ $dadosBaixa['principal']='15.00';
+ $baixar::registrarNaTransacao($db,1,1,$parcelaCI,$dadosBaixa);
+ $saldoCI=$db->prepare('SELECT p.valor-COALESCE((SELECT SUM(CASE WHEN b.estorno_de IS NULL THEN b.principal ELSE -b.principal END) FROM baixas_financeiras b WHERE b.empresa_id=p.empresa_id AND b.parcela_id=p.id),0) FROM parcelas_financeiras p WHERE p.empresa_id=1 AND p.id=?');
+ $saldoCI->execute([$parcelaCI]);conferir($saldoCI->fetchColumn()==='20.00','Duas baixas parciais em parcela contratual');
+ $dadosBaixa['principal']='20.01';
+ $nega(fn()=>$baixar::registrarNaTransacao($db,1,1,$parcelaCI,$dadosBaixa));
+ $dadosBaixa['principal']='20.00';
+ $baixar::registrarNaTransacao($db,1,1,$parcelaCI,$dadosBaixa);
+ $saldoCI->execute([$parcelaCI]);conferir((float)$saldoCI->fetchColumn()===0.0,'Liquidação por baixas sucessivas');
+}finally{$db->rollBack();}
 $manutencao::cancelar($central,1,1,1,$idRenovacao,3,'Cancelamento CI');
 $q->execute([$resultado[2]['titulo_id']]);conferir((int)$q->fetch(PDO::FETCH_ASSOC)['cancelado']===1,'Cancelamento mantém título vinculado');
 conferir($edicaoFinanceira::origemContratual($db,1,(int)$resultado[2]['titulo_id'])===$idRenovacao,'Vínculo preservado após cancelamento');
