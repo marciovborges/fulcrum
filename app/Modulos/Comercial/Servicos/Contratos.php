@@ -50,7 +50,7 @@ final class Contratos {
                 if($anterior['termino']!==$dados[6]){
                     if($anterior['modalidade_cobranca']==='ANTECIPADA')throw new DomainException('Use a renovação para alterar a vigência de contratos com parcelamento antecipado.');
                     $motivo=$d['motivo_vigencia']??'';
-                    if(!is_string($motivo)||trim($motivo)===''||!mb_check_encoding($motivo,'UTF-8')||mb_strlen(trim($motivo))>250)throw new DomainException('Informe o motivo da alteração de vigência.');
+                    if(!is_string($motivo)||!mb_check_encoding($motivo,'UTF-8')||mb_strlen(trim($motivo))>250)throw new DomainException('Motivo da alteração de vigência inválido (até 250 caracteres).');
                     $s=$db->prepare('SELECT MAX(competencia) FROM contratos_valores WHERE empresa_id=? AND contrato_id=?');$s->execute([$empresa,$id]);$ultimoValor=$s->fetchColumn();
                     if($dados[6]!==null&&$ultimoValor&&substr($dados[6],0,7)<substr($ultimoValor,0,7))throw new DomainException('A nova vigência exclui valores contratuais registrados.');
                     Permissoes::auditar($db,$u,'comercial.alterar_vigencia','empresa='.$empresa.' contrato='.$id.' anterior='.($anterior['termino']??'indeterminado').' novo='.($dados[6]??'indeterminado').' motivo='.trim($motivo));
