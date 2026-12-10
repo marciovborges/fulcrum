@@ -29,7 +29,7 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  if(!$emp)throw new DomainException('Sem empresa autorizada.');
  $secao=$_GET['secao']??'consulta';
  if(!in_array($secao,['consulta','novo','editar','comerciais','financeiros','feriados'],true))throw new DomainException('Seção inválida.');
- if(in_array($secao,['novo','editar','financeiros'],true)){
+ if(in_array($secao,['novo','financeiros'],true)){
  [, $autorizadas]=CadastrosBasicos::contexto($c,$u,$o,$secao!=='financeiros'?'comercial.editar':'financeiro.consultar');
  $emp=array_values(array_filter($emp,static fn($x)=>in_array((int)$x['id'],array_map('intval',array_column($autorizadas,'id')),true)));
  if(!$emp)throw new DomainException('Sem empresa autorizada para esta seção.');
@@ -43,7 +43,7 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  $busca=$_GET['busca']??'';$estado=$_GET['estado']??'';
  if(!is_string($busca)||mb_strlen($busca)>100||!in_array($estado,['','ATIVO','SUSPENSO','ENCERRADO','CANCELADO'],true))throw new DomainException('Filtro inválido.');
  $pg=filter_var($_GET['pagina']??1,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>100000]]);if($pg===false)throw new DomainException('Página inválida.');
- [, $ed]=CadastrosBasicos::contexto($c,$u,$o,'comercial.editar');
+ $ed=[];try{[, $ed]=CadastrosBasicos::contexto($c,$u,$o,'comercial.editar');}catch(DomainException $ex){}
  $ed=array_values(array_intersect(array_map('intval',array_column($ed,'id')),array_map('intval',array_keys($nomes))));
  $h='<div class="ui-cadastro"><div class="ui-acoes">'.($ed?'<a class="ui-acao ui-novo" href="/comercial/contratos?secao=novo">+ Novo contrato</a>':'').'<button type="button" class="ui-acao" data-ui-painel aria-controls="contratos-filtros" aria-expanded="false">Filtrar</button><a class="ui-acao" href="/comercial/contratos">Limpar filtros</a></div><section class="ui-painel ui-filtros" id="contratos-filtros"><form method="get">';
  if(count($nomes)>1){$h.='<label>Empresa<select name="empresa"><option value="todas">Todas as autorizadas</option>';foreach($nomes as $id=>$nome)$h.='<option value="'.(int)$id.'"'.((string)$empresa===(string)$id?' selected':'').'>'.$esc($nome).'</option>';$h.='</select></label>';}
@@ -243,10 +243,15 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  $s=$db->prepare('SELECT competencia,valor FROM contratos_valores WHERE empresa_id=? AND contrato_id=? ORDER BY competencia DESC LIMIT 24');$s->execute([$e,$id]);$h.='<details><summary>Histórico de mensalidades (até 24)</summary>';
  foreach($s->fetchAll(PDO::FETCH_ASSOC) as $x)$h.='<p>'.$esc($x['competencia']).' — R$ '.$esc($x['valor']).'</p>';
  $h.='</details>';
- if($editar&&in_array($v['situacao'],['ATIVO','SUSPENSO'],true)){
  $q=$db->prepare('SELECT * FROM contratos WHERE empresa_id=? AND id=?');$q->execute([$e,$id]);$cadastro=$q->fetch(PDO::FETCH_ASSOC);
  if(!$cadastro)throw new DomainException('Contrato indisponível.');
- $h.='<details open><summary>Dados gerais e configuração financeira</summary><div class="ui-cadastro contrato-formulario">'.$form('salvar',$id).$campos($cadastro).'<div class="ui-acoes contrato-acoes ui-rodape-formulario"><small>Os campos obrigatórios são identificados por *.</small><button class="ui-acao ui-novo">Salvar alterações</button></div></form></div></details>'; if(($v['modalidade_cobranca']??'RECORRENTE')==='RECORRENTE')$h.='<details><summary>Reajustar mensalidade</summary>'.$form('reajustar',$id).'<label>Competência (dia 01)<input type="date" name="competencia" required></label><label>Novo valor<input type="number" name="valor" min="0.01" step="0.01" required></label><button>Registrar reajuste</button></form></details>';
+ $podeEditar=$editar&&in_array($v['situacao'],['ATIVO','SUSPENSO'],true);
+ $h.='<details open><summary>Dados gerais e configuração financeira</summary><div class="ui-cadastro contrato-formulario">';
+ if($podeEditar)$h.=$form('salvar',$id).$campos($cadastro).'<div class="ui-acoes contrato-acoes ui-rodape-formulario"><button class="ui-acao ui-novo">Salvar alterações</button></div></form>';
+ else $h.='<p>Somente consulta.</p><fieldset disabled>'.$campos($cadastro).'</fieldset>';
+ $h.='</div></details>';
+ if($podeEditar){
+ if(($v['modalidade_cobranca']??'RECORRENTE')==='RECORRENTE')$h.='<details><summary>Reajustar mensalidade</summary>'.$form('reajustar',$id).'<label>Competência (dia 01)<input type="date" name="competencia" required></label><label>Novo valor<input type="number" name="valor" min="0.01" step="0.01" required></label><button>Registrar reajuste</button></form></details>';
  elseif($cobrar)$h.='<details><summary>Reajustar parcelas antecipadas</summary>'.$form('prever_reajuste_antecipado',$id)
  .'<label>Primeira competência (dia 01)<input type="date" name="competencia" required></label>'
  .'<label>Reajuste (%)<input name="taxa" type="number" min="0.01" max="100" step="0.01" required></label>'
