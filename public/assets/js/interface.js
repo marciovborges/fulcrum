@@ -489,3 +489,16 @@ document.querySelectorAll('.contrato-formulario form').forEach(form=>{
   }
  });form.addEventListener('click',e=>{if(e.target.closest('[data-contrato-remover],[data-contrato-adicionar]'))atualizar();});atualizar();
 });
+
+// A justificativa opcional só é pertinente quando o término foi alterado.
+document.querySelectorAll('[data-motivo-vigencia]').forEach(rotulo=>{
+ const form=rotulo.closest('form');
+ const termino=form?.querySelector('input[name="termino"]');
+ if(!termino)return;
+ const inicial=termino.defaultValue;
+ const atualizar=()=>{rotulo.hidden=termino.value===inicial;};
+ termino.addEventListener('input',atualizar);
+ termino.addEventListener('change',atualizar);
+ form.addEventListener('reset',()=>setTimeout(atualizar,0));
+ atualizar();
+});
