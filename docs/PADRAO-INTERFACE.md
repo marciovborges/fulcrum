@@ -28,3 +28,11 @@ Identificadores numéricos positivos usam controles numéricos; estados binário
 O título HTML da aba do navegador é fixo: Fulcrum, inclusive durante manutenção. Os títulos internos das páginas continuam específicos da funcionalidade.
 
 Favicon institucional em public/assets/favicon.svg: representação geométrica de alavanca e ponto de apoio, nas cores da interface. Referenciado no layout principal e na manutenção.
+
+## Formatação brasileira e operações
+
+- Datas visíveis DD/MM/AAAA; data e hora DD/MM/AAAA HH:mm:ss; competências MM/AAAA. Usar Formato do núcleo. Preservar ISO em SQL, filtros, atributos value de campos date e integrações técnicas.
+- Valores monetários em reais com duas casas decimais, vírgula decimal e ponto de milhar; negativos -R$ 1.500,00. Em colunas com unidade R$ no cabeçalho, usar apenas o número formatado. Percentuais e quantidades seguem a convenção brasileira com precisão adequada ao domínio.
+- Máscaras monetárias devem normalizar o valor enviado ao servidor sem alterar a precisão ou a validação financeira; não converter campos técnicos indiscriminadamente.
+- Operações principais devem utilizar botões padronizados e formulários explícitos ou diálogos acessíveis. Não utilizar details/summary como acesso principal a operações. Expansores ficam restritos a informações complementares.
+- Revisar individualmente tabelas, relatórios e formulários, preservando permissões, CSRF, navegação e acessibilidade. A norma não implica que todas as telas existentes já estejam migradas.
