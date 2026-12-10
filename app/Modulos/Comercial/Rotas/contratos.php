@@ -417,7 +417,8 @@ $r->adicionar('POST','/comercial/contratos',static function():void{
  $serv=\Fulcrum\Modulos\Comercial\Servicos\ParcelamentoContratual::class;
  if($acao==='gerar_parcelamento_existente'){
  if(($_POST['confirmar']??'')!=='1'||!is_array($_POST['parcelas_contrato']??null))throw new DomainException('Confirme as parcelas.');
- $serv::gerarExistente($c,$u,$o,$e,$id,$plano,$_POST['parcelas_contrato']);
+ $assinatura=$_POST['assinatura_previa']??null;if(!is_string($assinatura)||!preg_match('/^[a-f0-9]{64}$/D',$assinatura))throw new DomainException('Prévia inválida.');
+ $serv::gerarExistente($c,$u,$o,$e,$id,$plano,$_POST['parcelas_contrato'],$assinatura);
  }else{
  $db=Contratos::contexto($c,$u,$o,$e,'comercial.editar');Contratos::contexto($c,$u,$o,$e,'comercial.cobrar');Contratos::contexto($c,$u,$o,$e,'financeiro.editar');
  $baseParcela=$serv::baseExistente($db,$e,$id);
@@ -426,7 +427,7 @@ $r->adicionar('POST','/comercial/contratos',static function():void{
  if(substr($ps[count($ps)-1]['competencia'],0,7)!==substr($baseParcela['termino'],0,7))throw new DomainException('Plano não cobre as competências restantes.');
  $esc=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
  $h='<form method="post" action="/comercial/contratos">';
- foreach(['csrf'=>ProtecaoCsrf::token(),'empresa'=>$e,'id'=>$id,'acao'=>'gerar_parcelamento_existente'] as $k=>$val)$h.='<input type="hidden" name="'.$k.'" value="'.$esc($val).'">';
+ foreach(['csrf'=>ProtecaoCsrf::token(),'empresa'=>$e,'id'=>$id,'acao'=>'gerar_parcelamento_existente','assinatura_previa'=>$serv::assinaturaPrevia($baseParcela,$plano)] as $k=>$val)$h.='<input type="hidden" name="'.$k.'" value="'.$esc($val).'">';
  foreach(['quantidade','primeiro_vencimento','intervalo','modo','forma_pagamento_id'] as $k)$h.='<input type="hidden" name="plano_parcelas['.$k.']" value="'.$esc($plano[$k]??0).'">';
  $q=$db->prepare('SELECT id,nome FROM vendas_formas_pagamento WHERE empresa_id=? AND ativo=1 ORDER BY nome');$q->execute([$e]);$formas=$q->fetchAll(PDO::FETCH_ASSOC);
  if(!in_array((int)$plano['forma_pagamento_id'],array_map('intval',array_column($formas,'id')),true))throw new DomainException('Forma de pagamento indisponível.');
