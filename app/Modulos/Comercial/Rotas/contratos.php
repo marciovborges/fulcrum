@@ -332,12 +332,12 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  foreach($s->fetchAll(PDO::FETCH_ASSOC) as $x)$h.='<p>'.$esc($x['criado_em']).' — '.$esc($x['termino_anterior']).' → '.$esc($x['termino_novo']??'Indeterminado').' — '.$esc($x['motivo']).'</p>';
  $h.='</details>';
  if($editar&&($v['modalidade_cobranca']??'RECORRENTE')==='RECORRENTE'&&$v['termino']!==null&&in_array($v['situacao'],['ATIVO','SUSPENSO'],true)){
- $h.='<details><summary>Renovar contrato</summary>'.$form('renovar',$id).'<label>Novo término (vazio para prazo indeterminado)<input type="date" name="termino_novo"></label><label>Motivo<textarea name="motivo" maxlength="250" required></textarea></label>'.$anexo.'<p>A renovação não reativa contratos suspensos nem altera cobranças emitidas.</p><label><input type="checkbox" name="confirmar" value="1" required> Confirmo a nova vigência.</label><button>Renovar</button></form></details>';
+ $h.='<details><summary>Renovar contrato</summary>'.$form('renovar',$id).'<input type="hidden" name="termino_esperado" value="'.$esc($v['termino']).'"><label>Novo término (vazio para prazo indeterminado)<input type="date" name="termino_novo"></label><label>Motivo<textarea name="motivo" maxlength="250" required></textarea></label>'.$anexo.'<p>A renovação não reativa contratos suspensos nem altera cobranças emitidas.</p><label><input type="checkbox" name="confirmar" value="1" required> Confirmo a nova vigência.</label><button>Renovar</button></form></details>';
  }
  if($editar&&$cobrar&&$v['modalidade_cobranca']==='ANTECIPADA'&&$v['situacao']==='ATIVO'&&$v['termino']!==null){
  $q=$db->prepare('SELECT id,nome FROM vendas_formas_pagamento WHERE empresa_id=? AND ativo=1 ORDER BY nome');
  $q->execute([$e]);
- $h.='<details><summary>Renovar com novo plano de parcelas</summary>'.$form('renovar',$id);
+ $h.='<details><summary>Renovar com novo plano de parcelas</summary>'.$form('renovar',$id).'<input type="hidden" name="termino_esperado" value="'.$esc($v['termino']).'">';
  $h.='<input type="hidden" name="plano_parcelas[termino_anterior]" value="'.$esc($v['termino']).'">';
  $h.='<div class="contrato-grade"><label>Novo término<input type="date" name="termino_novo" required></label>';
  $h.='<label>Valor a dividir ou repetir<input type="number" name="plano_parcelas[valor]" min="0.01" step="0.01" required></label>';
@@ -444,7 +444,8 @@ $r->adicionar('POST','/comercial/contratos',static function():void{
  elseif($acao==='renovar'&&$id){
  if(($_POST['confirmar']??'')!=='1')throw new DomainException('Confirme a renovação.');
  $fim=(string)($_POST['termino_novo']??'');
- Contratos::renovar($c,$u,$o,$e,$id,$fim===''?null:$fim,(string)($_POST['motivo']??''),\Fulcrum\Modulos\Comercial\Servicos\Documentos::opcional($_FILES['arquivo']??[],$_POST),$_POST['plano_parcelas']??null);
+ $esperado=$_POST['termino_esperado']??null;if(!is_string($esperado)||$esperado==='')throw new DomainException('Reabra o contrato para confirmar a vigência.');
+ Contratos::renovar($c,$u,$o,$e,$id,$fim===''?null:$fim,(string)($_POST['motivo']??''),\Fulcrum\Modulos\Comercial\Servicos\Documentos::opcional($_FILES['arquivo']??[],$_POST),$_POST['plano_parcelas']??null,$esperado);
  }
  elseif($acao==='situacao'&&$id){if(($_POST['confirmar']??'')!=='1')throw new DomainException('Confirme a alteração.');Contratos::situacao($c,$u,$o,$e,$id,(string)($_POST['situacao']??''),(string)($_POST['motivo']??''));}
  elseif($id&&in_array($acao,['prever_reajuste_antecipado','aplicar_reajuste_antecipado'],true)){
