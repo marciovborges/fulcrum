@@ -532,8 +532,13 @@ $r->adicionar('POST','/comercial/contratos',static function():void{
  }
  }
  elseif($acao==='reajustar'&&$id)Contratos::reajustar($c,$u,$o,$e,$id,(string)($_POST['competencia']??''),(string)($_POST['valor']??''));
- elseif($acao==='cobrar'&&$id){$t=Cobrancas::gerar($c,$u,$o,$e,$id,(string)($_POST['competencia']??''));pagina('Resultado da cobrança','<p>'.($t===null?'Nenhuma nova cobrança elegível.':'Título financeiro #'.(int)$t).'</p><a href="/comercial/contratos?empresa='.$e.'">Voltar</a>');return;}
+ elseif($acao==='cobrar'&&$id){$t=Cobrancas::gerar($c,$u,$o,$e,$id,(string)($_POST['competencia']??''));pagina('Resultado da cobrança','<p>'.($t===null?'Nenhuma nova cobrança elegível.':'Título financeiro #'.(int)$t).'</p><a href="/comercial/contratos?empresa='.$e.'&amp;contrato='.$id.'&amp;aba=cobrancas">Voltar às cobranças</a>');return;}
  else throw new DomainException('Operação inválida.');
- ir('/comercial/contratos?empresa='.$e.(in_array($acao,['feriado_salvar','feriado_remover'],true)?'&secao=feriados':($id?'&contrato='.$id:'')));
+ $abaRetorno=match($acao){
+ 'gerar_parcelamento_existente','alterar_cobranca','cancelar_cobranca','alterar_parcela','cancelar_parcela','cobrar'=>'cobrancas',
+ 'anexar','arquivar','restaurar'=>'documentos',
+ 'renovar','reajustar','aplicar_reajuste_antecipado'=>'historico',
+ default=>'dados'};
+ ir('/comercial/contratos?empresa='.$e.(in_array($acao,['feriado_salvar','feriado_remover'],true)?'&secao=feriados':($id?'&contrato='.$id.'&aba='.$abaRetorno:'')));
  }catch(DomainException $x){http_response_code(400);pagina('Operação recusada','<p>'.htmlspecialchars($x->getMessage(),ENT_QUOTES,'UTF-8').'</p><a href="/comercial/contratos?empresa='.$e.'">Voltar</a>');}
 });
