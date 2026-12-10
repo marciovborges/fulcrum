@@ -49,23 +49,37 @@ final class ParcelamentoContratual {
             $s=$db->prepare("SELECT * FROM contratos WHERE empresa_id=? AND id=? AND situacao='ATIVO' AND modalidade_cobranca='RECORRENTE' FOR UPDATE");
             $s->execute([$empresa,$contrato]);$c=$s->fetch(PDO::FETCH_ASSOC);
             if(!$c||$c['termino']===null)throw new DomainException('A geração exige contrato ativo, recorrente e com prazo determinado.');
-            foreach(['contratos_cobrancas','contratos_parcelas'] as $t){
-                $s=$db->prepare('SELECT 1 FROM '.$t.' WHERE empresa_id=? AND contrato_id=? LIMIT 1');
-                $s->execute([$empresa,$contrato]);
-                if($s->fetchColumn())throw new DomainException('Contrato possui histórico financeiro. A conversão exige revisão das cobranças existentes.');
-            }
-            $s=$db->prepare('SELECT valor FROM contratos_valores WHERE empresa_id=? AND contrato_id=? ORDER BY competencia FOR UPDATE');
-            $s->execute([$empresa,$contrato]);$valores=$s->fetchAll(PDO::FETCH_COLUMN);
-            if(count($valores)!==1)throw new DomainException('Contrato com histórico de reajustes exige revisão antes da conversão.');
-            $parcelas=self::configurar((string)$valores[0],$c['primeira_competencia'],$plano);
+            $base=self::baseExistente($db,$empresa,$contrato);
+            $parcelas=self::configurar($base['valor'],$base['competencia'],$plano);
+            if($base['historico']&&($plano['modo']??null)!=='REPETIR')throw new DomainException('Com cobranças anteriores, utilize repetição do valor vigente.');
             if($ajustes!==null)$parcelas=self::personalizar($parcelas,$ajustes);
             $ultima=$parcelas[count($parcelas)-1]['competencia'];
             if(substr($ultima,0,7)!==substr($c['termino'],0,7))throw new DomainException('O plano deve abranger todas as competências da vigência contratual.');
             $db->prepare("UPDATE contratos SET modalidade_cobranca='ANTECIPADA' WHERE empresa_id=? AND id=?")->execute([$empresa,$contrato]);
-            self::inserirNaTransacao($db,$u,$empresa,$contrato,$parcelas);
+            self::inserirNaTransacao($db,$u,$empresa,$contrato,$parcelas,null,$base['competencia']);
             Permissoes::auditar($db,$u,'comercial.converter_parcelamento','empresa='.$empresa.' contrato='.$contrato);
             $db->commit();
         }catch(\Throwable $x){if($db->inTransaction())$db->rollBack();throw $x;}
+    }
+
+    public static function baseExistente(PDO $db,int $empresa,int $contrato):array {
+        $s=$db->prepare("SELECT primeira_competencia,termino FROM contratos WHERE empresa_id=? AND id=? AND situacao='ATIVO' AND modalidade_cobranca='RECORRENTE'");
+        $s->execute([$empresa,$contrato]);$c=$s->fetch(PDO::FETCH_ASSOC);
+        if(!$c||!$c['termino'])throw new DomainException('Contrato ativo com prazo determinado obrigatório.');
+        $s=$db->prepare('SELECT competencia FROM contratos_cobrancas WHERE empresa_id=? AND contrato_id=? ORDER BY competencia');$s->execute([$empresa,$contrato]);$historico=$s->fetchAll(PDO::FETCH_COLUMN);
+        $inicio=$c['primeira_competencia'];
+        foreach($historico as $mes){
+            if($mes!==$inicio)throw new DomainException('Histórico com lacunas exige revisão manual.');
+            $inicio=CalendarioContratual::data($inicio)->modify('+1 month')->format('Y-m-d');
+        }
+        if(substr($inicio,0,7)>substr($c['termino'],0,7))throw new DomainException('Não há competências restantes.');
+        $s=$db->prepare('SELECT competencia,valor FROM contratos_valores WHERE empresa_id=? AND contrato_id=? ORDER BY competencia');$s->execute([$empresa,$contrato]);$valor=null;
+        foreach($s->fetchAll(PDO::FETCH_ASSOC) as $v){
+            if($v['competencia']>$inicio)throw new DomainException('Reajustes futuros exigem revisão antes da conversão.');
+            $valor=(string)$v['valor'];
+        }
+        if($valor===null)throw new DomainException('Valor contratual indisponível.');
+        return ['valor'=>$valor,'competencia'=>$inicio,'historico'=>count($historico),'termino'=>$c['termino']];
     }
 
     // Personalização mantém quantidade, competências e total calculados pelo servidor.
@@ -87,7 +101,7 @@ final class ParcelamentoContratual {
         return $plano;
     }
     // Chamador valida permissões comercial.cobrar e financeiro.editar e controla a transação.
-    public static function inserirNaTransacao(PDO $db,int $u,int $empresa,int $contrato,array $parcelas, ?string $terminoAnterior = null):void {
+    public static function inserirNaTransacao(PDO $db,int $u,int $empresa,int $contrato,array $parcelas, ?string $terminoAnterior = null, ?string $inicioConversao = null):void {
         if(!$db->inTransaction())throw new \LogicException('Transação obrigatória.');
         if(!$parcelas||count($parcelas)>120||!array_is_list($parcelas))throw new DomainException('Quantidade de parcelas inválida.');
         $s=$db->prepare("SELECT * FROM contratos WHERE empresa_id=? AND id=? AND situacao='ATIVO' AND modalidade_cobranca='ANTECIPADA' FOR UPDATE");
@@ -95,12 +109,12 @@ final class ParcelamentoContratual {
         if(!$c||$c['termino']===null)throw new DomainException('Parcelamento exige contrato ativo com prazo determinado.');
         $s = $db->prepare('SELECT 1 FROM contratos_cobrancas WHERE empresa_id=? AND contrato_id=? LIMIT 1');
         $s->execute([$empresa, $contrato]);
-        if ($s->fetchColumn()) throw new DomainException('Contrato já possui cobranças recorrentes.');
+        if ($s->fetchColumn() && $inicioConversao === null && $terminoAnterior === null) throw new DomainException('Contrato já possui cobranças recorrentes.');
         $s = $db->prepare('SELECT COALESCE(MAX(numero),0) FROM contratos_parcelas WHERE empresa_id=? AND contrato_id=?');
         $s->execute([$empresa, $contrato]);
         $numero = (int)$s->fetchColumn();
         if ($numero && $terminoAnterior === null) throw new DomainException('Contrato já possui parcelas.');
-        $primeira = $terminoAnterior === null ? $c['primeira_competencia']
+        $primeira = $terminoAnterior === null ? ($inicioConversao ?? $c['primeira_competencia'])
             : CalendarioContratual::data($terminoAnterior)->modify('first day of next month')->format('Y-m-d');
         foreach($parcelas as $p){
             $numero++;
@@ -116,6 +130,7 @@ final class ParcelamentoContratual {
             if(!is_string($v)||!is_string($data)||!is_string($competencia))throw new DomainException('Valor ou data inválidos.');
             CalendarioContratual::data($data);
             if(CalendarioContratual::data($competencia)->format('d')!=='01'||$competencia<max($primeira,$c['primeira_competencia'])||substr($competencia,0,7)>substr($c['termino'],0,7))throw new DomainException('Competência fora da vigência.');
+            $s=$db->prepare('SELECT 1 FROM contratos_cobrancas WHERE empresa_id=? AND contrato_id=? AND competencia=?');$s->execute([$empresa,$contrato,$competencia]);if($s->fetchColumn())throw new DomainException('Competência já faturada.');
             $rotulo = $terminoAnterior === null ? $numero.'/'.count($parcelas) : (string)$numero;
             $id=Titulos::inserirNaTransacao($db,$u,$empresa,['natureza'=>'RECEITA','descricao'=>mb_substr('Contrato '.$c['numero'].' - parcela '.$rotulo.' - '.$c['descricao'],0,250),'pessoa_id'=>$c['pessoa_id'],'categoria_id'=>$categoria,'centro_custo_id'=>$centro,'valor'=>$v,'data_emissao'=>date('Y-m-d'),'data_competencia'=>$competencia,'observacoes'=>$obs],[['valor'=>$v,'vencimento'=>$data]]);
             $s=$db->prepare('SELECT id FROM parcelas_financeiras WHERE empresa_id=? AND titulo_id=? AND numero=1');$s->execute([$empresa,$id]);$pid=$s->fetchColumn();
