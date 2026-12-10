@@ -522,6 +522,25 @@ $s->execute([$idRenovacao]);conferir(array_column($s->fetchAll(PDO::FETCH_ASSOC)
 $reajuste::executar($central,1,1,1,$idRenovacao,'2099-01-01','5','Reajuste CI',$previa['chave']);
 $nega(fn()=>$reajuste::executar($central,1,1,1,$idRenovacao,'2099-01-01','5','Reajuste CI',$previa['chave']));
 $s->execute([$idRenovacao]);conferir(array_column($s->fetchAll(PDO::FETCH_ASSOC),'valor')===['80.00','50.01','52.50'],'Aplicação única preserva parcelas excluídas');
+$manutencao=\Fulcrum\Modulos\Comercial\Servicos\ManutencaoParcela::class;
+$edicaoFinanceira=\Fulcrum\Modulos\Financeiro\Servicos\Edicao::class;
+$movFinanceira=\Fulcrum\Modulos\Financeiro\Servicos\Movimentacoes::class;
+conferir($edicaoFinanceira::origemContratual($db,1,(int)$resultado[2]['titulo_id'])===$idRenovacao,'Origem contratual antecipada');
+$db->beginTransaction();
+try{
+ $nega(fn()=>$edicaoFinanceira::protegerOrigemContratual($db,1,(int)$resultado[2]['titulo_id']));
+}finally{$db->rollBack();}
+$nega(fn()=>$manutencao::alterar($central,1,1,1,$idRenovacao,2,'2099-03-15',$formaRenovacao,'Parcela parcialmente recebida','60.00'));
+$nega(fn()=>$manutencao::cancelar($central,1,1,1,$idRenovacao,2,'Parcela parcialmente recebida'));
+$manutencao::alterar($central,1,1,1,$idRenovacao,3,'2099-04-15',$formaRenovacao,'Alteração CI','55.00');
+$s->execute([$idRenovacao]);conferir(array_column($s->fetchAll(PDO::FETCH_ASSOC),'valor')===['80.00','50.01','55.00'],'Manutenção preserva demais parcelas');
+$q=$db->prepare('SELECT t.valor,p.vencimento,t.cancelado FROM titulos_financeiros t JOIN parcelas_financeiras p ON p.empresa_id=t.empresa_id AND p.titulo_id=t.id WHERE t.empresa_id=1 AND t.id=?');
+$q->execute([$resultado[2]['titulo_id']]);$alterada=$q->fetch(PDO::FETCH_ASSOC);
+conferir($alterada['valor']==='55.00'&&$alterada['vencimento']==='2099-04-15','Alteração refletida no financeiro');
+$manutencao::cancelar($central,1,1,1,$idRenovacao,3,'Cancelamento CI');
+$q->execute([$resultado[2]['titulo_id']]);conferir((int)$q->fetch(PDO::FETCH_ASSOC)['cancelado']===1,'Cancelamento mantém título vinculado');
+conferir($edicaoFinanceira::origemContratual($db,1,(int)$resultado[2]['titulo_id'])===$idRenovacao,'Vínculo preservado após cancelamento');
+echo "Manutenção e proteção contratual OK\n";
 $db->prepare('DELETE FROM baixas_financeiras WHERE empresa_id=1 AND id=?')->execute([$baixaReajuste]);
 foreach(['contratos_parcelas','contratos_renovacoes','contratos_valores','contratos'] as $t){
  $q=$db->prepare('DELETE FROM '.$t.' WHERE empresa_id=1 AND '.($t==='contratos'?'id':'contrato_id').'=?');
