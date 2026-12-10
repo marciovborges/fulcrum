@@ -37,6 +37,37 @@ final class ParcelamentoContratual {
         return self::planejar($valor, $quantidade, $modo, $primeiro, $competencia, $forma, $intervalo);
     }
 
+    // Conversão inicial: preserva o cadastro e impede sobreposição com cobranças anteriores.
+    public static function gerarExistente(PDO $central,int $u,int $org,int $empresa,int $contrato,array $plano,?array $ajustes=null):void {
+        $db=Contratos::contexto($central,$u,$org,$empresa,'comercial.editar');
+        Contratos::contexto($central,$u,$org,$empresa,'comercial.cobrar');
+        Contratos::contexto($central,$u,$org,$empresa,'financeiro.editar');
+        $db->beginTransaction();
+        try{
+            $s=$db->prepare('SELECT id FROM empresas WHERE id=? AND ativa=1 FOR UPDATE');$s->execute([$empresa]);
+            if(!$s->fetchColumn())throw new DomainException('Empresa indisponível.');
+            $s=$db->prepare("SELECT * FROM contratos WHERE empresa_id=? AND id=? AND situacao='ATIVO' AND modalidade_cobranca='RECORRENTE' FOR UPDATE");
+            $s->execute([$empresa,$contrato]);$c=$s->fetch(PDO::FETCH_ASSOC);
+            if(!$c||$c['termino']===null)throw new DomainException('A geração exige contrato ativo, recorrente e com prazo determinado.');
+            foreach(['contratos_cobrancas','contratos_parcelas'] as $t){
+                $s=$db->prepare('SELECT 1 FROM '.$t.' WHERE empresa_id=? AND contrato_id=? LIMIT 1');
+                $s->execute([$empresa,$contrato]);
+                if($s->fetchColumn())throw new DomainException('Contrato possui histórico financeiro. A conversão exige revisão das cobranças existentes.');
+            }
+            $s=$db->prepare('SELECT valor FROM contratos_valores WHERE empresa_id=? AND contrato_id=? ORDER BY competencia FOR UPDATE');
+            $s->execute([$empresa,$contrato]);$valores=$s->fetchAll(PDO::FETCH_COLUMN);
+            if(count($valores)!==1)throw new DomainException('Contrato com histórico de reajustes exige revisão antes da conversão.');
+            $parcelas=self::configurar((string)$valores[0],$c['primeira_competencia'],$plano);
+            if($ajustes!==null)$parcelas=self::personalizar($parcelas,$ajustes);
+            $ultima=$parcelas[count($parcelas)-1]['competencia'];
+            if(substr($ultima,0,7)!==substr($c['termino'],0,7))throw new DomainException('O plano deve abranger todas as competências da vigência contratual.');
+            $db->prepare("UPDATE contratos SET modalidade_cobranca='ANTECIPADA' WHERE empresa_id=? AND id=?")->execute([$empresa,$contrato]);
+            self::inserirNaTransacao($db,$u,$empresa,$contrato,$parcelas);
+            Permissoes::auditar($db,$u,'comercial.converter_parcelamento','empresa='.$empresa.' contrato='.$contrato);
+            $db->commit();
+        }catch(\Throwable $x){if($db->inTransaction())$db->rollBack();throw $x;}
+    }
+
     // Personalização mantém quantidade, competências e total calculados pelo servidor.
     public static function personalizar(array $plano,array $ajustes):array {
         if(count($plano)!==count($ajustes)||!array_is_list($ajustes))throw new DomainException('Quantidade de parcelas divergente.');
