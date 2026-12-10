@@ -107,4 +107,21 @@ final class RevisaoComposicao {
             $db->commit();
         }catch(\Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
     }
+
+    /** Consulta a composição vigente sem modificar o histórico financeiro. */
+    public static function vigente(PDO $db,int $empresa,int $contrato,string $competencia):array {
+        if(CalendarioContratual::data($competencia)->format('d')!=='01')throw new DomainException('Competência inválida.');
+        $q=$db->prepare('SELECT * FROM contratos WHERE empresa_id=? AND id=?');
+        $q->execute([$empresa,$contrato]);$c=$q->fetch(PDO::FETCH_ASSOC);
+        if(!$c)throw new DomainException('Contrato indisponível.');
+        $q=$db->prepare('SELECT nova FROM contratos_revisoes_composicao WHERE empresa_id=? AND contrato_id=? AND competencia<=? ORDER BY competencia DESC,id DESC LIMIT 1');
+        $q->execute([$empresa,$contrato,$competencia]);$json=$q->fetchColumn();
+        if($json!==false)return json_decode($json,true,512,JSON_THROW_ON_ERROR);
+        $q=$db->prepare('SELECT anterior FROM contratos_revisoes_composicao WHERE empresa_id=? AND contrato_id=? ORDER BY competencia,id LIMIT 1');
+        $q->execute([$empresa,$contrato]);$json=$q->fetchColumn();
+        if($json!==false)return json_decode($json,true,512,JSON_THROW_ON_ERROR);
+        $q=$db->prepare('SELECT * FROM contratos_itens WHERE empresa_id=? AND contrato_id=? ORDER BY id');
+        $q->execute([$empresa,$contrato]);
+        return ['itens'=>$q->fetchAll(PDO::FETCH_ASSOC),'acrescimo'=>$c['acrescimo_original'],'desconto'=>$c['desconto_original'],'acrescimo_percentual'=>$c['acrescimo_percentual_original'],'desconto_percentual'=>$c['desconto_percentual_original']];
+    }
 }
