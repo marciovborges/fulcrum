@@ -446,6 +446,24 @@ $r->adicionar('POST','/comercial/contratos',static function():void{
  }
  Contratos::salvar($c,$u,$o,$e,$dados,$id?:null,\Fulcrum\Modulos\Comercial\Servicos\Documentos::opcional($_FILES['arquivo']??[],$_POST));
  }
+ elseif($acao==='revisar_servicos'&&$id){
+ if(\Fulcrum\Nucleo\Ambiente::obter('ESTOQUE_HABILITADO','false')!=='true'||($_POST['confirmar']??'')!=='1')throw new DomainException('Confirme a revisão dos serviços.');
+ $linhas=$_POST['linhas_servicos']??null;
+ if(!is_array($linhas)||count($linhas)>100)throw new DomainException('Composição inválida.');
+ $dados=$_POST;$dados['itens']=[];
+ foreach($linhas as $linha){
+ if(!is_array($linha)||!is_string($linha['servico_id']??null))throw new DomainException('Serviço inválido.');
+ if($linha['servico_id']==='')continue;
+ foreach(['quantidade','preco','desconto'] as $campo)if(!is_string($linha[$campo]??null))throw new DomainException('Item inválido.');
+ if($linha['preco']==='')unset($linha['preco']);
+ $dados['itens'][]=$linha;
+ }
+ $modo=$_POST['modo_revisao']??null;
+ $serv=\Fulcrum\Modulos\Comercial\Servicos\RevisaoComposicao::class;
+ if($modo==='inicial')$serv::salvarInicial($c,$u,$o,$e,$id,$dados);
+ elseif($modo==='futura'&&is_string($_POST['competencia']??null))$serv::salvarFutura($c,$u,$o,$e,$id,$_POST['competencia'],$dados);
+ else throw new DomainException('Modo de revisão inválido.');
+ }
  elseif($id&&in_array($acao,['prever_parcelamento_existente','gerar_parcelamento_existente'],true)){
  $plano=$_POST['plano_parcelas']??null;if(!is_array($plano))throw new DomainException('Plano inválido.');
  $serv=\Fulcrum\Modulos\Comercial\Servicos\ParcelamentoContratual::class;
@@ -554,6 +572,7 @@ $r->adicionar('POST','/comercial/contratos',static function():void{
  elseif($acao==='cobrar'&&$id){$t=Cobrancas::gerar($c,$u,$o,$e,$id,(string)($_POST['competencia']??''));pagina('Resultado da cobrança','<p>'.($t===null?'Nenhuma nova cobrança elegível.':'Título financeiro #'.(int)$t).'</p><a href="/comercial/contratos?empresa='.$e.'&amp;contrato='.$id.'&amp;aba=cobrancas'.$contextoUrl.'">Voltar às cobranças</a>');return;}
  else throw new DomainException('Operação inválida.');
  $abaRetorno=match($acao){
+ 'revisar_servicos'=>'servicos',
  'gerar_parcelamento_existente','alterar_cobranca','cancelar_cobranca','alterar_parcela','cancelar_parcela','cobrar'=>'cobrancas',
  'anexar','arquivar','restaurar'=>'documentos',
  'renovar','reajustar','aplicar_reajuste_antecipado'=>'historico',
