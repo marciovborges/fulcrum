@@ -304,6 +304,7 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  $h.='</select></label><label>Centro de custo<select name="centro_custo_id"><option value="">Manter atual</option><option value="0"'.($p['centro_custo_id']===null?' selected':'').'>Nenhum</option>';
  foreach($centrosManutencao as $f)$h.='<option value="'.(int)$f['id'].'"'.((int)$f['id']===(int)$p['centro_custo_id']?' selected':'').'>'.$esc($f['nome']).'</option>';
  $h.='</select></label><label>Motivo<textarea name="motivo" maxlength="250" required></textarea></label><div class="ui-acoes ui-rodape-formulario"><button class="ui-acao ui-novo">Salvar alteração</button></div></form></details>';
+ $h.='<details><summary>Cancelar parcela</summary>'.$form('cancelar_parcela',$id).'<input type="hidden" name="numero" value="'.(int)$p['numero'].'"><label>Motivo<textarea name="motivo" maxlength="250" required></textarea></label><p>O título financeiro será cancelado, mantendo o vínculo e o histórico.</p><label><input type="checkbox" name="confirmar" value="1" required> Confirmo o cancelamento.</label><div class="ui-acoes ui-rodape-formulario"><button class="ui-acao">Cancelar parcela</button></div></form></details>';
  }else $h.='Indisponível';
  $h.='</td></tr>';}
  if(!$parcelas)$h.='<tr><td colspan="9">Nenhuma parcela vinculada.</td></tr>';
@@ -383,6 +384,11 @@ $r->adicionar('POST','/comercial/contratos',static function():void{
  if($itens)$dados['itens']=$itens;
  }
  Contratos::salvar($c,$u,$o,$e,$dados,$id?:null,\Fulcrum\Modulos\Comercial\Servicos\Documentos::opcional($_FILES['arquivo']??[],$_POST));
+ }
+ elseif($acao==='cancelar_parcela'&&$id){
+ $numero=filter_var($_POST['numero']??null,FILTER_VALIDATE_INT);
+ if(!$numero||!is_string($_POST['motivo']??null)||($_POST['confirmar']??'')!=='1')throw new DomainException('Confirme o cancelamento e informe o motivo.');
+ \Fulcrum\Modulos\Comercial\Servicos\ManutencaoParcela::cancelar($c,$u,$o,$e,$id,$numero,$_POST['motivo']);
  }
  elseif($acao==='alterar_parcela'&&$id){
  $numero=filter_var($_POST['numero']??null,FILTER_VALIDATE_INT);$forma=filter_var($_POST['forma_pagamento_id']??null,FILTER_VALIDATE_INT);
