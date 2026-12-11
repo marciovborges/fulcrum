@@ -18,3 +18,9 @@ foreach([['invalido',null,null],['personalizado',null,'2027-02-01'],['personaliz
  throw new RuntimeException('Periodo invalido aceito.');
 }
 echo "Periodos financeiros: 12 casos OK\n";
+
+foreach([['2026-12-15',['2026-12-01','2026-12-31']],['2027-01-01',['2027-01-01','2027-01-31']],['2028-02-29',['2028-02-01','2028-02-29']]] as [$inicio,$esperado])if(P::resolver('mes',$inicio,null,$hoje)!==$esperado)throw new RuntimeException('Navegacao mensal incorreta.');
+try{P::resolver('mes',null);throw new RuntimeException('Mes sem referencia aceito.');}catch(DomainException $e){}
+$visao=file_get_contents(dirname(__DIR__).'/app/Modulos/Financeiro/Visoes/Financeiro.php');
+if(!str_contains($visao,"'periodo'=>'mes','inicio'=>")||!str_contains($visao,'value="mes" selected disabled'))throw new RuntimeException('Navegacao deve manter modo mensal compacto.');
+echo "Navegacao mensal OK\n";
