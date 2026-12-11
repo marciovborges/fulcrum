@@ -502,3 +502,34 @@ document.querySelectorAll('[data-motivo-vigencia]').forEach(rotulo=>{
  form.addEventListener('reset',()=>setTimeout(atualizar,0));
  atualizar();
 });
+
+
+// Campos monetários optativos: mantém o valor canônico no controle original.
+document.querySelectorAll('input[type="number"][data-moeda-br]').forEach(original=>{
+ const visual=document.createElement('input');
+ visual.type='text';visual.inputMode='decimal';visual.autocomplete='off';
+ visual.className=original.className;
+ visual.setAttribute('aria-label',original.getAttribute('aria-label')||original.closest('label')?.textContent.trim()||'Valor monetário');
+ visual.required=original.required;
+ const formatar=valor=>{
+  if(valor==='')return '';
+  const partes=valor.split('.');
+  return partes[0].replace(/\B(?=(\d{3})+(?!\d))/g,'.')+','+(partes[1]||'').padEnd(2,'0');
+ };
+ const sincronizar=()=>{
+  const v=visual.value.trim();
+  if(v===''){original.value='';visual.setCustomValidity(visual.required?'Informe o valor.':'');return;}
+  if(!/^-?(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,2})?$/.test(v)){
+   original.value='';visual.setCustomValidity('Informe um valor como 1.234,56.');return;
+  }
+  original.value=v.replace(/\./g,'').replace(',','.');
+  visual.setCustomValidity(original.validity.valid?'':original.validationMessage||'Valor inválido.');
+ };
+ visual.value=formatar(original.value);
+ original.after(visual);original.hidden=true;
+ original.tabIndex=-1;
+ visual.addEventListener('input',sincronizar);
+ visual.addEventListener('blur',()=>{sincronizar();if(visual.validity.valid)visual.value=formatar(original.value);});
+ original.addEventListener('invalid',e=>{e.preventDefault();visual.setCustomValidity(original.validationMessage);visual.reportValidity();});
+ original.form?.addEventListener('reset',()=>setTimeout(()=>{visual.value=formatar(original.value);sincronizar();},0));
+});
