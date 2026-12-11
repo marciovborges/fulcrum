@@ -263,7 +263,7 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  if($editar&&in_array($v['situacao'],['ATIVO','SUSPENSO'],true)){
  $h.='<section class="painel"><h3>Alterar situação</h3>'.$form('situacao',$id).'<label>Nova situação<select name="situacao" required>';
  foreach(['ATIVO'=>'Reativar','SUSPENSO'=>'Suspender','ENCERRADO'=>'Encerrar','CANCELADO'=>'Cancelar'] as $k=>$l)if(Contratos::transicao($v['situacao'],$k))$h.='<option value="'.$k.'">'.$l.'</option>';
- $h.='</select></label><label>Motivo<textarea name="motivo" maxlength="250" required></textarea></label><p>Encerramento e cancelamento são definitivos. Cobranças já emitidas permanecem exigíveis; parcelas antecipadas sem histórico de baixa podem ser canceladas individualmente nesta consulta, mediante autorização e justificativa.</p><label><input type="checkbox" name="confirmar" value="1" required> Confirmo a alteração de situação.</label><button>Alterar situação</button></form></section>';
+ $h.='</select></label><label>Motivo<textarea name="motivo" maxlength="250" required></textarea></label><p>Encerramento e cancelamento são definitivos. Cobranças já emitidas permanecem exigíveis; parcelas antecipadas sem histórico de baixa podem ser canceladas individualmente nesta consulta, mediante autorização e justificativa.</p><label><input type="checkbox" name="confirmar" value="1" required> Confirmo a alteração de situação.</label><div class="ui-acoes ui-rodape-formulario"><button class="ui-acao ui-novo">Alterar situação</button></div></form></section>';
  }
  }
  if($abaContrato==='servicos'){
@@ -274,7 +274,7 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  $h.='<section class="painel"><h3>Serviços contratados — '.$esc(\Fulcrum\Nucleo\Formato::competencia($competencia)).'</h3>';
  if($itens){
  $h.='<div class="tabela-rolagem"><table><thead><tr><th>Serviço</th><th>Quantidade</th><th>Preço (R$)</th><th>Desconto (R$)</th><th>Total (R$)</th></tr></thead><tbody>';
- foreach($itens as $item)$h.='<tr><td>'.$esc($item['nome']).'<p>'.$esc($item['descricao']??'').'</p></td><td>'.$esc(\Fulcrum\Nucleo\Formato::numero($item['quantidade'],3)).'</td><td>'.$esc(\Fulcrum\Nucleo\Formato::numero($item['preco'])).'</td><td>'.$esc(\Fulcrum\Nucleo\Formato::numero($item['desconto'])).'</td><td>'.$esc(\Fulcrum\Nucleo\Formato::numero($item['total'])).'</td></tr>';
+ foreach($itens as $item)$h.='<tr><td>'.$esc($item['nome']).'<p>'.$esc($item['descricao']??'').'</p></td><td>'.$esc(\Fulcrum\Nucleo\Formato::numero($item['quantidade'],4)).'</td><td>'.$esc(\Fulcrum\Nucleo\Formato::numero($item['preco'])).'</td><td>'.$esc(\Fulcrum\Nucleo\Formato::numero($item['desconto'])).'</td><td>'.$esc(\Fulcrum\Nucleo\Formato::numero($item['total'])).'</td></tr>';
  $h.='</tbody></table></div>';
  }else $h.='<p>Nenhum serviço vinculado à composição nesta competência.</p>';
  $h.='<p>Acréscimo: '.$esc(\Fulcrum\Nucleo\Formato::moeda($composicao['acrescimo']??0)).' | Desconto: '.$esc(\Fulcrum\Nucleo\Formato::moeda($composicao['desconto']??0)).'</p><p>A composição não substitui o histórico de mensalidades e reajustes.</p></section>';
@@ -309,7 +309,7 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  }else $h.='<p>Cadastro de serviços indisponível neste ambiente.</p>';
  }
  if($abaContrato==='cobrancas'){
- if($cobrar&&$v['situacao']==='ATIVO'&&$v['modalidade_cobranca']==='RECORRENTE')$h.='<section class="painel"><h3>Gerar cobrança individual</h3>'.$form('cobrar',$id).'<label>Competência (dia 01)<input type="date" name="competencia" required></label><button>Gerar cobrança individual</button></form></section>';
+ if($cobrar&&$v['situacao']==='ATIVO'&&$v['modalidade_cobranca']==='RECORRENTE')$h.='<section class="painel"><h3>Gerar cobrança individual</h3>'.$form('cobrar',$id).'<label>Competência (dia 01)<input type="date" name="competencia" required></label><div class="ui-acoes ui-rodape-formulario"><button class="ui-acao ui-novo">Gerar cobrança individual</button></div></form></section>';
  if($editar&&$cobrar&&$v['situacao']==='ATIVO'&&$v['modalidade_cobranca']==='RECORRENTE'){
  $h.='<section class="painel"><h3>Gerar cobranças em lote</h3>';
  try{$baseParcela=\Fulcrum\Modulos\Comercial\Servicos\ParcelamentoContratual::baseExistente($db,$e,$id);}catch(DomainException $ex){$baseParcela=null;$h.='<p>'.$esc($ex->getMessage()).'</p>';}
@@ -405,12 +405,12 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  $h.='</tbody></table></div></section>';
  $podeEditar=$editar&&in_array($v['situacao'],['ATIVO','SUSPENSO'],true);
  if($podeEditar){
- if(($v['modalidade_cobranca']??'RECORRENTE')==='RECORRENTE')$h.='<section class="painel"><h3>Reajustar mensalidade</h3>'.$form('reajustar',$id).'<label>Competência (dia 01)<input type="date" name="competencia" required></label><label>Novo valor<input type="number" data-moeda-br name="valor" min="0.01" step="0.01" required></label><button>Registrar reajuste</button></form></section>';
+ if(($v['modalidade_cobranca']??'RECORRENTE')==='RECORRENTE')$h.='<section class="painel"><h3>Reajustar mensalidade</h3>'.$form('reajustar',$id).'<label>Competência (dia 01)<input type="date" name="competencia" required></label><label>Novo valor<input type="number" data-moeda-br name="valor" min="0.01" step="0.01" required></label><div class="ui-acoes ui-rodape-formulario"><button class="ui-acao ui-novo">Registrar reajuste</button></div></form></section>';
  elseif($cobrar)$h.='<section class="painel"><h3>Reajustar parcelas antecipadas</h3>'.$form('prever_reajuste_antecipado',$id)
  .'<label>Primeira competência (dia 01)<input type="date" name="competencia" required></label>'
  .'<label>Reajuste (%)<input name="taxa" type="number" min="0.01" max="100" step="0.01" required></label>'
  .'<label>Motivo<textarea name="motivo" maxlength="250" required></textarea></label>'
- .'<p>O reajuste inclui parcelas a vencer, em aberto e sem histórico de baixa.</p><button>Conferir reajuste</button></form></section>';
+ .'<p>O reajuste inclui parcelas a vencer, em aberto e sem histórico de baixa.</p><div class="ui-acoes ui-rodape-formulario"><button class="ui-acao ui-novo">Conferir reajuste</button></div></form></section>';
  }
  $s=$db->prepare('SELECT anterior,nova,motivo,criado_em FROM contratos_situacoes WHERE empresa_id=? AND contrato_id=? ORDER BY id DESC LIMIT 50');$s->execute([$e,$id]);
  $h.='<section class="painel"><h3>Histórico de situações (até 50)</h3>';
@@ -421,7 +421,7 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  foreach($s->fetchAll(PDO::FETCH_ASSOC) as $x)$h.='<p>'.$esc($x['criado_em']).' — '.$esc($x['termino_anterior']).' → '.$esc($x['termino_novo']??'Indeterminado').' — '.$esc($x['motivo']).'</p>';
  $h.='</section>';
  if($editar&&($v['modalidade_cobranca']??'RECORRENTE')==='RECORRENTE'&&$v['termino']!==null&&in_array($v['situacao'],['ATIVO','SUSPENSO'],true)){
- $h.='<section class="painel"><h3>Renovar contrato</h3>'.$form('renovar',$id).'<input type="hidden" name="termino_esperado" value="'.$esc($v['termino']).'"><label>Novo término (vazio para prazo indeterminado)<input type="date" name="termino_novo"></label><label>Motivo<textarea name="motivo" maxlength="250" required></textarea></label>'.$anexo.'<p>A renovação não reativa contratos suspensos nem altera cobranças emitidas.</p><label><input type="checkbox" name="confirmar" value="1" required> Confirmo a nova vigência.</label><button>Renovar</button></form></section>';
+ $h.='<section class="painel"><h3>Renovar contrato</h3>'.$form('renovar',$id).'<input type="hidden" name="termino_esperado" value="'.$esc($v['termino']).'"><label>Novo término (vazio para prazo indeterminado)<input type="date" name="termino_novo"></label><label>Motivo<textarea name="motivo" maxlength="250" required></textarea></label>'.$anexo.'<p>A renovação não reativa contratos suspensos nem altera cobranças emitidas.</p><label><input type="checkbox" name="confirmar" value="1" required> Confirmo a nova vigência.</label><div class="ui-acoes ui-rodape-formulario"><button class="ui-acao ui-novo">Renovar</button></div></form></section>';
  }
  if($editar&&$cobrar&&$v['modalidade_cobranca']==='ANTECIPADA'&&$v['situacao']==='ATIVO'&&$v['termino']!==null){
  $q=$db->prepare('SELECT id,nome FROM vendas_formas_pagamento WHERE empresa_id=? AND ativo=1 ORDER BY nome');
@@ -438,7 +438,7 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  foreach($q->fetchAll(PDO::FETCH_ASSOC) as $f)$h.='<option value="'.(int)$f['id'].'">'.$esc($f['nome']).'</option>';
  $h.='</select></label></div><p>As novas competências começam no mês seguinte ao término anterior. As parcelas já emitidas são preservadas.</p>';
  $h.='<label>Motivo<textarea name="motivo" maxlength="250" required></textarea></label>'.$anexo;
- $h.='<label><input type="checkbox" name="confirmar" value="1" required> Confirmo a renovação e a geração das novas parcelas.</label><button>Renovar e gerar parcelas</button></form></section>';
+ $h.='<label><input type="checkbox" name="confirmar" value="1" required> Confirmo a renovação e a geração das novas parcelas.</label><div class="ui-acoes ui-rodape-formulario"><button class="ui-acao ui-novo">Renovar e gerar parcelas</button></div></form></section>';
  }
  }
  $h.='</section>';
@@ -515,7 +515,7 @@ $r->adicionar('POST','/comercial/contratos',static function():void{
  foreach(['csrf'=>ProtecaoCsrf::token(),'empresa'=>$e,'id'=>$id,'acao'=>'revisar_servicos','modo_revisao'=>$modo,'competencia'=>$competencia,'assinatura_revisao'=>$serv::assinatura($e,$id,$u,$competencia,$previa['anterior'],$previa['nova'],$dados['motivo']??null,$previa['cobrancas'])] as $k=>$val)$h.='<input type="hidden" name="'.$k.'" value="'.$esc($val).'">';
  foreach(['motivo','acrescimo_global','desconto_global','acrescimo_percentual','desconto_percentual'] as $k)if(is_string($dados[$k]??null))$h.='<input type="hidden" name="'.$k.'" value="'.$esc($dados[$k]).'">';
  foreach($dados['itens'] as $i=>$item)foreach(['servico_id','quantidade','preco','desconto'] as $k)$h.='<input type="hidden" name="linhas_servicos['.$i.']['.$k.']" value="'.$esc($item[$k]??'').'">';
- $h.='<label><input type="checkbox" name="confirmar" value="1" required> Confirmo a revisão.</label><button class="ui-acao ui-novo">Salvar revisão</button></form>';
+ $h.='<label><input type="checkbox" name="confirmar" value="1" required> Confirmo a revisão.</label><div class="ui-acoes ui-rodape-formulario"><button class="ui-acao ui-novo">Salvar revisão</button></div></form>';
  }
  $h.='<a class="ui-acao" href="/comercial/contratos?empresa='.$e.'&amp;contrato='.$id.'&amp;aba=servicos'.$contextoUrl.'">Voltar</a></section>';
  pagina('Prévia da revisão dos serviços',$h);return;
@@ -625,7 +625,7 @@ $r->adicionar('POST','/comercial/contratos',static function():void{
  foreach($r['linhas'] as $l)$h.='<tr><td>'.(int)$l['numero'].'</td><td>'.$esc(\Fulcrum\Nucleo\Formato::competencia($l['competencia'])).'</td><td>'.$esc(\Fulcrum\Nucleo\Formato::data($l['vencimento'])).'</td><td>'.$esc(\Fulcrum\Nucleo\Formato::moeda($l['antes'])).'</td><td>'.$esc(\Fulcrum\Nucleo\Formato::moeda($l['depois'])).'</td></tr>';
  $h.='</tbody></table></div><form method="post" action="/comercial/contratos">'.$contextoCampos;
  foreach(['csrf'=>ProtecaoCsrf::token(),'empresa'=>$e,'id'=>$id,'acao'=>'aplicar_reajuste_antecipado','competencia'=>$competencia,'taxa'=>$r['taxa'],'motivo'=>$r['motivo'],'chave'=>$r['chave']] as $k=>$valor)$h.='<input type="hidden" name="'.$k.'" value="'.$esc($valor).'">';
- $h.='<label><input type="checkbox" name="confirmar" value="1" required> Confirmo os valores apresentados.</label><button>Aplicar reajuste</button></form>';
+ $h.='<label><input type="checkbox" name="confirmar" value="1" required> Confirmo os valores apresentados.</label><div class="ui-acoes ui-rodape-formulario"><button class="ui-acao ui-novo">Aplicar reajuste</button></div></form>';
  pagina('Prévia do reajuste',$h.$voltar);return;
  }
  }
