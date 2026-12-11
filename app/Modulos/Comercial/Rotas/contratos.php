@@ -284,7 +284,7 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  $linhas=$baseEdicao['itens'];
  if(count($linhas)>100)$h.='<p>Composição excede o limite de edição desta interface.</p>';
  elseif($catalogo){
- $h.='<section class="painel"><h3>Revisar serviços</h3>'.$form('revisar_servicos',$id).'<input type="hidden" name="modo_revisao" value="'.($inicial?'inicial':'futura').'">';
+ $h.='<section class="painel"><h3>Revisar serviços</h3>'.$form('prever_revisao_servicos',$id).'<input type="hidden" name="modo_revisao" value="'.($inicial?'inicial':'futura').'">';
  if(!$inicial){$minimo=max($competencia,(new DateTimeImmutable($ultima))->modify('+1 month')->format('Y-m-01'));$h.='<label>Competência de início (dia 01)<input type="date" name="competencia" min="'.$esc($minimo).'" value="'.$esc($minimo).'" required></label>';}
  $h.='<p>Selecione “Não utilizar” para excluir um serviço. Cobranças emitidas não serão alteradas.</p><div class="tabela-rolagem"><table><thead><tr><th>Serviço</th><th>Quantidade</th><th>Preço unitário</th><th>Desconto</th></tr></thead><tbody>';
  for($n=0;$n<min(100,max(10,count($linhas)+5));$n++){
@@ -299,7 +299,7 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  $taxa=$baseEdicao[$tipo.'_percentual']??null;
  $h.='<label>'.$rotulo.' global (R$)<input type="number" min="0" step="0.01" name="'.$tipo.'_global" value="'.$esc($taxa===null?($baseEdicao[$tipo]??0):0).'"></label><label>'.$rotulo.' percentual (%)<input type="number" min="0" max="100" step="0.01" name="'.$tipo.'_percentual" value="'.$esc($taxa??'').'"></label>';
  }
- $h.='</div><label>Motivo<textarea name="motivo" maxlength="250"></textarea></label><label><input type="checkbox" name="confirmar" value="1" required> Confirmo a revisão da composição.</label><div class="ui-acoes ui-rodape-formulario"><button class="ui-acao ui-novo">Salvar revisão</button></div></form></section>';
+ $h.='</div><label>Motivo<textarea name="motivo" maxlength="250"></textarea></label><div class="ui-acoes ui-rodape-formulario"><button class="ui-acao ui-novo">Simular revisão</button></div></form></section>';
  }
  }
  }else $h.='<p>Cadastro de serviços indisponível neste ambiente.</p>';
@@ -481,8 +481,8 @@ $r->adicionar('POST','/comercial/contratos',static function():void{
  }
  Contratos::salvar($c,$u,$o,$e,$dados,$id?:null,\Fulcrum\Modulos\Comercial\Servicos\Documentos::opcional($_FILES['arquivo']??[],$_POST));
  }
- elseif($acao==='revisar_servicos'&&$id){
- if(\Fulcrum\Nucleo\Ambiente::obter('ESTOQUE_HABILITADO','false')!=='true'||($_POST['confirmar']??'')!=='1')throw new DomainException('Confirme a revisão dos serviços.');
+ elseif(in_array($acao,['revisar_servicos','prever_revisao_servicos'],true)&&$id){
+ if(\Fulcrum\Nucleo\Ambiente::obter('ESTOQUE_HABILITADO','false')!=='true'||($acao==='revisar_servicos'&&($_POST['confirmar']??'')!=='1'))throw new DomainException('Confirme a revisão dos serviços.');
  $linhas=$_POST['linhas_servicos']??null;
  if(!is_array($linhas)||count($linhas)>100)throw new DomainException('Composição inválida.');
  $dados=$_POST;$dados['itens']=[];
@@ -495,6 +495,27 @@ $r->adicionar('POST','/comercial/contratos',static function():void{
  }
  $modo=$_POST['modo_revisao']??null;
  $serv=\Fulcrum\Modulos\Comercial\Servicos\RevisaoComposicao::class;
+ if($acao==='prever_revisao_servicos'){
+ if(!in_array($modo,['inicial','futura'],true))throw new DomainException('Modo inválido.');
+ $db=Contratos::contexto($c,$u,$o,$e,'comercial.editar');
+ $q=$db->prepare('SELECT primeira_competencia FROM contratos WHERE empresa_id=? AND id=?');$q->execute([$e,$id]);
+ $competencia=$modo==='inicial'?$q->fetchColumn():($_POST['competencia']??null);
+ if(!is_string($competencia))throw new DomainException('Competência inválida.');
+ $previa=$serv::prever($c,$u,$o,$e,$id,$competencia,$dados);
+ $esc=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
+ $h='<section class="painel"><h3>Resumo da revisão</h3><p>Competência: '.$esc(\Fulcrum\Nucleo\Formato::competencia($competencia)).'</p><p>Valor anterior: '.$esc(\Fulcrum\Nucleo\Formato::moeda($previa['anterior'])).' | Novo valor: '.$esc(\Fulcrum\Nucleo\Formato::moeda($previa['nova']['total'])).'</p><table><thead><tr><th>Competência</th><th>Valor atual</th><th>Situação</th></tr></thead><tbody>';
+ foreach($previa['cobrancas'] as $linha)$h.='<tr><td>'.$esc(\Fulcrum\Nucleo\Formato::competencia($linha['competencia'])).'</td><td>'.$esc(\Fulcrum\Nucleo\Formato::moeda($linha['anterior'])).'</td><td>'.($linha['elegivel']?'Potencialmente elegível':'Protegida').'</td></tr>';
+ $h.='</tbody></table><p>Nenhuma cobrança emitida será modificada nesta versão.</p>';
+ if(!$previa['cobrancas']){
+ $h.='<form method="post" action="/comercial/contratos">'.$contextoCampos;
+ foreach(['csrf'=>ProtecaoCsrf::token(),'empresa'=>$e,'id'=>$id,'acao'=>'revisar_servicos','modo_revisao'=>$modo,'competencia'=>$competencia] as $k=>$val)$h.='<input type="hidden" name="'.$k.'" value="'.$esc($val).'">';
+ foreach(['motivo','acrescimo_global','desconto_global','acrescimo_percentual','desconto_percentual'] as $k)if(is_string($dados[$k]??null))$h.='<input type="hidden" name="'.$k.'" value="'.$esc($dados[$k]).'">';
+ foreach($dados['itens'] as $i=>$item)foreach(['servico_id','quantidade','preco','desconto'] as $k)$h.='<input type="hidden" name="linhas_servicos['.$i.']['.$k.']" value="'.$esc($item[$k]??'').'">';
+ $h.='<label><input type="checkbox" name="confirmar" value="1" required> Confirmo a revisão.</label><button class="ui-acao ui-novo">Salvar revisão</button></form>';
+ }
+ $h.='<a class="ui-acao" href="/comercial/contratos?empresa='.$e.'&amp;contrato='.$id.'&amp;aba=servicos'.$contextoUrl.'">Voltar</a></section>';
+ pagina('Prévia da revisão dos serviços',$h);return;
+ }
  if($modo==='inicial')$serv::salvarInicial($c,$u,$o,$e,$id,$dados);
  elseif($modo==='futura'&&is_string($_POST['competencia']??null))$serv::salvarFutura($c,$u,$o,$e,$id,$_POST['competencia'],$dados);
  else throw new DomainException('Modo de revisão inválido.');
