@@ -459,6 +459,18 @@ $s=$db->prepare('SELECT anterior,nova FROM contratos_revisoes_composicao WHERE e
 conferir(json_decode($historico['anterior'],true)['total']==='200.00'&&json_decode($historico['nova'],true)['total']==='295.00','Historico preserva composicoes');
 $nega(fn()=>$rev::salvarInicial($central,1,1,1,$idContrato,$dadosRevisao));
 conferir($rev::vigente($db,1,$idContrato,'2099-01-01')['total']==='295.00','Composicao vigente');
+$dadosFuturos=['itens'=>[['servico_id'=>$idServico,'quantidade'=>'4','preco'=>'100','desconto'=>'5']],'motivo'=>'Revisao futura CI'];
+$previaFutura=$rev::prever($central,1,1,1,$idContrato,'2099-02-01',$dadosFuturos);
+conferir($previaFutura['anterior']==='295.00'&&$previaFutura['nova']['total']==='395.00','Previa futura');
+$dadosFuturos['assinatura_revisao']=$rev::assinatura(1,$idContrato,1,'2099-02-01',$previaFutura['anterior'],$previaFutura['nova'],$dadosFuturos['motivo'],$previaFutura['cobrancas']);
+$rev::salvarFutura($central,1,1,1,$idContrato,'2099-02-01',$dadosFuturos);
+conferir($rev::vigente($db,1,$idContrato,'2099-01-01')['total']==='295.00','Competencia anterior preservada');
+conferir($rev::vigente($db,1,$idContrato,'2099-02-01')['total']==='395.00','Competencia futura vigente');
+$nega(fn()=>$rev::salvarFutura($central,1,1,1,$idContrato,'2099-02-01',$dadosFuturos));
+$nega(fn()=>Cobrancas::lote($central,1,1,1,[]));
+$nega(fn()=>Cobrancas::lote($central,1,1,1,['invalido']));
+$nega(fn()=>Cobrancas::lote($central,1,1,1,[999999999]));
+echo "Integracao revisao futura e rejeicao de lotes invalidos OK\n";
 $db->prepare('DELETE FROM contratos_revisoes_composicao WHERE empresa_id=1 AND contrato_id=?')->execute([$idContrato]);
 echo "Integracao revisao inicial da composicao OK\n";
 foreach(['contratos_itens','contratos_valores','contratos'] as $t){$s=$db->prepare('DELETE FROM '.$t.' WHERE empresa_id=1 AND '.($t==='contratos'?'id':'contrato_id').'=?');$s->execute([$idContrato]);}
