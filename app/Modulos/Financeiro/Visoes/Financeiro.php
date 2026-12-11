@@ -20,6 +20,7 @@ final class Financeiro {
         $contexto=['natureza'=>$natureza,'anexos'=>$anexos,'empresa'=>$empresa??'todas','periodo'=>$periodo,'inicio'=>$inicio,'fim'=>$fim];
         $urlPeriodo='/financeiro?'.self::e(http_build_query($contexto));
         $seletor='<form method="get" action="/financeiro" class="financeiro-periodo" data-periodo-financeiro><input type="hidden" name="natureza" value="'.$natureza.'"><input type="hidden" name="anexos" value="'.self::e($anexos).'"><input type="hidden" name="empresa" value="'.self::e($empresa??'todas').'"><label class="periodo-opcao"><select aria-label="Período" name="periodo">';
+        if($periodo==='mes')$seletor.='<option value="mes" selected disabled>Mês selecionado</option>';
         foreach(['hoje'=>'Hoje','semana'=>'Esta semana','anterior'=>'Mês passado','atual'=>'Este mês','proximo'=>'Próximo mês','todos'=>'Todo o período','personalizado'=>'Escolher período'] as $k=>$l)$seletor.='<option value="'.$k.'"'.($periodo===$k?' selected':'').'>'.$l.'</option>';
         $seletor.='</select></label><span class="periodo-personalizado"><label>De<input type="date" name="inicio" value="'.self::e($inicio??'').'"></label><label>Até<input type="date" name="fim" value="'.self::e($fim??'').'"></label><button class="ui-acao">Consultar</button></span></form>';
         $referencia=new \DateTimeImmutable($inicio??date('Y-m-01'));
@@ -27,7 +28,7 @@ final class Financeiro {
         $navegacao='';
         foreach([-1=>'‹',1=>'›'] as $passo=>$rotulo){
             $alvo=$mes->modify(($passo<0?'-1':'+1').' month');
-            $parametros=array_replace($contexto,['periodo'=>'personalizado','inicio'=>$alvo->format('Y-m-01'),'fim'=>$alvo->format('Y-m-t')]);
+            $parametros=array_replace($contexto,['periodo'=>'mes','inicio'=>$alvo->format('Y-m-01'),'fim'=>$alvo->format('Y-m-t')]);
             $navegacao.='<a class="ui-acao" aria-label="'.($passo<0?'Mês anterior':'Próximo mês').'" href="/financeiro?'.self::e(http_build_query($parametros)).'">'.self::e($rotulo).'</a>';
         }
         $rotuloPeriodo=$inicio!==null&&$fim!==null?\Fulcrum\Nucleo\Formato::data($inicio).' a '.\Fulcrum\Nucleo\Formato::data($fim):'Todo o período';
@@ -70,7 +71,7 @@ final class Financeiro {
         }
         if(!$parcelas){
             $rotulo=$natureza==='RECEITA'?'a receber':'a pagar';
-            $h.='<div class="painel estado-vazio"><strong>'.($pagina===1?'Nenhuma conta '.$rotulo.' no período selecionado':'Nenhum registro nesta página').'</strong><p>'.($pagina===1?($editaveis?'Utilize a opção Novo título para cadastrar uma conta.':'Não há registros para as empresas selecionadas.'):'Retorne à página anterior.').'</p></div>';
+            $h.='<div class="painel estado-vazio"><strong>'.($pagina===1?'Nenhuma conta '.$rotulo.' no período selecionado':'Nenhum registro nesta página').'</strong><p>'.($pagina===1?($editaveis?'Utilize a opção Novo lançamento para cadastrar uma conta.':'Não há registros para as empresas selecionadas.'):'Retorne à página anterior.').'</p></div>';
             return $h.($pagina>1?'<p><a href="'.$urlPeriodo.'&amp;pagina='.($pagina-1).'">Anterior</a></p>':''). $resumo.'</div>';
         }
         $h.='<p class="ui-listagem-info">Até 50 parcelas por página, ordenadas por vencimento.</p><div class="tabela-rolagem ui-listagem"><table><thead><tr><th>Vencimento</th><th>Descrição</th><th>Pessoa</th><th>Empresa</th><th>Parcela</th><th>Valor (R$)</th><th>Saldo (R$)</th><th>Situação</th><th>Ações</th></tr></thead><tbody>';
