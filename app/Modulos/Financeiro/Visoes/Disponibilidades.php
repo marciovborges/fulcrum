@@ -10,7 +10,7 @@ final class Disponibilidades {
   $h='<div class="ui-cadastro"><p><a href="/financeiro">Voltar ao financeiro</a></p><div class="ui-acoes"><button type="button" class="ui-acao" data-ui-painel aria-controls="disp-filtro" aria-expanded="false">Filtrar</button><a class="ui-acao" href="/financeiro/disponibilidades">Limpar filtros</a></div><section id="disp-filtro" class="ui-painel ui-filtros" data-ui-aberto="'.($data!==date('Y-m-d')?'true':'false').'"><form method="get"><label>Data de referência<input type="date" name="data" value="'.self::e($data).'" required></label><button>Consultar</button></form></section>';
   $nomes=array_column($emp,'nome','id');$edit=array_map('intval',array_column($ed,'id'));$faltam=0;$total=0;
   foreach($ls as $l){if($l['saldo']===null){$faltam++;continue;}$v=(string)$l['saldo'];$neg=str_starts_with($v,'-');$total+=($neg?-1:1)*\Fulcrum\Modulos\Financeiro\Servicos\Titulos::centavos(ltrim($v,'-'));}
-  $h.='<p>'.($faltam?'Subtotal conhecido ('.$faltam.' contas sem saldo disponível): ':'Saldo consolidado: ').'R$ '.($total<0?'-':'').self::e(\Fulcrum\Modulos\Financeiro\Servicos\Titulos::decimal(abs($total))).'</p>';
+  $h.='<p>'.($faltam?'Subtotal conhecido ('.$faltam.' contas sem saldo disponível): ':'Saldo consolidado: ').self::e(\Fulcrum\Nucleo\Formato::moeda(($total<0?'-':'').\Fulcrum\Modulos\Financeiro\Servicos\Titulos::decimal(abs($total)))).'</p>';
   $h.='<div class="tabela-rolagem ui-listagem"><table><thead><tr><th>Empresa</th><th>Conta financeira</th><th>Saldo (R$)</th><th>Situação</th><th>Ações</th></tr></thead><tbody>';$aberturas='';
   foreach($ls as $l){
    $id=(int)$l['empresa_id'];$janela='disp-abertura-'.$id.'-'.(int)$l['id'];
