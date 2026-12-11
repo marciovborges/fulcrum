@@ -3,7 +3,7 @@ declare(strict_types=1);
 namespace Fulcrum\Modulos\Financeiro\Visoes;
 final class Painel {
  private static function e($v):string{return htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');}
- private static function moeda($v):string{return 'R$ '.number_format((float)$v,2,',','.');}
+ private static function moeda($v):string{return \Fulcrum\Nucleo\Formato::moeda($v);}
  public static function renderizar(array $d):string {
   if(!$d)return '<p>Selecione uma empresa com permissão de consulta financeira.</p>';
   $saldo=0;$faltam=0;foreach($d['saldos'] as $s){if($s['saldo']===null)$faltam++;else $saldo+=(float)$s['saldo'];}
