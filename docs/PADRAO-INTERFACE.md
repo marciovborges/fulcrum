@@ -39,3 +39,6 @@ Favicon institucional em public/assets/favicon.svg: representação geométrica 
 
 ### Tipografia do menu lateral
 Itens principais e Sair: 12 px; subitens, usuário e contexto empresarial: 11 px. Peso 400, inclusive seleção ativa. Marca preservada. Manter dimensões, ícones e navegação existentes.
+
+### Indicadores operacionais
+Cartões responsivos com altura automática, preenchimento de 12 px, título de seção 16 px, título de cartão 14 px sem sublinhado permanente, descrições 12 px à esquerda e valores 14 px peso 500 à direita. Preservar links, foco acessível, cálculos e permissões. Notas explicativas de 11 px. Usar classes indicadores-operacionais e indicador-operacional.
