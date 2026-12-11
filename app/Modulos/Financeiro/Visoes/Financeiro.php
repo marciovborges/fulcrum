@@ -16,7 +16,7 @@ final class Financeiro {
         return $h.'</select></label><label>Descrição do anexo<input name="anexo_descricao" maxlength="180"></label><label>Arquivo PDF/JPEG/PNG até 10 MiB<input type="file" name="arquivo" accept=".pdf,.jpg,.jpeg,.png"></label><p>Se selecionar arquivo, informe a descrição. Outros documentos podem ser incluídos após salvar.</p></fieldset>';
     }
     private static function periodicidade():string{return '<label>Periodicidade<select name="modo"><option value="mensal">Mensal</option><option value="semanal">Semanal</option><option value="quinzenal">Quinzenal (15 dias)</option><option value="intervalo">Intervalo personalizado</option><option value="prazos">Prazos negociados</option><option value="datas">Datas e valores individuais</option></select></label><label>Intervalo personalizado (dias)<input name="intervalo" type="number" min="1" max="365" value="30"></label><label>Prazos em dias a partir da data-base (ex.: 30/60/90)<input name="prazos"></label><label>Parcelas individuais (uma por linha: AAAA-MM-DD;valor)<textarea name="parcelas_personalizadas" rows="5" placeholder="2026-12-10;500,00"></textarea></label><div class="previa-parcelas"></div><button type="button" class="gerar-previa">Gerar prévia editável</button>'; }
-    public static function renderizar(\PDO $db,array $empresas,array $editaveis,array $parcelas,string $natureza,int $pagina=1,bool $mais=false,string $anexos='todos',?int $empresa=null,string $periodo='atual',?string $inicio=null,?string $fim=null):string{
+    public static function renderizar(\PDO $db,array $empresas,array $editaveis,array $parcelas,string $natureza,int $pagina=1,bool $mais=false,string $anexos='todos',?int $empresa=null,string $periodo='atual',?string $inicio=null,?string $fim=null,array $indicadores=[]):string{
         $contexto=['natureza'=>$natureza,'anexos'=>$anexos,'empresa'=>$empresa??'todas','periodo'=>$periodo,'inicio'=>$inicio,'fim'=>$fim];
         $urlPeriodo='/financeiro?'.self::e(http_build_query($contexto));
         $seletor='<form method="get" action="/financeiro" class="ui-acoes"><input type="hidden" name="natureza" value="'.$natureza.'"><input type="hidden" name="anexos" value="'.self::e($anexos).'"><input type="hidden" name="empresa" value="'.self::e($empresa??'todas').'"><label>Período<select name="periodo">';
@@ -53,7 +53,13 @@ final class Financeiro {
             self::select('pessoa_id','Pessoa',$listas['pessoas']).self::select('categoria_id','Categoria',$listas['categorias_financeiras']).self::select('centro_custo_id','Centro de custo',$listas['centros_custo'],true).
             '<label>Descrição<input name="descricao" maxlength="250" required></label><label>Documento<input name="documento" maxlength="100"></label><label>Observações<textarea name="observacoes" maxlength="2000" rows="4"></textarea></label><label>Emissão<input type="date" name="data_emissao" required></label><label>Competência<input type="date" name="data_competencia" required></label><label>Valor total (R$)<input name="valor" type="number" data-moeda-br min="0.01" step="0.01" required></label><label>Número de parcelas<input name="quantidade" type="number" min="1" max="360" value="1" required></label><label>Primeiro vencimento / data-base<input type="date" name="vencimento" required></label>'.self::periodicidade().self::anexo().'<button>Salvar título</button></form></section></dialog>';
         }
-        $h='<div class="ui-cadastro"><div class="ui-acoes">'.$botoes.$filtros.'</div>'.$seletor.$h;
+        $resumo='';
+        if($indicadores){
+            $resumo='<section class="painel"><h3>Resumo do período</h3><div class="contrato-grade">';
+            foreach(['total'=>'Total não cancelado','liquidado'=>'Principal liquidado','aberto'=>'Saldo em aberto','vencido'=>'Saldo vencido','cancelado'=>'Cancelado'] as $chave=>$rotulo)$resumo.='<div><strong>'.self::e($rotulo).'</strong><p>'.self::e(\Fulcrum\Nucleo\Formato::moeda($indicadores[$chave]??0)).'</p></div>';
+            $resumo.='</div></section>';
+        }
+        $h='<div class="ui-cadastro"><div class="ui-acoes">'.$botoes.$filtros.'</div>'.$seletor.$resumo.$h;
         $baixas=[];$pids=[];
         foreach($parcelas as $p)if(in_array((int)$p['empresa_id'],$ids,true)&&!$p['cancelado'])$pids[]=(int)$p['id'];
         if($pids&&$ids){
