@@ -303,7 +303,24 @@ $r->adicionar('POST','/financeiro',static function():void{
             if(!$p||$p<1||($a==='estorno'&&(!$b||$b<1)))throw new DomainException('Registro inválido.');
             \Fulcrum\Modulos\Financeiro\Servicos\Baixas::registrar($c,$u,$o,$e,$p,$_POST,$b,\Fulcrum\Modulos\Financeiro\Servicos\Documentos::opcional($_FILES['arquivo']??[],$_POST));
         }else throw new DomainException('Operação inválida.');
-        ir('/financeiro?natureza='.$n);
+        $retorno=['natureza'=>$n];
+        $consulta=$_POST['retorno_consulta']??'';
+        if(is_string($consulta)&&strlen($consulta)<=1000){
+            parse_str($consulta,$filtrosRetorno);
+            $anexosRetorno=$filtrosRetorno['anexos']??'todos';
+            if(in_array($anexosRetorno,['todos','com','sem'],true))$retorno['anexos']=$anexosRetorno;
+            $empresaRetorno=filter_var($filtrosRetorno['empresa']??null,FILTER_VALIDATE_INT);
+            if(in_array($empresaRetorno,array_map('intval',array_column($emp,'id')),true))$retorno['empresa']=$empresaRetorno;
+            $periodoRetorno=$filtrosRetorno['periodo']??'atual';
+            $inicioRetorno=$filtrosRetorno['inicio']??null;$fimRetorno=$filtrosRetorno['fim']??null;
+            if(is_string($periodoRetorno)&&($inicioRetorno===null||is_string($inicioRetorno))&&($fimRetorno===null||is_string($fimRetorno))){
+                try{
+                    [$ini,$fim]=\Fulcrum\Modulos\Financeiro\Servicos\PeriodoConsulta::resolver($periodoRetorno,$inicioRetorno,$fimRetorno);
+                    $retorno+=['periodo'=>$periodoRetorno,'inicio'=>$ini,'fim'=>$fim];
+                }catch(DomainException $ignorada){}
+            }
+        }
+        ir('/financeiro?'.http_build_query($retorno));
     }catch(DomainException $e){http_response_code(400);pagina('Operação recusada','<p>'.htmlspecialchars($e->getMessage(),ENT_QUOTES,'UTF-8').'</p><a href="/financeiro">Voltar</a>');}
     catch(Throwable $e){error_log('[Fulcrum] Falha ao gravar operação financeira');http_response_code(409);pagina('Operação não concluída','<a href="/financeiro">Voltar</a>');}
 });
