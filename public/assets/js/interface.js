@@ -533,3 +533,23 @@ document.querySelectorAll('input[type="number"][data-moeda-br]').forEach(origina
  original.addEventListener('invalid',e=>{e.preventDefault();visual.setCustomValidity(original.validationMessage);visual.focus();});
  original.form?.addEventListener('reset',()=>setTimeout(()=>{visual.value=formatar(original.value);sincronizar();},0));
 });
+
+
+// Seleção coletiva de cobranças: total em centavos, sem alterar o valor do servidor.
+document.querySelectorAll('[data-lote-cobrancas]').forEach(painel=>{
+ const todos=painel.querySelector('[data-lote-todos]');
+ const itens=[...painel.querySelectorAll('[data-lote-centavos]')];
+ const atualizar=()=>{
+  const marcados=itens.filter(i=>i.checked);
+  const total=marcados.reduce((s,i)=>s+BigInt(i.dataset.loteCentavos),0n);
+  const reais=(total/100n).toLocaleString('pt-BR');
+  painel.querySelector('[data-lote-total]').textContent='R$ '+reais+','+(total%100n).toString().padStart(2,'0');
+  painel.querySelector('[data-lote-quantidade]').textContent=marcados.length;
+  todos.checked=itens.length>0&&marcados.length===itens.length;
+  todos.indeterminate=marcados.length>0&&marcados.length<itens.length;
+  todos.disabled=itens.length===0;
+ };
+ todos.addEventListener('change',()=>{itens.forEach(i=>i.checked=todos.checked);atualizar();});
+ itens.forEach(i=>i.addEventListener('change',atualizar));
+ atualizar();
+});
