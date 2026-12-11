@@ -508,7 +508,7 @@ $r->adicionar('POST','/comercial/contratos',static function():void{
  $h.='</tbody></table><p>Nenhuma cobrança emitida será modificada nesta versão.</p>';
  if(!$previa['cobrancas']){
  $h.='<form method="post" action="/comercial/contratos">'.$contextoCampos;
- foreach(['csrf'=>ProtecaoCsrf::token(),'empresa'=>$e,'id'=>$id,'acao'=>'revisar_servicos','modo_revisao'=>$modo,'competencia'=>$competencia] as $k=>$val)$h.='<input type="hidden" name="'.$k.'" value="'.$esc($val).'">';
+ foreach(['csrf'=>ProtecaoCsrf::token(),'empresa'=>$e,'id'=>$id,'acao'=>'revisar_servicos','modo_revisao'=>$modo,'competencia'=>$competencia,'assinatura_revisao'=>$serv::assinatura($e,$id,$u,$competencia,$previa['anterior'],$previa['nova'],$dados['motivo']??null)] as $k=>$val)$h.='<input type="hidden" name="'.$k.'" value="'.$esc($val).'">';
  foreach(['motivo','acrescimo_global','desconto_global','acrescimo_percentual','desconto_percentual'] as $k)if(is_string($dados[$k]??null))$h.='<input type="hidden" name="'.$k.'" value="'.$esc($dados[$k]).'">';
  foreach($dados['itens'] as $i=>$item)foreach(['servico_id','quantidade','preco','desconto'] as $k)$h.='<input type="hidden" name="linhas_servicos['.$i.']['.$k.']" value="'.$esc($item[$k]??'').'">';
  $h.='<label><input type="checkbox" name="confirmar" value="1" required> Confirmo a revisão.</label><button class="ui-acao ui-novo">Salvar revisão</button></form>';
