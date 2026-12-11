@@ -97,8 +97,8 @@ $r->adicionar('GET','/vendas',static function():void{
  $pdv=$aberta&&$dados['venda']['origem']==='PDV';
  if($pdv)$h.='<div class="pdv-area"><section class="pdv-carrinho">';
  $h.='<p><a href="/vendas?secao='.$esc($secao==='pdv'?'consulta':$secao).'">Voltar à listagem</a></p><h3>Venda '.$v.' — '.$esc($dados['venda']['situacao']).'</h3><table><thead><tr><th>Item</th><th>Quantidade</th><th>Total</th><th>Ação</th></tr></thead><tbody>';
- foreach($dados['itens'] as $i)$h.='<tr><td>'.$esc($i['descricao']).'</td><td>'.$esc($i['quantidade']).'</td><td>'.$esc($i['total']).'</td><td>'.($aberta?$form('excluir').'<input type="hidden" name="item" value="'.(int)$i['id'].'"><button>Excluir</button></form>'.$form('alterar').'<input type="hidden" name="item" value="'.(int)$i['id'].'"><label>Quantidade<input name="quantidade" type="number" min="0.0001" step="0.0001" value="'.$esc($i['quantidade']).'" required></label>'.($descontar?'<label>Desconto<input name="desconto" type="number" min="0" step="0.01" value="'.$esc($i['desconto']).'" required></label>':'<input type="hidden" name="desconto" value="'.$esc($i['desconto']).'">').'<button>Atualizar</button></form>':'').'</td></tr>';
- $h.='</tbody></table><p class="pdv-total">Total: R$ '.$esc($dados['total']).'</p>';
+ foreach($dados['itens'] as $i)$h.='<tr><td>'.$esc($i['descricao']).'</td><td>'.$esc(\Fulcrum\Nucleo\Formato::numero($i['quantidade'],4)).'</td><td>'.$esc(\Fulcrum\Nucleo\Formato::moeda($i['total'])).'</td><td>'.($aberta?$form('excluir').'<input type="hidden" name="item" value="'.(int)$i['id'].'"><button>Excluir</button></form>'.$form('alterar').'<input type="hidden" name="item" value="'.(int)$i['id'].'"><label>Quantidade<input name="quantidade" type="number" min="0.0001" step="0.0001" value="'.$esc($i['quantidade']).'" required></label>'.($descontar?'<label>Desconto<input name="desconto" type="number" min="0" step="0.01" value="'.$esc($i['desconto']).'" required></label>':'<input type="hidden" name="desconto" value="'.$esc($i['desconto']).'">').'<button>Atualizar</button></form>':'').'</td></tr>';
+ $h.='</tbody></table><p class="pdv-total">Total: '.$esc(\Fulcrum\Nucleo\Formato::moeda($dados['total'])).'</p>';
  if($pdv)$h.='</section><section class="pdv-atendimento">';
  if($aberta){
  if($dados['venda']['origem']==='PDV'){
@@ -114,7 +114,7 @@ $r->adicionar('GET','/vendas',static function():void{
  $tipo=$_GET['tipo']??'PRODUTO';$termo=$_GET['busca']??'';if(!is_string($tipo)||!is_string($termo))throw new DomainException('Pesquisa inválida.');
  $h.='<form method="get"><input type="hidden" name="empresa" value="'.$e.'"><input type="hidden" name="venda" value="'.$v.'"><label>Tipo<select name="tipo"><option value="PRODUTO"'.($tipo==='PRODUTO'?' selected':'').'>Produto</option><option value="SERVICO"'.($tipo==='SERVICO'?' selected':'').'>Serviço</option></select></label><label>Pesquisa<input name="busca" maxlength="180" value="'.$esc($termo).'"></label><button>Pesquisar</button></form>';
  $h.=$form('incluir').'<input type="hidden" name="tipo" value="'.$esc($tipo).'"><label>Item<select name="item" required><option value="">Selecione</option>';
- foreach(Catalogo::pesquisar($c,$u,$o,$e,$tipo,$termo) as $i)$h.='<option value="'.(int)$i['id'].'">'.$esc($i['nome']).' — R$ '.$esc($i['preco']).'</option>';
+ foreach(Catalogo::pesquisar($c,$u,$o,$e,$tipo,$termo) as $i)$h.='<option value="'.(int)$i['id'].'">'.$esc($i['nome']).' — '.$esc(\Fulcrum\Nucleo\Formato::moeda($i['preco'])).'</option>';
  $h.='</select></label><label>Quantidade<input name="quantidade" type="number" min="0.0001" step="0.0001" value="1" required></label><button>Incluir</button></form>';
  if($pdv)$h.='</section><section class="pdv-pagamento">';
  if(\Fulcrum\Nucleo\Permissoes::empresa($c,$u,$o,$e,'financeiro.editar')&&\Fulcrum\Nucleo\Permissoes::empresa($c,$u,$o,$e,'estoque.movimentar')){
@@ -142,17 +142,17 @@ $r->adicionar('GET','/vendas',static function():void{
  if($dados['venda']['situacao']==='FINALIZADA'){
  $nomeEmpresa='';foreach($emp as $x)if((int)$x['id']===$e)$nomeEmpresa=$x['nome'];
  $h.='<section id="comprovante-venda" class="comprovante-venda"><h2>'.$esc($nomeEmpresa).'</h2><h3>Comprovante comercial não fiscal</h3><p>Venda #'.$v.'</p><table><thead><tr><th>Item</th><th>Qtd.</th><th>Unitário</th><th>Desconto</th><th>Total</th></tr></thead><tbody>';
- foreach($dados['itens'] as $i)$h.='<tr><td>'.$esc($i['descricao']).'</td><td>'.$esc($i['quantidade']).'</td><td>'.$esc($i['preco_unitario']).'</td><td>'.$esc($i['desconto']).'</td><td>'.$esc($i['total']).'</td></tr>';
- $h.='</tbody></table><p><strong>Total: R$ '.$esc($dados['total']).'</strong></p>';
+ foreach($dados['itens'] as $i)$h.='<tr><td>'.$esc($i['descricao']).'</td><td>'.$esc(\Fulcrum\Nucleo\Formato::numero($i['quantidade'],4)).'</td><td>'.$esc(\Fulcrum\Nucleo\Formato::moeda($i['preco_unitario'])).'</td><td>'.$esc(\Fulcrum\Nucleo\Formato::moeda($i['desconto'])).'</td><td>'.$esc(\Fulcrum\Nucleo\Formato::moeda($i['total'])).'</td></tr>';
+ $h.='</tbody></table><p><strong>Total: '.$esc(\Fulcrum\Nucleo\Formato::moeda($dados['total'])).'</strong></p>';
  $q=$db->prepare('SELECT p.nome_forma,p.valor,p.valor_entregue,p.troco FROM vendas_pagamentos p WHERE p.empresa_id=? AND p.venda_id=? ORDER BY p.id');$q->execute([$e,$v]);
- foreach($q->fetchAll(PDO::FETCH_ASSOC) as $p)$h.='<p>'.$esc($p['nome_forma']).': R$ '.$esc($p['valor']).($p['valor_entregue']!==null?' | Entregue: R$ '.$esc($p['valor_entregue']).' | Troco: R$ '.$esc($p['troco']):'').'</p>';
+ foreach($q->fetchAll(PDO::FETCH_ASSOC) as $p)$h.='<p>'.$esc($p['nome_forma']).': '.$esc(\Fulcrum\Nucleo\Formato::moeda($p['valor'])).($p['valor_entregue']!==null?' | Entregue: '.$esc(\Fulcrum\Nucleo\Formato::moeda($p['valor_entregue'])).' | Troco: '.$esc(\Fulcrum\Nucleo\Formato::moeda($p['troco'])):'').'</p>';
  $h.='<p>Registro comercial. Não substitui documento fiscal nem comprova liquidação de parcelas.</p></section><label>Formato de impressão<select data-formato-comprovante><option value="A4">A4</option><option value="80">Térmica 80 mm</option><option value="58">Térmica 58 mm</option></select></label><button type="button" data-imprimir-venda>Imprimir comprovante</button>';
  }
  if(!$aberta){
  $s=$db->prepare('SELECT p.nome_forma,p.modalidade,p.valor,p.valor_entregue,p.troco,f.vencimento,p.baixa_id FROM vendas_pagamentos p JOIN parcelas_financeiras f ON f.empresa_id=p.empresa_id AND f.id=p.parcela_id WHERE p.empresa_id=? AND p.venda_id=? ORDER BY p.id');$s->execute([$e,$v]);$historico=$s->fetchAll(PDO::FETCH_ASSOC);
  if($historico){
  $h.='<h3>Pagamentos originais</h3><table><thead><tr><th>Forma</th><th>Valor</th><th>Entregue</th><th>Troco</th><th>Vencimento</th></tr></thead><tbody>';
- foreach($historico as $p)$h.='<tr><td>'.$esc($p['nome_forma']).'</td><td>'.$esc($p['valor']).'</td><td>'.$esc($p['valor_entregue']??'—').'</td><td>'.$esc($p['troco']).'</td><td>'.$esc($p['vencimento']).'</td></tr>';
+ foreach($historico as $p)$h.='<tr><td>'.$esc($p['nome_forma']).'</td><td>'.$esc(\Fulcrum\Nucleo\Formato::moeda($p['valor'])).'</td><td>'.$esc(\Fulcrum\Nucleo\Formato::moeda($p['valor_entregue']??null)).'</td><td>'.$esc(\Fulcrum\Nucleo\Formato::moeda($p['troco'])).'</td><td>'.$esc(\Fulcrum\Nucleo\Formato::data($p['vencimento'])).'</td></tr>';
  $h.='</tbody></table><p>Histórico original da venda; consulte o Financeiro para a situação atual dos recebimentos.</p>';
  }
  }
