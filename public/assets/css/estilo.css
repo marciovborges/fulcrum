@@ -28,7 +28,7 @@ body.aplicacao{--largura-menu:240px}body.aplicacao.menu-recolhido{--largura-menu
 
 /* Navegação hierárquica */
 .lateral nav{gap:4px}.lateral nav .menu-modulo{min-width:0}
-.lateral nav .menu-modulo summary,.lateral nav .menu-raiz{cursor:pointer;min-height:44px;padding:10px 8px;border-radius:8px;color:#e2e8f0;list-style:none;display:flex;align-items:center;gap:9px;font-weight:600;font-size:14px}
+.lateral nav .menu-modulo summary,.lateral nav .menu-raiz{cursor:pointer;min-height:44px;padding:10px 8px;border-radius:8px;color:#e2e8f0;list-style:none;display:flex;align-items:center;gap:9px;font-weight:400;font-size:14px}
 .lateral nav summary::-webkit-details-marker{display:none}.lateral nav summary::marker{content:''}
 .lateral nav summary::after{content:'';width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);margin-left:auto;margin-right:3px;flex-shrink:0}
 .lateral nav details[open]>summary::after{transform:rotate(45deg)}
@@ -36,7 +36,7 @@ body.aplicacao{--largura-menu:240px}body.aplicacao.menu-recolhido{--largura-menu
 .lateral nav summary:focus-visible{outline:3px solid #93c5fd;outline-offset:2px}
 .lateral nav .menu-subitens{display:grid;gap:2px;margin:5px 0 5px 18px;border-left:1px solid #ffffff35;padding-left:9px}
 .lateral nav .menu-subitens a{font-size:13px;min-height:34px;padding:7px 8px;line-height:1.35}
-.lateral nav a:hover{background:#29465d}.lateral nav a[aria-current=page]{background:#237b80;color:white;font-weight:600}
+.lateral nav a:hover{background:#29465d}.lateral nav a[aria-current=page]{background:#237b80;color:white;font-weight:400}
 .estado-vazio{text-align:center;padding:28px 16px;color:#64748b}.estado-vazio strong{display:block;color:#182d40;font-size:16px}.estado-vazio p{margin:8px 0 0}
 
 /* Alinhamento superior da marca e do cabeçalho da aplicação. */
