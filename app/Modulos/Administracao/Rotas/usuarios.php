@@ -38,7 +38,7 @@ $r->adicionar('GET','/cadastros/usuarios',static function():void{
    foreach($a::ACOES as $op)$h.='<option value="'.$e($op).'"'.($op===$acao?' selected':'').'>'.$e($op).'</option>';
    $h.='</select></label><label>ID do responsável<input type="number" min="0" name="autor" value="'.$autor.'"></label><label>ID da empresa (0 = todas)<input type="number" min="0" name="empresa_auditoria" value="'.$empresaAud.'"></label><label>ID do usuário afetado (0 = todos)<input type="number" min="0" name="alvo_auditoria" value="'.$alvoAud.'"></label><label>Início<input type="date" name="inicio" value="'.$e($inicio).'"></label><label>Fim<input type="date" name="fim" value="'.$e($fim).'"></label><button>Aplicar filtros</button></form></section><section class="painel"><div class="tabela-rolagem ui-listagem"><table><thead><tr><th>Data</th><th>Responsável</th><th>Operação</th><th>Detalhes</th></tr></thead><tbody>';
    if(!$registros)$h.='<tr><td colspan="4">Nenhum evento encontrado.</td></tr>';
-   foreach($registros as $reg)$h.='<tr><td>'.$e($reg['criado_em']).'</td><td>'.$e($reg['usuario_id']).'</td><td>'.$e($reg['acao']).'</td><td>'.$e($reg['detalhes']).'</td></tr>';
+   foreach($registros as $reg)$h.='<tr><td>'.$e(\Fulcrum\Nucleo\Formato::data($reg['criado_em'])).'</td><td>'.$e($reg['usuario_id']).'</td><td>'.$e($reg['acao']).'</td><td>'.$e($reg['detalhes']).'</td></tr>';
    $h.='</tbody></table></div>';
    if(count($registros)===100)$h.='<a href="/cadastros/usuarios?'.$e(http_build_query(['auditoria'=>1,'operacao'=>$acao,'autor'=>$autor,'inicio'=>$inicio,'fim'=>$fim,'empresa_auditoria'=>$empresaAud,'alvo_auditoria'=>$alvoAud,'antes'=>(int)end($registros)['id']])).'">Próxima página</a>';
    $h.='</section>';
