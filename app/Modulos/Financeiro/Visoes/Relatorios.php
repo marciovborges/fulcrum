@@ -13,7 +13,7 @@ final class Relatorios {
  }
  private static function moeda(int $v):string{
   $abs=abs($v);$inteiro=(string)intdiv($abs,100);
-  return 'R$ '.($v<0?'-':'').preg_replace('/\B(?=(\d{3})+(?!\d))/','.',$inteiro).','.str_pad((string)($abs%100),2,'0',STR_PAD_LEFT);
+  return ($v<0?'-':'').'R$ '.preg_replace('/\B(?=(\d{3})+(?!\d))/','.',$inteiro).','.str_pad((string)($abs%100),2,'0',STR_PAD_LEFT);
  }
  public static function renderizar(array $d,string $inicio,string $fim):string {
   $tot=['RECEITA'=>0,'DESPESA'=>0];$emp=[];$detalhes='';
