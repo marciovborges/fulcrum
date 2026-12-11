@@ -447,6 +447,20 @@ $s=$db->prepare('SELECT COUNT(*) FROM contratos_itens WHERE empresa_id=1 AND con
 $invalido=$dadosContrato;$invalido['numero']='CI-INVALIDO';$invalido['desconto_global']='999';
 $nega(fn()=>$contratos::salvar($central,1,1,1,$invalido));
 conferir((int)$db->query("SELECT COUNT(*) FROM contratos WHERE numero='CI-INVALIDO'")->fetchColumn()===0,'Contrato inválido não persistido');
+$rev=\Fulcrum\Modulos\Comercial\Servicos\RevisaoComposicao::class;
+$dadosRevisao=['itens'=>[['servico_id'=>$idServico,'quantidade'=>'3','preco'=>'100','desconto'=>'5']],'motivo'=>'Revisao CI'];
+$previa=$rev::prever($central,1,1,1,$idContrato,'2099-01-01',$dadosRevisao);
+conferir($previa['anterior']==='200.00'&&$previa['nova']['total']==='295.00'&&$previa['cobrancas']===[],'Previa inicial da composicao');
+$nega(fn()=>$rev::salvarInicial($central,1,1,1,$idContrato,$dadosRevisao));
+$dadosRevisao['assinatura_revisao']=$rev::assinatura(1,$idContrato,1,'2099-01-01',$previa['anterior'],$previa['nova'],$dadosRevisao['motivo']);
+$rev::salvarInicial($central,1,1,1,$idContrato,$dadosRevisao);
+$s=$db->prepare('SELECT valor FROM contratos_valores WHERE empresa_id=1 AND contrato_id=?');$s->execute([$idContrato]);conferir($s->fetchColumn()==='295.00','Revisao inicial atualiza mensalidade');
+$s=$db->prepare('SELECT anterior,nova FROM contratos_revisoes_composicao WHERE empresa_id=1 AND contrato_id=?');$s->execute([$idContrato]);$historico=$s->fetch(PDO::FETCH_ASSOC);
+conferir(json_decode($historico['anterior'],true)['total']==='200.00'&&json_decode($historico['nova'],true)['total']==='295.00','Historico preserva composicoes');
+$nega(fn()=>$rev::salvarInicial($central,1,1,1,$idContrato,$dadosRevisao));
+conferir($rev::vigente($db,1,$idContrato,'2099-01-01')['total']==='295.00','Composicao vigente');
+$db->prepare('DELETE FROM contratos_revisoes_composicao WHERE empresa_id=1 AND contrato_id=?')->execute([$idContrato]);
+echo "Integracao revisao inicial da composicao OK\n";
 foreach(['contratos_itens','contratos_valores','contratos'] as $t){$s=$db->prepare('DELETE FROM '.$t.' WHERE empresa_id=1 AND '.($t==='contratos'?'id':'contrato_id').'=?');$s->execute([$idContrato]);}
 $percentual=$dadosContrato;
 $percentual['numero']='CI-PERCENTUAL';
