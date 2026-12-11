@@ -336,3 +336,6 @@ h3:has(+ .indicadores-visao-geral),
 .painel:has(> .evolucao) > p {font-size:12px;font-weight:400;line-height:1.4}
 .painel > .evolucao + p,
 .indicadores-nota {font-size:11px;font-weight:400;line-height:1.4;color:#64748b}
+
+/* Valores monetários nas listagens. */
+.ui-listagem th.valor-monetario,.ui-listagem td.valor-monetario{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
