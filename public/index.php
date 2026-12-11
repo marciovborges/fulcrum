@@ -148,7 +148,7 @@ $r->adicionar('GET','/',static function():void{
         if($atual&&$selecionadas){
             $blocos=\Fulcrum\Modulos\Financeiro\Servicos\Painel::operacionais(BancoDados::central(),(int)$_SESSION['usuario_id'],$atual);
             $esc=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
-            if($blocos){$painel.='<h3>Indicadores operacionais</h3><div class="grade indicadores">';foreach($blocos as $b){$painel.='<section class="painel"><h3><a href="'.$esc($b['url']).'">'.$esc($b['titulo']).'</a></h3><dl>';foreach($b['dados'] as $n=>$v)$painel.='<dt>'.$esc($n).'</dt><dd>'.$esc($v).'</dd>';$painel.='</dl></section>';}$painel.='</div>';}
+            if($blocos){$painel.='<h3 class="indicadores-operacionais-titulo">Indicadores operacionais</h3><div class="grade indicadores indicadores-operacionais">';foreach($blocos as $b){$painel.='<section class="painel indicador-operacional"><h3><a href="'.$esc($b['url']).'">'.$esc($b['titulo']).'<span aria-hidden="true">›</span></a></h3><dl>';foreach($b['dados'] as $n=>$v)$painel.='<div class="indicador-operacional-linha"><dt>'.$esc($n).'</dt><dd>'.$esc($v).'</dd></div>';$painel.='</dl></section>';}$painel.='</div>';}
         }
         pagina('Visão geral',$painel?:'<p>Selecione a organização e as empresas no menu lateral para consultar os indicadores.</p>');
     }catch(Throwable $e){\Fulcrum\Nucleo\Incidentes::registrar('painel.organizacoes',$e);http_response_code(503);pagina('Serviço indisponível','<p>Falha ao carregar organizações.</p>');}
