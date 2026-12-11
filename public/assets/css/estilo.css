@@ -283,3 +283,9 @@ form.contrato-formulario{max-width:none;width:100%;margin:0}
 .financeiro-resumo-itens strong{font-size:11px;font-weight:400;color:#64748b}
 .financeiro-resumo-itens p{font-size:12px;font-weight:500;margin:0;line-height:1.4;font-variant-numeric:tabular-nums}
 .financeiro-consulta .rodape-financeiro{margin:0}
+
+/* Indicadores compactos da visão geral, sem alterar outros módulos. */
+.indicadores-visao-geral{gap:10px}
+.indicadores-visao-geral .indicador{padding:10px 12px;min-height:0;gap:4px}
+.indicadores-visao-geral .indicador span{font-size:12px;line-height:1.35}
+.indicadores-visao-geral .indicador strong{font-size:18px;line-height:1.25;font-weight:600}
