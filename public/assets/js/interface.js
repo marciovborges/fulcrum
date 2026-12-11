@@ -528,8 +528,8 @@ document.querySelectorAll('input[type="number"][data-moeda-br]').forEach(origina
  visual.value=formatar(original.value);
  original.after(visual);original.hidden=true;
  original.tabIndex=-1;
- visual.addEventListener('input',sincronizar);
+ visual.addEventListener('input',()=>{sincronizar();original.dispatchEvent(new Event('input',{bubbles:true}));});
  visual.addEventListener('blur',()=>{sincronizar();if(visual.validity.valid)visual.value=formatar(original.value);});
- original.addEventListener('invalid',e=>{e.preventDefault();visual.setCustomValidity(original.validationMessage);visual.reportValidity();});
+ original.addEventListener('invalid',e=>{e.preventDefault();visual.setCustomValidity(original.validationMessage);visual.focus();});
  original.form?.addEventListener('reset',()=>setTimeout(()=>{visual.value=formatar(original.value);sincronizar();},0));
 });
