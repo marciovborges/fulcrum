@@ -105,19 +105,22 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  if(count($emp)===1||isset($_GET['contrato']))$h='';
  $form=static fn($acao,$id=0)=>'<form method="post" enctype="multipart/form-data" action="/comercial/contratos"><input type="hidden" name="csrf" value="'.$esc(ProtecaoCsrf::token()).'"><input type="hidden" name="empresa" value="'.$e.'"><input type="hidden" name="acao" value="'.$acao.'"><input type="hidden" name="id" value="'.$id.'">'.($id?'<input type="hidden" name="carteira_empresa" value="'.$esc(($_GET['carteira_empresa']??'')==='todas'?'todas':$e).'"><input type="hidden" name="carteira_busca" value="'.$esc(is_string($_GET['busca']??null)?$_GET['busca']:'').'"><input type="hidden" name="carteira_estado" value="'.$esc(is_string($_GET['estado']??null)?$_GET['estado']:'').'"><input type="hidden" name="carteira_pagina" value="'.$esc(is_string($_GET['pagina']??null)?$_GET['pagina']:'1').'">':'');
  if($secao==='consulta'&&!isset($_GET['contrato'])){
- if($cobrar)$h.='<section class="painel"><h3>Processar cobranças mensais</h3><p>Processa competências com geração prevista neste mês. Contratos com registro de suspensão desde a competência são ignorados para revisão manual. Cada cobrança é gravada separadamente.</p>'.$form('lote').'<label><input type="checkbox" name="confirmar" value="1" required> Confirmo a emissão em lote.</label><button>Processar cobranças</button></form></section>';
- if($cobrar&&($_GET['pendencias']??'')==='1'){
+ if($cobrar){
  $p=Cobrancas::pendencias($db,$e,date('Y-m-d'));
- $h.='<section class="painel"><h3>Diagnóstico de cobranças do mês</h3><p>Consulta sem emissão; a elegibilidade será revalidada ao gerar.</p>';
- if($p['limite'])$h.='<p>Carteira superior ao limite de mil contratos para diagnóstico.</p>';
+ $h.='<section class="painel ui-cadastro"><h3>Processar cobranças mensais — '.$esc(\Fulcrum\Nucleo\Formato::competencia(date('Y-m-01'))).'</h3><p>Confira o diagnóstico antes da emissão. A elegibilidade será revalidada no processamento; cada cobrança é gravada separadamente.</p>';
+ if($p['limite'])$h.='<p>Carteira superior ao limite de mil contratos para diagnóstico. Emissão coletiva indisponível nesta tela.</p>';
  else{
- $rotulos=['EMITIDA'=>'Já vinculada a título','FORA_VIGENCIA'=>'Fora da vigência','AGUARDANDO'=>'Aguardando data','REVISAO'=>'Revisão de suspensão','ELEGIVEL'=>'Pendente de emissão (calendário)','FALHA'=>'Falha de validação'];
- foreach($p['contagens'] as $k=>$n)$h.='<p>'.$esc($rotulos[$k]).': '.(int)$n.'</p>';
- foreach($p['detalhes'] as $x)$h.='<p><a href="/comercial/contratos?empresa='.$e.'&amp;contrato='.$x['id'].'">'.$esc($x['numero']).'</a> — '.$esc($x['competencia']).' — '.$esc($rotulos[$x['estado']]).'</p>';
+ $rotulos=['EMITIDA'=>'Já vinculada a título','FORA_VIGENCIA'=>'Fora da vigência','AGUARDANDO'=>'Aguardando data','REVISAO'=>'Revisão de suspensão','ELEGIVEL'=>'Pendente de emissão','FALHA'=>'Falha de validação'];
+ $h.='<div class="contrato-grade">';
+ foreach($p['contagens'] as $k=>$n)$h.='<div><strong>'.$esc($rotulos[$k]??$k).'</strong><p>'.(int)$n.'</p></div>';
+ $h.='</div><div class="tabela-rolagem ui-listagem"><table><thead><tr><th>Contrato</th><th>Competência</th><th>Situação</th></tr></thead><tbody>';
+ foreach($p['detalhes'] as $x)$h.='<tr><td><a href="/comercial/contratos?empresa='.$e.'&amp;contrato='.(int)$x['id'].'">'.$esc($x['numero']).'</a></td><td>'.$esc(\Fulcrum\Nucleo\Formato::competencia($x['competencia'])).'</td><td>'.$esc($rotulos[$x['estado']]??$x['estado']).'</td></tr>';
+ $h.='</tbody></table></div>';
+ if(($p['contagens']['ELEGIVEL']??0)>0)$h.=$form('lote').'<label><input type="checkbox" name="confirmar" value="1" required> Confirmo a emissão das cobranças elegíveis.</label><div class="ui-acoes ui-rodape-formulario"><button class="ui-acao ui-novo">Processar cobranças</button></div></form>';
+ else $h.='<p>Nenhuma cobrança elegível para emissão neste momento.</p>';
  }
- $h.='</section>';
+ $h.='<div class="ui-acoes"><a class="ui-acao" href="/comercial/contratos?empresa='.$e.'">Voltar à gestão de contratos</a></div></section>';
  }
- if($cobrar)$h.='<p><a class="ui-acao" href="/comercial/contratos?empresa='.$e.'&amp;pendencias=1">Diagnosticar cobranças do mês</a></p>';
  }
  if($secao==='feriados'){
  $nomes=array_column($emp,'nome','id');$ids=array_map('intval',array_keys($nomes));$empresa=$_GET['empresa']??'todas';
