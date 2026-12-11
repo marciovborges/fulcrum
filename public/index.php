@@ -276,7 +276,8 @@ $r->adicionar('GET','/financeiro',static function():void{
         if(($inicio!==null&&!is_string($inicio))||($fim!==null&&!is_string($fim)))throw new DomainException('Datas inválidas.');
         [$inicio,$fim]=\Fulcrum\Modulos\Financeiro\Servicos\PeriodoConsulta::resolver($periodo,$inicio,$fim);
         $p=\Fulcrum\Modulos\Financeiro\Servicos\ConsultasFinanceiras::parcelas($c,$u,$o,$n,$pg,$anexos,$empresa,$inicio,$fim);$mais=count($p)>50;$p=array_slice($p,0,50);
-        pagina($n==='RECEITA'?'Contas a receber':'Contas a pagar',\Fulcrum\Modulos\Financeiro\Visoes\Financeiro::renderizar($db,$emp,$ed,$p,$n,$pg,$mais,$anexos,$empresa,$periodo,$inicio,$fim));
+        $indicadores=\Fulcrum\Modulos\Financeiro\Servicos\ConsultasFinanceiras::indicadores($c,$u,$o,$n,$anexos,$empresa,$inicio,$fim);
+        pagina($n==='RECEITA'?'Contas a receber':'Contas a pagar',\Fulcrum\Modulos\Financeiro\Visoes\Financeiro::renderizar($db,$emp,$ed,$p,$n,$pg,$mais,$anexos,$empresa,$periodo,$inicio,$fim,$indicadores));
     }catch(DomainException $e){http_response_code(403);pagina('Acesso negado','<a href="/">Voltar</a>');}
     catch(Throwable $e){error_log('[Fulcrum] Falha financeira');http_response_code(503);pagina('Serviço indisponível','<a href="/">Voltar</a>');}
 });
