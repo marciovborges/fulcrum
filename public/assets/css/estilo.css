@@ -339,3 +339,15 @@ h3:has(+ .indicadores-visao-geral),
 
 /* Valores monetários nas listagens. */
 .ui-listagem th.valor-monetario,.ui-listagem td.valor-monetario{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+
+/* Padrão reutilizável para formulários de alteração de situação. */
+.conteudo .ui-alteracao-situacao form{width:100%;max-width:none;margin:0}
+.ui-alteracao-situacao-campos{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:12px 16px;align-items:start}
+.ui-alteracao-situacao-campos label{min-width:0;margin:0}
+.ui-alteracao-situacao-campos select,.ui-alteracao-situacao-campos textarea{display:block;width:100%;max-width:100%;box-sizing:border-box;font:inherit;border:1px solid #cbd5e1;border-radius:6px;padding:9px 12px;background:#fff;color:#182d40}
+.ui-alteracao-situacao-campos textarea{min-height:88px;resize:vertical}
+.ui-alteracao-situacao-aviso{margin:14px 0;padding:12px 14px;border:1px solid #ead8af;border-radius:6px;background:#fff8e9;color:#805515;font-size:13px;line-height:1.5}
+.ui-alteracao-situacao-aviso p{margin:4px 0 0;color:inherit}
+.ui-alteracao-situacao label.ui-alteracao-situacao-confirmacao{display:flex;align-items:center;gap:8px;margin:12px 0;font-size:13px}
+.ui-alteracao-situacao-confirmacao input[type=checkbox]{width:auto;flex:0 0 auto;margin:0}
+@media(max-width:700px){.ui-alteracao-situacao-campos{grid-template-columns:minmax(0,1fr)}}
