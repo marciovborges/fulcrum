@@ -487,6 +487,28 @@ $nega(fn()=>$rev::salvarFutura($central,1,1,1,$idContrato,'2099-02-01',$dadosFut
 $nega(fn()=>Cobrancas::lote($central,1,1,1,[]));
 $nega(fn()=>Cobrancas::lote($central,1,1,1,['invalido']));
 $nega(fn()=>Cobrancas::lote($central,1,1,1,[999999999]));
+$dadosLote=$dadosContrato;
+unset($dadosLote['itens'],$dadosLote['acrescimo_global'],$dadosLote['desconto_global']);
+$dadosLote['valor']='100.00';
+$dadosLote['inicio']=$dadosLote['primeira_competencia']=date('Y-m-01');
+$dadosLote['numero']='CI-LOTE-A';
+$idLoteA=$contratos::salvar($central,1,1,1,$dadosLote);
+$dadosLote['numero']='CI-LOTE-B';
+$idLoteB=$contratos::salvar($central,1,1,1,$dadosLote);
+$lote=Cobrancas::lote($central,1,1,1,[$idLoteA,$idLoteA]);
+conferir($lote['emitidos']===1&&$lote['falhas']===[],'Lote seletivo sem duplicidade');
+$qLote=$db->prepare('SELECT titulo_id FROM contratos_cobrancas WHERE empresa_id=1 AND contrato_id=?');
+$qLote->execute([$idLoteB]);conferir($qLote->fetchColumn()===false,'Contrato nao selecionado preservado');
+$lote=Cobrancas::lote($central,1,1,1,[$idLoteA]);
+conferir($lote['emitidos']===0&&$lote['ignorados']===1,'Repeticao do lote sem duplicidade');
+$qLote->execute([$idLoteA]);$tituloLote=(int)$qLote->fetchColumn();
+$db->prepare('DELETE FROM contratos_cobrancas WHERE empresa_id=1 AND contrato_id=?')->execute([$idLoteA]);
+$db->prepare('DELETE FROM parcelas_financeiras WHERE empresa_id=1 AND titulo_id=?')->execute([$tituloLote]);
+$db->prepare('DELETE FROM titulos_financeiros WHERE empresa_id=1 AND id=?')->execute([$tituloLote]);
+foreach([$idLoteA,$idLoteB] as $cid)foreach(['contratos_itens','contratos_valores','contratos'] as $tab){
+ $db->prepare('DELETE FROM '.$tab.' WHERE empresa_id=1 AND '.($tab==='contratos'?'id':'contrato_id').'=?')->execute([$cid]);
+}
+
 echo "Integracao revisao futura e rejeicao de lotes invalidos OK\n";
 $consulta=\Fulcrum\Modulos\Financeiro\Servicos\ConsultasFinanceiras::class;
 $indic=$consulta::indicadores($central,1,1,'RECEITA','todos',1,'2099-02-01','2099-02-28');
