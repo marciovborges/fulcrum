@@ -73,6 +73,34 @@ final class RevisaoComposicao {
         } catch(\Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
     }
 
+    /** Prévia sem persistência, com os mesmos cálculos da revisão. */
+    public static function prever(PDO $central,int $usuario,int $org,int $empresa,int $contrato,string $competencia,array $dados):array {
+        $db=Contratos::contexto($central,$usuario,$org,$empresa,'comercial.editar');
+        if(CalendarioContratual::data($competencia)->format('d')!=='01')throw new DomainException('Competência inválida.');
+        $db->beginTransaction();
+        try {
+            $q=$db->prepare('SELECT * FROM contratos WHERE empresa_id=? AND id=? FOR UPDATE');
+            $q->execute([$empresa,$contrato]);$c=$q->fetch(PDO::FETCH_ASSOC);
+            if(!$c||!in_array($c['situacao'],['ATIVO','SUSPENSO'],true)||$c['modalidade_cobranca']!=='RECORRENTE'||$competencia<$c['primeira_competencia']||($c['termino']&&$competencia>$c['termino']))throw new DomainException('Competência indisponível.');
+            $q=$db->prepare('SELECT valor FROM contratos_valores WHERE empresa_id=? AND contrato_id=? AND competencia<=? ORDER BY competencia DESC LIMIT 1');
+            $q->execute([$empresa,$contrato,$competencia]);$valor=$q->fetchColumn();
+            if($valor===false)throw new DomainException('Mensalidade indisponível.');
+            $nova=self::preparar($db,$empresa,$dados);
+            $q=$db->prepare('SELECT DISTINCT t.id,t.data_competencia,t.valor,t.cancelado FROM titulos_financeiros t JOIN (SELECT titulo_id FROM contratos_cobrancas WHERE empresa_id=? AND contrato_id=? UNION SELECT p.titulo_id FROM contratos_parcelas cp JOIN parcelas_financeiras p ON p.empresa_id=cp.empresa_id AND p.id=cp.parcela_id WHERE cp.empresa_id=? AND cp.contrato_id=?) vinculo ON vinculo.titulo_id=t.id WHERE t.empresa_id=? AND t.data_competencia>=? ORDER BY t.data_competencia,t.id');
+            $q->execute([$empresa,$contrato,$empresa,$contrato,$empresa,$competencia]);$titulos=$q->fetchAll(PDO::FETCH_ASSOC);
+            $linhas=[];
+            foreach($titulos as $titulo){
+                $q=$db->prepare('SELECT id,valor,vencimento FROM parcelas_financeiras WHERE empresa_id=? AND titulo_id=? ORDER BY id');
+                $q->execute([$empresa,$titulo['id']]);$parcelas=$q->fetchAll(PDO::FETCH_ASSOC);
+                $q=$db->prepare('SELECT 1 FROM baixas_financeiras b JOIN parcelas_financeiras p ON p.empresa_id=b.empresa_id AND p.id=b.parcela_id WHERE p.empresa_id=? AND p.titulo_id=? LIMIT 1');
+                $q->execute([$empresa,$titulo['id']]);$baixa=(bool)$q->fetchColumn();
+                $elegivel=ReajusteAntecipado::elegivel($titulo,$parcelas,(int)($parcelas[0]['id']??0),$competencia,date('Y-m-d'),$baixa);
+                $linhas[]=['titulo_id'=>(int)$titulo['id'],'competencia'=>$titulo['data_competencia'],'anterior'=>$titulo['valor'],'proposto'=>$elegivel?$nova['total']:$titulo['valor'],'elegivel'=>$elegivel];
+            }
+            return ['competencia'=>$competencia,'anterior'=>(string)$valor,'nova'=>self::normalizarSnapshot($nova),'diferenca'=>Titulos::decimal(Titulos::centavos($nova['total'])-Titulos::centavos((string)$valor)),'cobrancas'=>$linhas];
+        }finally{if($db->inTransaction())$db->rollBack();}
+    }
+
     /** Revisão prospectiva: não altera nenhuma cobrança já emitida. */
     public static function salvarFutura(PDO $central,int $usuario,int $org,int $empresa,int $contrato,string $competencia,array $dados):void {
         $db=Contratos::contexto($central,$usuario,$org,$empresa,'comercial.editar');
