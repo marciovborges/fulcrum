@@ -292,7 +292,7 @@ form.contrato-formulario{max-width:none;width:100%;margin:0}
 
 /* Tipografia compacta aprovada para o menu lateral. */
 .lateral nav .menu-modulo summary,.lateral nav .menu-raiz,.lateral nav .menu-sair button{font-size:12px;font-weight:400}
-.lateral nav .menu-subitens a,.lateral nav .menu-usuario,.lateral nav .menu-usuario-nome,.lateral nav .menu-contexto,.lateral nav .menu-contexto strong,.lateral nav .menu-rodape .menu-contexto small{font-size:11px;font-weight:400}
+.lateral nav .menu-subitens a,.lateral nav .menu-usuario,.lateral nav .menu-usuario-nome,.lateral nav .menu-contexto,.lateral nav .menu-contexto strong,.lateral nav .menu-rodape .menu-contexto small{font-size:12px;font-weight:400}
 .lateral nav a[aria-current=page]{font-weight:400}
 
 /* A consulta de período não é um formulário cadastral. */
