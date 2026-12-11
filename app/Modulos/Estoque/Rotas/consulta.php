@@ -107,7 +107,7 @@ $r->adicionar('GET','/estoque/consulta',static function():void{
  if(!$ps||(int)$ps[0]['id']!==$ph)throw new DomainException('Produto indisponível.');
  $h.='<section class="painel"><h3>Saldos por local — '.$e($ps[0]['nome']).'</h3><table><thead><tr><th>Código</th><th>Local</th><th>Saldo</th><th>Ativo</th></tr></thead><tbody>';
  $ls=Consultas::locais($c,$u,$o,$id,$ph,$aposLocal);
- foreach($ls as $a)$h.='<tr><td>'.(int)$a['id'].'</td><td>'.$e($a['nome']).'</td><td>'.$e($a['saldo']).'</td><td>'.($a['ativo']?'Sim':'Não').'</td></tr>';
+ foreach($ls as $a)$h.='<tr><td>'.(int)$a['id'].'</td><td>'.$e($a['nome']).'</td><td>'.$e(\Fulcrum\Nucleo\Formato::numero($a['saldo'],4)).'</td><td>'.($a['ativo']?'Sim':'Não').'</td></tr>';
  $h.='</tbody></table>';
  if(count($ls)===200)$h.='<a href="/estoque/consulta?secao=posicao&amp;empresa='.$id.'&amp;historico='.$ph.'&amp;antes='.$antes.'&amp;apos_local='.(int)end($ls)['id'].'">Próximos locais</a>';
  $h.='<h3>Histórico de movimentações</h3><div class="tabela-rolagem"><table><thead><tr>';
