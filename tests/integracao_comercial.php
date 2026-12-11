@@ -482,6 +482,17 @@ $nega(fn()=>Cobrancas::lote($central,1,1,1,[]));
 $nega(fn()=>Cobrancas::lote($central,1,1,1,['invalido']));
 $nega(fn()=>Cobrancas::lote($central,1,1,1,[999999999]));
 echo "Integracao revisao futura e rejeicao de lotes invalidos OK\n";
+$consulta=\Fulcrum\Modulos\Financeiro\Servicos\ConsultasFinanceiras::class;
+$indic=$consulta::indicadores($central,1,1,'RECEITA','todos',1,'2099-02-01','2099-02-28');
+conferir((float)$indic['total']===395.0&&(float)$indic['aberto']===395.0&&(float)$indic['liquidado']===0.0,'Indicadores fevereiro');
+$indic=$consulta::indicadores($central,1,1,'RECEITA','todos',1,'2099-03-01','2099-03-31');
+conferir((float)$indic['total']===295.0&&(float)$indic['liquidado']===295.0&&(float)$indic['aberto']===0.0,'Indicadores marco liquidado');
+$lista=$consulta::parcelas($central,1,1,'RECEITA',1,'todos',1,'2099-02-01','2099-02-28');
+conferir(count($lista)===1&&(int)$lista[0]['titulo_id']===$tituloElegivel,'Filtro mensal de parcelas');
+$indic=$consulta::indicadores($central,1,1,'RECEITA','todos',1);
+conferir((float)$indic['vencido_anterior']===0.0,'Todo periodo sem duplicidade de vencidos');
+echo "Integracao indicadores e filtro mensal OK\n";
+
 $db->prepare('DELETE FROM baixas_financeiras WHERE empresa_id=1 AND parcela_id=?')->execute([$parcelaProtegida]);
 $db->prepare('DELETE FROM contratos_cobrancas WHERE empresa_id=1 AND contrato_id=?')->execute([$idContrato]);
 foreach([$tituloElegivel,$tituloProtegido] as $tid){
