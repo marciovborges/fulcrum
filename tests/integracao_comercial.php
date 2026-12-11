@@ -100,9 +100,15 @@ $q=$db->prepare('SELECT id FROM parcelas_financeiras WHERE empresa_id=1 AND titu
 $q=$db->prepare("INSERT INTO baixas_financeiras(empresa_id,parcela_id,conta_id,data_baixa,principal,estorno_de) VALUES(1,?,1,'2026-01-20',40.00,?)");
 $q->execute([$parcela,null]);$baixa=(int)$db->lastInsertId();
 conferir(Indicadores::financeiros($db,1,$hoje)['resumo']['Principal vencido']==='R$ 60,00','Baixa parcial');
+$consulta=\Fulcrum\Modulos\Financeiro\Servicos\ConsultasFinanceiras::class;
+$anteriores=$consulta::indicadores($central,1,1,'RECEITA','todos',1,'2099-01-01','2099-01-31');
+conferir((float)$anteriores['vencido_anterior']===60.0&&(float)$anteriores['total']===0.0,'Vencido anterior parcial fora do periodo');
+
 conferir(Indicadores::financeiros($db,1,'2026-01-19')['resumo']['Principal vencido']==='R$ 100,00','Baixa futura excluida da referencia');
 $q->execute([$parcela,$baixa]);
 conferir(Indicadores::financeiros($db,1,$hoje)['resumo']['Principal vencido']==='R$ 100,00','Estorno');
+$anteriores=$consulta::indicadores($central,1,1,'RECEITA','todos',1,'2099-01-01','2099-01-31');
+conferir((float)$anteriores['vencido_anterior']===100.0,'Estorno recompõe vencido anterior');
 $db->exec('UPDATE baixas_financeiras SET data_baixa=\'2026-01-21\' WHERE estorno_de='.(int)$baixa);
 conferir(Indicadores::financeiros($db,1,$hoje)['resumo']['Principal vencido']==='R$ 60,00','Estorno futuro excluido da referencia');
 conferir(Indicadores::financeiros($db,[1,2],'2026-01-21')['resumo']['Principal vencido']==='R$ 100,00','Estorno na referencia consolidada');
