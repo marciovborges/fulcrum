@@ -71,11 +71,11 @@ final class Cobrancas {
             try{$p=self::avaliar($db,$c,$competencia,$hoje,true);$estado=$p['estado'];}
             catch(DomainException $x){$estado='FALHA';}
             $contagens[$estado]++;
-            if(in_array($estado,['REVISAO','ELEGIVEL','FALHA'],true))$detalhes[]=['id'=>(int)$c['id'],'numero'=>$c['numero'],'competencia'=>$competencia,'estado'=>$estado];
+            $detalhes[]=['id'=>(int)$c['id'],'numero'=>$c['numero'],'competencia'=>$competencia,'estado'=>$estado];
         }
         return ['limite'=>false,'contagens'=>$contagens,'detalhes'=>$detalhes];
     }
-    public static function lote(PDO $central,int $u,int $org,int $empresa):array {
+    public static function lote(PDO $central,int $u,int $org,int $empresa,?array $selecionados=null):array {
         $db=Contratos::contexto($central,$u,$org,$empresa,'comercial.cobrar');
         Contratos::contexto($central,$u,$org,$empresa,'financeiro.editar');
         $hoje=date('Y-m-d');
@@ -84,6 +84,18 @@ final class Cobrancas {
         $s=$db->prepare("SELECT id,mes_cobranca FROM contratos WHERE empresa_id=? AND situacao='ATIVO' AND modalidade_cobranca='RECORRENTE' AND primeira_competencia<=? ORDER BY id LIMIT 1001");
         $s->execute([$empresa,$atual]);$linhas=$s->fetchAll(PDO::FETCH_ASSOC);
         if(count($linhas)>1000)throw new DomainException('Limite de mil contratos por lote; utilize a geração individual.');
+        if($selecionados!==null){
+            if(!$selecionados||count($selecionados)>1000)throw new DomainException('Selecione os contratos.');
+            $ids=[];
+            foreach($selecionados as $id){
+                if(!is_scalar($id)||!preg_match('/^[1-9][0-9]*$/D',(string)$id)||filter_var($id,FILTER_VALIDATE_INT)===false)throw new DomainException('Seleção inválida.');
+                $ids[]=(int)$id;
+            }
+            $ids=array_unique($ids);
+            $disponiveis=array_map('intval',array_column($linhas,'id'));
+            if(array_diff($ids,$disponiveis))throw new DomainException('Contrato indisponível na empresa.');
+            $linhas=array_filter($linhas,static fn($v)=>in_array((int)$v['id'],$ids,true));
+        }
         $resultado=['emitidos'=>0,'ignorados'=>0,'falhas'=>[]];
         foreach($linhas as $v){
             $id=(int)$v['id'];$competencia=$v['mes_cobranca']==='SEGUINTE'?$anterior:$atual;
