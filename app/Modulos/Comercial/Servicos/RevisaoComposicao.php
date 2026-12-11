@@ -31,13 +31,13 @@ final class RevisaoComposicao {
     }
 
     /** Vincula a confirmação à composição calculada e ao valor anterior. */
-    public static function assinatura(int $empresa,int $contrato,int $usuario,string $competencia,string $anterior,array $nova,?string $motivo):string {
-        return hash('sha256',serialize([$empresa,$contrato,$usuario,$competencia,Titulos::centavos($anterior),self::normalizarSnapshot($nova),$motivo]));
+    public static function assinatura(int $empresa,int $contrato,int $usuario,string $competencia,string $anterior,array $nova,?string $motivo,array $cobrancas=[]):string {
+        return hash('sha256',serialize([$empresa,$contrato,$usuario,$competencia,Titulos::centavos($anterior),self::normalizarSnapshot($nova),$motivo,$cobrancas]));
     }
 
-    private static function conferirAssinatura(int $empresa,int $contrato,int $usuario,string $competencia,string $anterior,array $nova,array $dados):void {
+    private static function conferirAssinatura(int $empresa,int $contrato,int $usuario,string $competencia,string $anterior,array $nova,array $dados,array $cobrancas=[]):void {
         $assinatura=$dados['assinatura_revisao']??null;
-        if(!is_string($assinatura)||!hash_equals(self::assinatura($empresa,$contrato,$usuario,$competencia,$anterior,$nova,$dados['motivo']??null),$assinatura))throw new DomainException('A prévia da revisão mudou. Realize uma nova simulação.');
+        if(!is_string($assinatura)||!hash_equals(self::assinatura($empresa,$contrato,$usuario,$competencia,$anterior,$nova,$dados['motivo']??null,$cobrancas),$assinatura))throw new DomainException('A prévia da revisão mudou. Realize uma nova simulação.');
     }
 
     /** Registra snapshots completos na mesma transação da revisão. */
@@ -97,34 +97,39 @@ final class RevisaoComposicao {
             $q->execute([$empresa,$contrato,$competencia]);$valor=$q->fetchColumn();
             if($valor===false)throw new DomainException('Mensalidade indisponível.');
             $nova=self::preparar($db,$empresa,$dados);
-            $q=$db->prepare('SELECT DISTINCT t.id,t.data_competencia,t.valor,t.cancelado FROM titulos_financeiros t JOIN (SELECT titulo_id FROM contratos_cobrancas WHERE empresa_id=? AND contrato_id=? UNION SELECT p.titulo_id FROM contratos_parcelas cp JOIN parcelas_financeiras p ON p.empresa_id=cp.empresa_id AND p.id=cp.parcela_id WHERE cp.empresa_id=? AND cp.contrato_id=?) vinculo ON vinculo.titulo_id=t.id WHERE t.empresa_id=? AND t.data_competencia>=? ORDER BY t.data_competencia,t.id');
-            $q->execute([$empresa,$contrato,$empresa,$contrato,$empresa,$competencia]);$titulos=$q->fetchAll(PDO::FETCH_ASSOC);
-            $linhas=[];
-            foreach($titulos as $titulo){
-                $q=$db->prepare('SELECT id,valor,vencimento FROM parcelas_financeiras WHERE empresa_id=? AND titulo_id=? ORDER BY id');
-                $q->execute([$empresa,$titulo['id']]);$parcelas=$q->fetchAll(PDO::FETCH_ASSOC);
-                $q=$db->prepare('SELECT 1 FROM baixas_financeiras b JOIN parcelas_financeiras p ON p.empresa_id=b.empresa_id AND p.id=b.parcela_id WHERE p.empresa_id=? AND p.titulo_id=? LIMIT 1');
-                $q->execute([$empresa,$titulo['id']]);$baixa=(bool)$q->fetchColumn();
-                $elegivel=ReajusteAntecipado::elegivel($titulo,$parcelas,(int)($parcelas[0]['id']??0),$competencia,date('Y-m-d'),$baixa);
-                $linhas[]=['titulo_id'=>(int)$titulo['id'],'competencia'=>$titulo['data_competencia'],'anterior'=>$titulo['valor'],'proposto'=>$elegivel?$nova['total']:$titulo['valor'],'elegivel'=>$elegivel];
-            }
+            $linhas=self::cobrancas($db,$empresa,$contrato,$competencia,$nova);
             return ['competencia'=>$competencia,'anterior'=>(string)$valor,'nova'=>self::normalizarSnapshot($nova),'diferenca'=>Titulos::decimal(Titulos::centavos($nova['total'])-Titulos::centavos((string)$valor)),'cobrancas'=>$linhas];
         }finally{if($db->inTransaction())$db->rollBack();}
     }
 
-    /** Revisão prospectiva: não altera nenhuma cobrança já emitida. */
+    private static function cobrancas(PDO $db,int $empresa,int $contrato,string $competencia,array $nova):array {
+            $q=$db->prepare('SELECT DISTINCT t.id,t.data_competencia,t.valor,t.cancelado FROM titulos_financeiros t JOIN (SELECT titulo_id FROM contratos_cobrancas WHERE empresa_id=? AND contrato_id=? UNION SELECT p.titulo_id FROM contratos_parcelas cp JOIN parcelas_financeiras p ON p.empresa_id=cp.empresa_id AND p.id=cp.parcela_id WHERE cp.empresa_id=? AND cp.contrato_id=?) vinculo ON vinculo.titulo_id=t.id WHERE t.empresa_id=? AND t.data_competencia>=? ORDER BY t.id');
+            $q->execute([$empresa,$contrato,$empresa,$contrato,$empresa,$competencia]);$titulos=$q->fetchAll(PDO::FETCH_ASSOC);
+            $linhas=[];
+            foreach($titulos as $titulo){
+                $q=$db->prepare('SELECT id,data_competencia,valor,cancelado FROM titulos_financeiros WHERE empresa_id=? AND id=? FOR UPDATE');$q->execute([$empresa,$titulo['id']]);$titulo=$q->fetch(PDO::FETCH_ASSOC);if(!$titulo)throw new DomainException('Cobrança indisponível.');
+                $q=$db->prepare('SELECT id,valor,vencimento FROM parcelas_financeiras WHERE empresa_id=? AND titulo_id=? ORDER BY id FOR UPDATE');
+                $q->execute([$empresa,$titulo['id']]);$parcelas=$q->fetchAll(PDO::FETCH_ASSOC);
+                $q=$db->prepare('SELECT 1 FROM baixas_financeiras b JOIN parcelas_financeiras p ON p.empresa_id=b.empresa_id AND p.id=b.parcela_id WHERE p.empresa_id=? AND p.titulo_id=? LIMIT 1 FOR UPDATE');
+                $q->execute([$empresa,$titulo['id']]);$baixa=(bool)$q->fetchColumn();
+                $elegivel=ReajusteAntecipado::elegivel($titulo,$parcelas,(int)($parcelas[0]['id']??0),$competencia,date('Y-m-d'),$baixa);
+                $linhas[]=['parcela_id'=>(int)($parcelas[0]['id']??0),'vencimento'=>$parcelas[0]['vencimento']??null,'titulo_id'=>(int)$titulo['id'],'competencia'=>$titulo['data_competencia'],'anterior'=>$titulo['valor'],'proposto'=>$elegivel?$nova['total']:$titulo['valor'],'elegivel'=>$elegivel];
+            }
+        return $linhas;
+    }
+
+    /** Revisão prospectiva: atualiza somente cobranças elegíveis. */
     public static function salvarFutura(PDO $central,int $usuario,int $org,int $empresa,int $contrato,string $competencia,array $dados):void {
         $db=Contratos::contexto($central,$usuario,$org,$empresa,'comercial.editar');
         if(CalendarioContratual::data($competencia)->format('d')!=='01'||$competencia<date('Y-m-01'))throw new DomainException('Informe competência atual ou futura.');
+        Contratos::contexto($central,$usuario,$org,$empresa,'comercial.cobrar');
+        Contratos::contexto($central,$usuario,$org,$empresa,'financeiro.editar');
         $db->beginTransaction();
         try {
+            $q=$db->prepare('SELECT id FROM empresas WHERE id=? AND ativa=1 FOR UPDATE');$q->execute([$empresa]);if(!$q->fetchColumn())throw new DomainException('Empresa indisponível.');
             $q=$db->prepare('SELECT * FROM contratos WHERE empresa_id=? AND id=? FOR UPDATE');
             $q->execute([$empresa,$contrato]);$c=$q->fetch(PDO::FETCH_ASSOC);
             if(!$c||$c['modalidade_cobranca']!=='RECORRENTE'||!in_array($c['situacao'],['ATIVO','SUSPENSO'],true)||$competencia<=$c['primeira_competencia']||($c['termino']&&$competencia>$c['termino']))throw new DomainException('Competência indisponível.');
-            $q=$db->prepare('SELECT 1 FROM contratos_cobrancas WHERE empresa_id=? AND contrato_id=? AND competencia>=? LIMIT 1');
-            $q->execute([$empresa,$contrato,$competencia]);if($q->fetchColumn())throw new DomainException('Existem cobranças emitidas a partir da competência.');
-            $q=$db->prepare('SELECT 1 FROM contratos_parcelas cp JOIN parcelas_financeiras p ON p.empresa_id=cp.empresa_id AND p.id=cp.parcela_id JOIN titulos_financeiros t ON t.empresa_id=p.empresa_id AND t.id=p.titulo_id WHERE cp.empresa_id=? AND cp.contrato_id=? AND t.data_competencia>=? LIMIT 1');
-            $q->execute([$empresa,$contrato,$competencia]);if($q->fetchColumn())throw new DomainException('Existem parcelas emitidas a partir da competência.');
             $q=$db->prepare('SELECT competencia,valor FROM contratos_valores WHERE empresa_id=? AND contrato_id=? ORDER BY competencia DESC LIMIT 1 FOR UPDATE');
             $q->execute([$empresa,$contrato]);$ultimo=$q->fetch(PDO::FETCH_ASSOC);
             if(!$ultimo||$ultimo['competencia']>=$competencia)throw new DomainException('A competência deve superar o último valor registrado.');
@@ -140,7 +145,14 @@ final class RevisaoComposicao {
             $nova=self::preparar($db,$empresa,$dados);
             $motivo=$dados['motivo']??null;
             if($motivo!==null&&!is_string($motivo))throw new DomainException('Motivo inválido.');
-            self::conferirAssinatura($empresa,$contrato,$usuario,$competencia,(string)$ultimo['valor'],$nova,$dados);
+            $linhas=self::cobrancas($db,$empresa,$contrato,$competencia,$nova);
+            self::conferirAssinatura($empresa,$contrato,$usuario,$competencia,(string)$ultimo['valor'],$nova,$dados,$linhas);
+            foreach($linhas as $linha){
+                if(!$linha['elegivel'])continue;
+                $db->prepare('UPDATE titulos_financeiros SET valor=? WHERE empresa_id=? AND id=?')->execute([$linha['proposto'],$empresa,$linha['titulo_id']]);
+                $db->prepare('UPDATE parcelas_financeiras SET valor=? WHERE empresa_id=? AND id=?')->execute([$linha['proposto'],$empresa,$linha['parcela_id']]);
+                \Fulcrum\Nucleo\Permissoes::auditar($db,$usuario,'comercial.revisar_parcela','empresa='.$empresa.' contrato='.$contrato.' parcela='.$linha['parcela_id'].' antes='.$linha['anterior'].' depois='.$linha['proposto']);
+            }
             self::registrar($db,$empresa,$contrato,$usuario,$competencia,$anterior,$nova,$motivo);
             $db->prepare('INSERT INTO contratos_valores(empresa_id,contrato_id,competencia,valor) VALUES(?,?,?,?)')->execute([$empresa,$contrato,$competencia,$nova['total']]);
             \Fulcrum\Nucleo\Permissoes::auditar($db,$usuario,'comercial.revisar_composicao','empresa='.$empresa.' contrato='.$contrato.' competencia='.$competencia.' valor='.$nova['total']);
