@@ -56,7 +56,7 @@ final class Financeiro {
         $resumo='';
         if($indicadores){
             $resumo='<section class="painel"><h3>Resumo do período</h3><div class="contrato-grade">';
-            foreach(['total'=>'Total não cancelado','liquidado'=>'Principal liquidado','aberto'=>'Saldo em aberto','vencido'=>'Saldo vencido','cancelado'=>'Cancelado'] as $chave=>$rotulo)$resumo.='<div><strong>'.self::e($rotulo).'</strong><p>'.self::e(\Fulcrum\Nucleo\Formato::moeda($indicadores[$chave]??0)).'</p></div>';
+            foreach(['total'=>'Total não cancelado','liquidado'=>'Principal liquidado','aberto'=>'Saldo em aberto','vencido'=>'Saldo vencido','cancelado'=>'Cancelado','vencido_anterior'=>'Vencido antes do período (fora dos totais)'] as $chave=>$rotulo)$resumo.='<div><strong>'.self::e($rotulo).'</strong><p>'.self::e(\Fulcrum\Nucleo\Formato::moeda($indicadores[$chave]??0)).'</p></div>';
             $resumo.='</div></section>';
         }
         $h='<div class="ui-cadastro"><div class="ui-acoes">'.$botoes.$filtros.'</div>'.$seletor.$resumo.$h;
