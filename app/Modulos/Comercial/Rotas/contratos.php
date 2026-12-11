@@ -286,7 +286,7 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  elseif($catalogo){
  $h.='<section class="painel"><h3>Revisar serviços</h3>'.$form('prever_revisao_servicos',$id).'<input type="hidden" name="modo_revisao" value="'.($inicial?'inicial':'futura').'">';
  if(!$inicial){$minimo=max($competencia,(new DateTimeImmutable($ultima))->modify('+1 month')->format('Y-m-01'));$h.='<label>Competência de início (dia 01)<input type="date" name="competencia" min="'.$esc($minimo).'" value="'.$esc($minimo).'" required></label>';}
- $h.='<p>Selecione “Não utilizar” para excluir um serviço. Cobranças emitidas não serão alteradas.</p><div class="tabela-rolagem"><table><thead><tr><th>Serviço</th><th>Quantidade</th><th>Preço unitário</th><th>Desconto</th></tr></thead><tbody>';
+ $h.='<p>Selecione “Não utilizar” para excluir um serviço. Cobranças emitidas serão avaliadas na simulação.</p><div class="tabela-rolagem"><table><thead><tr><th>Serviço</th><th>Quantidade</th><th>Preço unitário</th><th>Desconto</th></tr></thead><tbody>';
  for($n=0;$n<min(100,max(10,count($linhas)+5));$n++){
  $item=$linhas[$n]??[];$prefixo='linhas_servicos['.$n.']';$atual=(int)($item['servico_id']??0);
  $h.='<tr><td><select aria-label="Serviço '.($n+1).'" name="'.$prefixo.'[servico_id]"><option value="">Não utilizar</option>';
@@ -503,12 +503,12 @@ $r->adicionar('POST','/comercial/contratos',static function():void{
  if(!is_string($competencia))throw new DomainException('Competência inválida.');
  $previa=$serv::prever($c,$u,$o,$e,$id,$competencia,$dados);
  $esc=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
- $h='<section class="painel"><h3>Resumo da revisão</h3><p>Competência: '.$esc(\Fulcrum\Nucleo\Formato::competencia($competencia)).'</p><p>Valor anterior: '.$esc(\Fulcrum\Nucleo\Formato::moeda($previa['anterior'])).' | Novo valor: '.$esc(\Fulcrum\Nucleo\Formato::moeda($previa['nova']['total'])).'</p><table><thead><tr><th>Competência</th><th>Valor atual</th><th>Situação</th></tr></thead><tbody>';
- foreach($previa['cobrancas'] as $linha)$h.='<tr><td>'.$esc(\Fulcrum\Nucleo\Formato::competencia($linha['competencia'])).'</td><td>'.$esc(\Fulcrum\Nucleo\Formato::moeda($linha['anterior'])).'</td><td>'.($linha['elegivel']?'Potencialmente elegível':'Protegida').'</td></tr>';
- $h.='</tbody></table><p>Nenhuma cobrança emitida será modificada nesta versão.</p>';
- if(!$previa['cobrancas']){
+ $h='<section class="painel"><h3>Resumo da revisão</h3><p>Competência: '.$esc(\Fulcrum\Nucleo\Formato::competencia($competencia)).'</p><p>Valor anterior: '.$esc(\Fulcrum\Nucleo\Formato::moeda($previa['anterior'])).' | Novo valor: '.$esc(\Fulcrum\Nucleo\Formato::moeda($previa['nova']['total'])).'</p><table><thead><tr><th>Competência</th><th>Valor atual</th><th>Valor proposto</th><th>Situação</th></tr></thead><tbody>';
+ foreach($previa['cobrancas'] as $linha)$h.='<tr><td>'.$esc(\Fulcrum\Nucleo\Formato::competencia($linha['competencia'])).'</td><td>'.$esc(\Fulcrum\Nucleo\Formato::moeda($linha['anterior'])).'</td><td>'.$esc(\Fulcrum\Nucleo\Formato::moeda($linha['proposto'])).'</td><td>'.($linha['elegivel']?'Elegível para atualização':'Protegida').'</td></tr>';
+ $h.='</tbody></table><p>Somente cobranças elegíveis serão atualizadas; as demais permanecerão intactas.</p>';
+ if($modo==='futura'||!$previa['cobrancas']){
  $h.='<form method="post" action="/comercial/contratos">'.$contextoCampos;
- foreach(['csrf'=>ProtecaoCsrf::token(),'empresa'=>$e,'id'=>$id,'acao'=>'revisar_servicos','modo_revisao'=>$modo,'competencia'=>$competencia,'assinatura_revisao'=>$serv::assinatura($e,$id,$u,$competencia,$previa['anterior'],$previa['nova'],$dados['motivo']??null)] as $k=>$val)$h.='<input type="hidden" name="'.$k.'" value="'.$esc($val).'">';
+ foreach(['csrf'=>ProtecaoCsrf::token(),'empresa'=>$e,'id'=>$id,'acao'=>'revisar_servicos','modo_revisao'=>$modo,'competencia'=>$competencia,'assinatura_revisao'=>$serv::assinatura($e,$id,$u,$competencia,$previa['anterior'],$previa['nova'],$dados['motivo']??null,$previa['cobrancas'])] as $k=>$val)$h.='<input type="hidden" name="'.$k.'" value="'.$esc($val).'">';
  foreach(['motivo','acrescimo_global','desconto_global','acrescimo_percentual','desconto_percentual'] as $k)if(is_string($dados[$k]??null))$h.='<input type="hidden" name="'.$k.'" value="'.$esc($dados[$k]).'">';
  foreach($dados['itens'] as $i=>$item)foreach(['servico_id','quantidade','preco','desconto'] as $k)$h.='<input type="hidden" name="linhas_servicos['.$i.']['.$k.']" value="'.$esc($item[$k]??'').'">';
  $h.='<label><input type="checkbox" name="confirmar" value="1" required> Confirmo a revisão.</label><button class="ui-acao ui-novo">Salvar revisão</button></form>';
