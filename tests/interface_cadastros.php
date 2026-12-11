@@ -155,3 +155,6 @@ foreach(['Pessoa &amp; Teste','Apelido teste','Fantasia teste','123.456.789-01',
 $hpLeitura=Cadastros::renderizar($pessoa,$emp,[]);
 exigirInterface(!str_contains($hpLeitura,'data-janela='),'Pessoa: edição exposta sem autorização');
 echo "Regressao de identificacao e classificacao de pessoas OK\n";
+
+exigirInterface(str_contains(\Fulcrum\Modulos\Financeiro\Visoes\Painel::renderizar($d),'Data de referência: 02/12/2026'),'Data de referência deve seguir padrão brasileiro');
+exigirInterface(str_contains($css,'.indicadores-visao-geral .indicador strong{font-size:18px'),'Tipografia compacta da visão geral ausente');
