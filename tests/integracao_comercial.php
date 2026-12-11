@@ -460,10 +460,21 @@ conferir(json_decode($historico['anterior'],true)['total']==='200.00'&&json_deco
 $nega(fn()=>$rev::salvarInicial($central,1,1,1,$idContrato,$dadosRevisao));
 conferir($rev::vigente($db,1,$idContrato,'2099-01-01')['total']==='295.00','Composicao vigente');
 $dadosFuturos=['itens'=>[['servico_id'=>$idServico,'quantidade'=>'4','preco'=>'100','desconto'=>'5']],'motivo'=>'Revisao futura CI'];
+$tituloElegivel=Cobrancas::processar($db,1,1,$idContrato,'2099-02-01','2099-02-01',true);
+$tituloProtegido=Cobrancas::processar($db,1,1,$idContrato,'2099-03-01','2099-03-01',true);
+conferir(is_int($tituloElegivel)&&is_int($tituloProtegido),'Cobrancas para revisao');
+$q=$db->prepare('SELECT id FROM parcelas_financeiras WHERE empresa_id=1 AND titulo_id=?');$q->execute([$tituloProtegido]);$parcelaProtegida=(int)$q->fetchColumn();
+$db->prepare('INSERT INTO baixas_financeiras(empresa_id,parcela_id,conta_id,data_baixa,principal) VALUES(1,?,1,?,295.00)')->execute([$parcelaProtegida,date('Y-m-d')]);
 $previaFutura=$rev::prever($central,1,1,1,$idContrato,'2099-02-01',$dadosFuturos);
 conferir($previaFutura['anterior']==='295.00'&&$previaFutura['nova']['total']==='395.00','Previa futura');
 $dadosFuturos['assinatura_revisao']=$rev::assinatura(1,$idContrato,1,'2099-02-01',$previaFutura['anterior'],$previaFutura['nova'],$dadosFuturos['motivo'],$previaFutura['cobrancas']);
 $rev::salvarFutura($central,1,1,1,$idContrato,'2099-02-01',$dadosFuturos);
+$q=$db->prepare('SELECT t.valor,p.valor AS parcela FROM titulos_financeiros t JOIN parcelas_financeiras p ON p.empresa_id=t.empresa_id AND p.titulo_id=t.id WHERE t.empresa_id=1 AND t.id=?');
+foreach([$tituloElegivel=>'395.00',$tituloProtegido=>'295.00'] as $tid=>$esperado){
+ $q->execute([$tid]);$linha=$q->fetch(PDO::FETCH_ASSOC);
+ conferir($linha['valor']===$esperado&&$linha['parcela']===$esperado,'Sincronizacao e protecao da cobranca '.$tid);
+}
+
 conferir($rev::vigente($db,1,$idContrato,'2099-01-01')['total']==='295.00','Competencia anterior preservada');
 conferir($rev::vigente($db,1,$idContrato,'2099-02-01')['total']==='395.00','Competencia futura vigente');
 $nega(fn()=>$rev::salvarFutura($central,1,1,1,$idContrato,'2099-02-01',$dadosFuturos));
@@ -471,6 +482,12 @@ $nega(fn()=>Cobrancas::lote($central,1,1,1,[]));
 $nega(fn()=>Cobrancas::lote($central,1,1,1,['invalido']));
 $nega(fn()=>Cobrancas::lote($central,1,1,1,[999999999]));
 echo "Integracao revisao futura e rejeicao de lotes invalidos OK\n";
+$db->prepare('DELETE FROM baixas_financeiras WHERE empresa_id=1 AND parcela_id=?')->execute([$parcelaProtegida]);
+$db->prepare('DELETE FROM contratos_cobrancas WHERE empresa_id=1 AND contrato_id=?')->execute([$idContrato]);
+foreach([$tituloElegivel,$tituloProtegido] as $tid){
+ $db->prepare('DELETE FROM parcelas_financeiras WHERE empresa_id=1 AND titulo_id=?')->execute([$tid]);
+ $db->prepare('DELETE FROM titulos_financeiros WHERE empresa_id=1 AND id=?')->execute([$tid]);
+}
 $db->prepare('DELETE FROM contratos_revisoes_composicao WHERE empresa_id=1 AND contrato_id=?')->execute([$idContrato]);
 echo "Integracao revisao inicial da composicao OK\n";
 foreach(['contratos_itens','contratos_valores','contratos'] as $t){$s=$db->prepare('DELETE FROM '.$t.' WHERE empresa_id=1 AND '.($t==='contratos'?'id':'contrato_id').'=?');$s->execute([$idContrato]);}
