@@ -162,3 +162,7 @@ exigirInterface(str_contains($css,'.indicadores-visao-geral .indicador strong{fo
 exigirInterface(str_contains($css,'.lateral nav .menu-raiz,.lateral nav .menu-sair button{font-size:12px;font-weight:400}'),'Tipografia principal do menu incorreta');
 exigirInterface(str_contains($css,'.menu-contexto small{font-size:11px;font-weight:400}'),'Tipografia secundária do menu incorreta');
 exigirInterface(str_contains($entrada,"' empresa selecionada':' empresas selecionadas'"),'Concordância do contexto empresarial incorreta');
+
+foreach(['indicadores-operacionais','indicador-operacional-linha','aria-hidden="true">›'] as $marca) exigirInterface(str_contains($entrada,$marca),'Indicador operacional: '.$marca);
+foreach(['.indicador-operacional dt{font-size:12px','.indicador-operacional dd{margin:0;font-size:14px;font-weight:500','.indicadores-nota{font-size:11px'] as $marca) exigirInterface(str_contains($css,$marca),'Estilo operacional: '.$marca);
+echo "Indicadores operacionais: padrao visual OK\n";
