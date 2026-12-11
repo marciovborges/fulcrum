@@ -507,22 +507,22 @@ foreach([$idLoteA,$idLoteB] as $cid)foreach(['contratos_itens','contratos_valore
 }
 
 echo "Integracao revisao futura e rejeicao de lotes invalidos OK\n";
-$consulta=\Fulcrum\Modulos\Financeiro\Servicos\ConsultasFinanceiras::class;
-$antes=$consulta::indicadores($central,1,1,'RECEITA','todos',1,'2099-02-01','2099-02-28');
+$consultaFinanceira=\Fulcrum\Modulos\Financeiro\Servicos\ConsultasFinanceiras::class;
+$antes=$consultaFinanceira::indicadores($central,1,1,'RECEITA','todos',1,'2099-02-01','2099-02-28');
 $q=$db->prepare('SELECT vencimento FROM parcelas_financeiras WHERE empresa_id=1 AND titulo_id=?');$q->execute([$tituloElegivel]);$vencOriginal=$q->fetchColumn();
 $q=$db->prepare('UPDATE parcelas_financeiras SET vencimento=? WHERE empresa_id=1 AND titulo_id=?');
 $q->execute(['2020-01-01',$tituloElegivel]);
 try{
- $apos=$consulta::indicadores($central,1,1,'RECEITA','todos',1,'2099-02-01','2099-02-28');
+ $apos=$consultaFinanceira::indicadores($central,1,1,'RECEITA','todos',1,'2099-02-01','2099-02-28');
  conferir((float)$apos['vencido_anterior']-(float)$antes['vencido_anterior']===395.0&&(float)$apos['total']===0.0,'Vencido anterior fora do periodo');
 }finally{$q->execute([$vencOriginal,$tituloElegivel]);}
-$indic=$consulta::indicadores($central,1,1,'RECEITA','todos',1,'2099-02-01','2099-02-28');
+$indic=$consultaFinanceira::indicadores($central,1,1,'RECEITA','todos',1,'2099-02-01','2099-02-28');
 conferir((float)$indic['total']===395.0&&(float)$indic['aberto']===395.0&&(float)$indic['liquidado']===0.0,'Indicadores fevereiro');
-$indic=$consulta::indicadores($central,1,1,'RECEITA','todos',1,'2099-03-01','2099-03-31');
+$indic=$consultaFinanceira::indicadores($central,1,1,'RECEITA','todos',1,'2099-03-01','2099-03-31');
 conferir((float)$indic['total']===295.0&&(float)$indic['liquidado']===295.0&&(float)$indic['aberto']===0.0,'Indicadores marco liquidado');
-$lista=$consulta::parcelas($central,1,1,'RECEITA',1,'todos',1,'2099-02-01','2099-02-28');
+$lista=$consultaFinanceira::parcelas($central,1,1,'RECEITA',1,'todos',1,'2099-02-01','2099-02-28');
 conferir(count($lista)===1&&(int)$lista[0]['titulo_id']===$tituloElegivel,'Filtro mensal de parcelas');
-$indic=$consulta::indicadores($central,1,1,'RECEITA','todos',1);
+$indic=$consultaFinanceira::indicadores($central,1,1,'RECEITA','todos',1);
 conferir((float)$indic['vencido_anterior']===0.0,'Todo periodo sem duplicidade de vencidos');
 echo "Integracao indicadores e filtro mensal OK\n";
 
