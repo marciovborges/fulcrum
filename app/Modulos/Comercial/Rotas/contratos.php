@@ -261,9 +261,9 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  else $h.='<p>Somente consulta.</p><fieldset disabled>'.$campos($cadastro).'</fieldset>';
  $h.='</div>';
  if($editar&&in_array($v['situacao'],['ATIVO','SUSPENSO'],true)){
- $h.='<details><summary>Alterar situação</summary>'.$form('situacao',$id).'<label>Nova situação<select name="situacao" required>';
+ $h.='<section class="painel"><h3>Alterar situação</h3>'.$form('situacao',$id).'<label>Nova situação<select name="situacao" required>';
  foreach(['ATIVO'=>'Reativar','SUSPENSO'=>'Suspender','ENCERRADO'=>'Encerrar','CANCELADO'=>'Cancelar'] as $k=>$l)if(Contratos::transicao($v['situacao'],$k))$h.='<option value="'.$k.'">'.$l.'</option>';
- $h.='</select></label><label>Motivo<textarea name="motivo" maxlength="250" required></textarea></label><p>Encerramento e cancelamento são definitivos. Cobranças já emitidas permanecem exigíveis; parcelas antecipadas sem histórico de baixa podem ser canceladas individualmente nesta consulta, mediante autorização e justificativa.</p><label><input type="checkbox" name="confirmar" value="1" required> Confirmo a alteração de situação.</label><button>Alterar situação</button></form></details>';
+ $h.='</select></label><label>Motivo<textarea name="motivo" maxlength="250" required></textarea></label><p>Encerramento e cancelamento são definitivos. Cobranças já emitidas permanecem exigíveis; parcelas antecipadas sem histórico de baixa podem ser canceladas individualmente nesta consulta, mediante autorização e justificativa.</p><label><input type="checkbox" name="confirmar" value="1" required> Confirmo a alteração de situação.</label><button>Alterar situação</button></form></section>';
  }
  }
  if($abaContrato==='servicos'){
@@ -309,9 +309,9 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  }else $h.='<p>Cadastro de serviços indisponível neste ambiente.</p>';
  }
  if($abaContrato==='cobrancas'){
- if($cobrar&&$v['situacao']==='ATIVO'&&$v['modalidade_cobranca']==='RECORRENTE')$h.='<details><summary>Gerar cobrança individual</summary>'.$form('cobrar',$id).'<label>Competência (dia 01)<input type="date" name="competencia" required></label><button>Gerar cobrança individual</button></form></details>';
+ if($cobrar&&$v['situacao']==='ATIVO'&&$v['modalidade_cobranca']==='RECORRENTE')$h.='<section class="painel"><h3>Gerar cobrança individual</h3>'.$form('cobrar',$id).'<label>Competência (dia 01)<input type="date" name="competencia" required></label><button>Gerar cobrança individual</button></form></section>';
  if($editar&&$cobrar&&$v['situacao']==='ATIVO'&&$v['modalidade_cobranca']==='RECORRENTE'){
- $h.='<details><summary>Gerar cobranças em lote</summary>';
+ $h.='<section class="painel"><h3>Gerar cobranças em lote</h3>';
  try{$baseParcela=\Fulcrum\Modulos\Comercial\Servicos\ParcelamentoContratual::baseExistente($db,$e,$id);}catch(DomainException $ex){$baseParcela=null;$h.='<p>'.$esc($ex->getMessage()).'</p>';}
  if($baseParcela!==null){
  $ini=new DateTimeImmutable($baseParcela['competencia']);$fim=$v['termino']===null?null:new DateTimeImmutable($v['termino']);$n=$fim===null?12:((int)$fim->format('Y')-(int)$ini->format('Y'))*12+(int)$fim->format('m')-(int)$ini->format('m')+1;
@@ -322,7 +322,7 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  foreach($formas as $f)$h.='<option value="'.(int)$f['id'].'">'.$esc($f['nome']).'</option>';
  $h.='</select></label><div class="ui-acoes ui-rodape-formulario"><button class="ui-acao ui-novo">Conferir parcelas</button></div></form>';
  }}
- $h.='</details>';
+ $h.='</section>';
  }
  {
  $s=$db->prepare('SELECT cp.numero,cp.forma_pagamento_id,cp.observacao,t.categoria_id,t.centro_custo_id,(SELECT COUNT(*) FROM baixas_financeiras bh WHERE bh.empresa_id=p.empresa_id AND bh.parcela_id=p.id) AS historico,f.nome AS forma_pagamento,p.vencimento,p.valor,p.titulo_id,t.cancelado,COALESCE((SELECT SUM(CASE WHEN b.estorno_de IS NULL THEN b.principal ELSE -b.principal END) FROM baixas_financeiras b WHERE b.empresa_id=p.empresa_id AND b.parcela_id=p.id),0) AS liquidado FROM contratos_parcelas cp JOIN vendas_formas_pagamento f ON f.empresa_id=cp.empresa_id AND f.id=cp.forma_pagamento_id JOIN parcelas_financeiras p ON p.empresa_id=cp.empresa_id AND p.id=cp.parcela_id JOIN titulos_financeiros t ON t.empresa_id=p.empresa_id AND t.id=p.titulo_id WHERE cp.empresa_id=? AND cp.contrato_id=? ORDER BY cp.numero');
@@ -348,39 +348,39 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  $h.='<section class="contrato-secao"><h3>Cobranças geradas em lote</h3><div class="tabela-rolagem ui-listagem"><table><thead><tr><th>Parcela</th><th>Vencimento</th><th>Valor</th><th>Título</th><th>Forma de pagamento</th><th>Principal liquidado</th><th>Saldo a receber</th><th>Situação</th><th>Observação</th><th>Manutenção</th></tr></thead><tbody>';
  foreach($parcelas as $p){$h.='<tr><td>'.(int)$p['numero'].'</td><td>'.$esc(\Fulcrum\Nucleo\Formato::data($p['vencimento'])).'</td><td>'.$esc(\Fulcrum\Nucleo\Formato::moeda($p['valor'])).'</td><td>#'.(int)$p['titulo_id'].'</td><td>'.$esc($p['forma_pagamento']).'</td><td>'.$esc(\Fulcrum\Nucleo\Formato::moeda($p['liquidado'])).'</td><td>R$ '.$esc(\Fulcrum\Modulos\Financeiro\Servicos\Titulos::decimal($p['cancelado']?0:max(0,\Fulcrum\Modulos\Financeiro\Servicos\Titulos::centavos((string)$p['valor'])-\Fulcrum\Modulos\Financeiro\Servicos\Titulos::centavos((string)$p['liquidado'])))).'</td><td>'.($p['cancelado']?'Cancelado':($p['liquidado']>=$p['valor']?'Liquidado':($p['liquidado']>0?($p['vencimento']<date('Y-m-d')?'Parcial vencido':'Parcial'):($p['vencimento']<date('Y-m-d')?'Vencido':'Em aberto')))).'</td><td>'.$esc($p['observacao']??'').'</td><td>';
  if($formasManutencao&&!$p['cancelado']&&!(int)$p['historico']){
- $h.='<details><summary>Alterar parcela</summary>'.$form('alterar_parcela',$id).'<input type="hidden" name="numero" value="'.(int)$p['numero'].'"><label>Vencimento<input type="date" name="vencimento" required value="'.$esc($p['vencimento']).'"></label><label>Forma de pagamento<select name="forma_pagamento_id" required>';
+ $h.='<section class="painel"><h3>Alterar parcela</h3>'.$form('alterar_parcela',$id).'<input type="hidden" name="numero" value="'.(int)$p['numero'].'"><label>Vencimento<input type="date" name="vencimento" required value="'.$esc($p['vencimento']).'"></label><label>Forma de pagamento<select name="forma_pagamento_id" required>';
  foreach($formasManutencao as $f)$h.='<option value="'.(int)$f['id'].'"'.((int)$f['id']===(int)$p['forma_pagamento_id']?' selected':'').'>'.$esc($f['nome']).'</option>';
  $h.='</select></label><label>Valor (R$)<input type="number" name="valor" min="0.01" step="0.01" required value="'.$esc($p['valor']).'"></label><label>Categoria financeira<select name="categoria_id"><option value="">Manter atual</option>';
  foreach($categoriasManutencao as $f)$h.='<option value="'.(int)$f['id'].'"'.((int)$f['id']===(int)$p['categoria_id']?' selected':'').'>'.$esc($f['nome']).'</option>';
  $h.='</select></label><label>Centro de custo<select name="centro_custo_id"><option value="">Manter atual</option><option value="0"'.($p['centro_custo_id']===null?' selected':'').'>Nenhum</option>';
  foreach($centrosManutencao as $f)$h.='<option value="'.(int)$f['id'].'"'.((int)$f['id']===(int)$p['centro_custo_id']?' selected':'').'>'.$esc($f['nome']).'</option>';
- $h.='</select></label><label>Motivo<textarea name="motivo" maxlength="250" required></textarea></label><div class="ui-acoes ui-rodape-formulario"><button class="ui-acao ui-novo">Salvar alteração</button></div></form></details>';
+ $h.='</select></label><label>Motivo<textarea name="motivo" maxlength="250" required></textarea></label><div class="ui-acoes ui-rodape-formulario"><button class="ui-acao ui-novo">Salvar alteração</button></div></form></section>';
  }
  if($editar&&$cobrar&&!$p['cancelado']&&!(int)$p['historico']){
- $h.='<details><summary>Cancelar parcela</summary>'.$form('cancelar_parcela',$id).'<input type="hidden" name="numero" value="'.(int)$p['numero'].'"><label>Motivo<textarea name="motivo" maxlength="250" required></textarea></label><p>O título financeiro será cancelado, mantendo o vínculo e o histórico.</p><label><input type="checkbox" name="confirmar" value="1" required> Confirmo o cancelamento.</label><div class="ui-acoes ui-rodape-formulario"><button class="ui-acao">Cancelar parcela</button></div></form></details>';
+ $h.='<section class="painel"><h3>Cancelar parcela</h3>'.$form('cancelar_parcela',$id).'<input type="hidden" name="numero" value="'.(int)$p['numero'].'"><label>Motivo<textarea name="motivo" maxlength="250" required></textarea></label><p>O título financeiro será cancelado, mantendo o vínculo e o histórico.</p><label><input type="checkbox" name="confirmar" value="1" required> Confirmo o cancelamento.</label><div class="ui-acoes ui-rodape-formulario"><button class="ui-acao">Cancelar parcela</button></div></form></section>';
  }else $h.='Indisponível';
  $h.='</td></tr>';}
  if(!$parcelas)$h.='<tr><td colspan="10">Nenhuma parcela vinculada.</td></tr>';
  $h.='</tbody></table></div></section>';
  }
  $s=$db->prepare('SELECT cc.competencia,cc.titulo_id,t.valor,t.cancelado,p.vencimento,(SELECT COUNT(*) FROM baixas_financeiras b WHERE b.empresa_id=p.empresa_id AND b.parcela_id=p.id) AS historico,COALESCE((SELECT SUM(CASE WHEN b.estorno_de IS NULL THEN b.principal ELSE -b.principal END) FROM baixas_financeiras b WHERE b.empresa_id=p.empresa_id AND b.parcela_id=p.id),0) AS liquidado FROM contratos_cobrancas cc JOIN titulos_financeiros t ON t.empresa_id=cc.empresa_id AND t.id=cc.titulo_id JOIN parcelas_financeiras p ON p.empresa_id=t.empresa_id AND p.titulo_id=t.id WHERE cc.empresa_id=? AND cc.contrato_id=? ORDER BY cc.competencia DESC LIMIT 60');$s->execute([$e,$id]);
- $h.='<details><summary>Histórico de cobranças recorrentes (até 60)</summary><div class="tabela-rolagem ui-listagem"><table><thead><tr><th>Competência</th><th>Título</th><th>Vencimento</th><th>Valor</th><th>Principal liquidado</th><th>Saldo a receber</th><th>Situação</th><th>Manutenção</th></tr></thead><tbody>';
+ $h.='<section class="painel"><h3>Histórico de cobranças recorrentes (até 60)</h3><div class="tabela-rolagem ui-listagem"><table><thead><tr><th>Competência</th><th>Título</th><th>Vencimento</th><th>Valor</th><th>Principal liquidado</th><th>Saldo a receber</th><th>Situação</th><th>Manutenção</th></tr></thead><tbody>';
  $linhasCobranca=$s->fetchAll(PDO::FETCH_ASSOC);
  foreach($linhasCobranca as $x){
  $saldo=$x['cancelado']?0:max(0,\Fulcrum\Modulos\Financeiro\Servicos\Titulos::centavos((string)$x['valor'])-\Fulcrum\Modulos\Financeiro\Servicos\Titulos::centavos((string)$x['liquidado']));
  $h.='<tr><td>'.$esc(\Fulcrum\Nucleo\Formato::competencia($x['competencia'])).'</td><td>#'.(int)$x['titulo_id'].'</td><td>'.$esc(\Fulcrum\Nucleo\Formato::data($x['vencimento'])).'</td><td>'.$esc(\Fulcrum\Nucleo\Formato::moeda($x['valor'])).'</td><td>'.$esc(\Fulcrum\Nucleo\Formato::moeda($x['liquidado'])).'</td><td>'.$esc(\Fulcrum\Nucleo\Formato::moeda(\Fulcrum\Modulos\Financeiro\Servicos\Titulos::decimal($saldo))).'</td><td>'.($x['cancelado']?'Cancelado':($saldo===0?'Liquidado':((float)$x['liquidado']>0?($x['vencimento']<date('Y-m-d')?'Parcial vencido':'Parcial'):($x['vencimento']<date('Y-m-d')?'Vencido':'Em aberto')))).'</td><td>';
  if($editar&&$cobrar&&!$x['cancelado']&&!(int)$x['historico']){
  $campo='<input type="hidden" name="competencia" value="'.$esc($x['competencia']).'">';
- if(in_array($v['situacao'],['ATIVO','SUSPENSO'],true))$h.='<details><summary>Alterar cobrança</summary>'.$form('alterar_cobranca',$id).$campo.'<label>Valor<input type="number" name="valor" min="0.01" step="0.01" required value="'.$esc($x['valor']).'"></label><label>Vencimento<input type="date" name="vencimento" required value="'.$esc($x['vencimento']).'"></label><label>Motivo<textarea name="motivo" maxlength="250" required></textarea></label><div class="ui-acoes ui-rodape-formulario"><button class="ui-acao ui-novo">Salvar alteração</button></div></form></details>';
- $h.='<details><summary>Cancelar cobrança</summary>'.$form('cancelar_cobranca',$id).$campo.'<label>Motivo<textarea name="motivo" maxlength="250" required></textarea></label><p>A competência permanecerá registrada e não será gerada novamente.</p><label><input type="checkbox" name="confirmar" value="1" required> Confirmo o cancelamento.</label><div class="ui-acoes ui-rodape-formulario"><button class="ui-acao">Cancelar cobrança</button></div></form></details>';
+ if(in_array($v['situacao'],['ATIVO','SUSPENSO'],true))$h.='<section class="painel"><h3>Alterar cobrança</h3>'.$form('alterar_cobranca',$id).$campo.'<label>Valor<input type="number" name="valor" min="0.01" step="0.01" required value="'.$esc($x['valor']).'"></label><label>Vencimento<input type="date" name="vencimento" required value="'.$esc($x['vencimento']).'"></label><label>Motivo<textarea name="motivo" maxlength="250" required></textarea></label><div class="ui-acoes ui-rodape-formulario"><button class="ui-acao ui-novo">Salvar alteração</button></div></form></section>';
+ $h.='<section class="painel"><h3>Cancelar cobrança</h3>'.$form('cancelar_cobranca',$id).$campo.'<label>Motivo<textarea name="motivo" maxlength="250" required></textarea></label><p>A competência permanecerá registrada e não será gerada novamente.</p><label><input type="checkbox" name="confirmar" value="1" required> Confirmo o cancelamento.</label><div class="ui-acoes ui-rodape-formulario"><button class="ui-acao">Cancelar cobrança</button></div></form></section>';
  }else $h.='Indisponível';
  $h.='</td></tr>';
  }
  if(!$linhasCobranca)$h.='<tr><td colspan="8">Nenhuma cobrança emitida.</td></tr>';
- $h.='</tbody></table></div></details>';
+ $h.='</tbody></table></div></section>';
  }
  if($abaContrato==='documentos'){
- $h.='<details><summary>Documentos e anexos</summary>';
+ $h.='<section class="painel"><h3>Documentos e anexos</h3>';
  foreach(\Fulcrum\Modulos\Comercial\Servicos\Documentos::listar($c,$u,$o,$e,$id) as $doc){
  $did=(int)$doc['id'];$h.='<p>'.$esc($doc['nome_original']).' — '.$esc($doc['tipo']).' — '.$esc($doc['descricao']).' — '.($doc['arquivado_em']?'Arquivado':'Ativo').' <a class="acao-icone" data-icone="baixar" title="Baixar documento" aria-label="Baixar documento" href="/comercial/documentos/baixar?empresa='.$e.'&amp;contrato='.$id.'&amp;documento='.$did.'">Baixar</a></p>';
  if($editar){
@@ -390,7 +390,7 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  }
  }
  if($editar)$h.=$form('anexar',$id).str_replace(['name="arquivo"','name="anexo_descricao"','Documento opcional','O envio é opcional.'],['name="arquivo" required','name="anexo_descricao" required','Documento','O envio é obrigatório.'],$anexo).'<div class="ui-acoes ui-rodape-formulario"><button class="ui-acao ui-novo">Anexar documento</button></div></form>';
- $h.='</details>';
+ $h.='</section>';
  }
  if($abaContrato==='historico'){
  $s=$db->prepare('SELECT competencia,valor FROM contratos_valores WHERE empresa_id=? AND contrato_id=? ORDER BY competencia DESC LIMIT 24');$s->execute([$e,$id]);
