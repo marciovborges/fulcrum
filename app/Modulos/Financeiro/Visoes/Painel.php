@@ -24,6 +24,6 @@ final class Painel {
   $max=1;foreach($d['meses'] as $m)$max=max($max,abs($m['RECEITA']),abs($m['DESPESA']));
   foreach($d['meses'] as $mes=>$m){$h.='<tr><th>'.self::e(substr($mes,5,2).'/'.substr($mes,0,4)).'</th>';foreach(['RECEITA','DESPESA'] as $n){$h.='<td>'.self::moeda($m[$n]).'<meter class="'.strtolower($n).'" min="0" max="'.self::e($max).'" value="'.self::e(abs($m[$n])).'" aria-label="Magnitude do valor"></meter></td>';}$h.='<td>'.self::moeda($m['RECEITA']-$m['DESPESA']).'</td></tr>';}
   $h.='</tbody></table><p>Barras representam magnitudes absolutas; os valores numéricos preservam o sinal. Projeção exclui parcelas vencidas antes de hoje e não representa saldo bancário futuro.</p></section>';
-  return $h.'<p>Recebimentos e pagamentos líquidos de estornos, do início do mês até hoje. Valores em aberto refletem o saldo atual das parcelas não canceladas.</p>';
+  return $h.'<p class="indicadores-nota">Recebimentos e pagamentos líquidos de estornos, do início do mês até hoje. Valores em aberto refletem o saldo atual das parcelas não canceladas.</p>';
  }
 }
