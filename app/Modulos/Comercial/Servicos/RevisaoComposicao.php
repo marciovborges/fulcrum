@@ -30,6 +30,16 @@ final class RevisaoComposicao {
         return ['itens'=>$composicao['itens'],'subtotal'=>$composicao['total'],'total'=>$total,...$ajustes];
     }
 
+    /** Vincula a confirmação à composição calculada e ao valor anterior. */
+    public static function assinatura(int $empresa,int $contrato,int $usuario,string $competencia,string $anterior,array $nova,?string $motivo):string {
+        return hash('sha256',serialize([$empresa,$contrato,$usuario,$competencia,Titulos::centavos($anterior),self::normalizarSnapshot($nova),$motivo]));
+    }
+
+    private static function conferirAssinatura(int $empresa,int $contrato,int $usuario,string $competencia,string $anterior,array $nova,array $dados):void {
+        $assinatura=$dados['assinatura_revisao']??null;
+        if(!is_string($assinatura)||!hash_equals(self::assinatura($empresa,$contrato,$usuario,$competencia,$anterior,$nova,$dados['motivo']??null),$assinatura))throw new DomainException('A prévia da revisão mudou. Realize uma nova simulação.');
+    }
+
     /** Registra snapshots completos na mesma transação da revisão. */
     public static function registrar(PDO $db,int $empresa,int $contrato,int $usuario,string $competencia,array $anterior,array $nova,?string $motivo=null):void {
         if(!$db->inTransaction())throw new \LogicException('Transação obrigatória.');
@@ -63,6 +73,7 @@ final class RevisaoComposicao {
             $nova=self::preparar($db,$empresa,$dados);
             $motivo=$dados['motivo']??null;
             if($motivo!==null&&!is_string($motivo))throw new DomainException('Motivo inválido.');
+            self::conferirAssinatura($empresa,$contrato,$usuario,$c['primeira_competencia'],(string)$valores[0]['valor'],$nova,$dados);
             self::registrar($db,$empresa,$contrato,$usuario,$c['primeira_competencia'],$anterior,$nova,$motivo);
             $db->prepare('DELETE FROM contratos_itens WHERE empresa_id=? AND contrato_id=?')->execute([$empresa,$contrato]);
             ItensContratuais::inserir($db,$empresa,$contrato,$nova['itens']);
@@ -129,6 +140,7 @@ final class RevisaoComposicao {
             $nova=self::preparar($db,$empresa,$dados);
             $motivo=$dados['motivo']??null;
             if($motivo!==null&&!is_string($motivo))throw new DomainException('Motivo inválido.');
+            self::conferirAssinatura($empresa,$contrato,$usuario,$competencia,(string)$ultimo['valor'],$nova,$dados);
             self::registrar($db,$empresa,$contrato,$usuario,$competencia,$anterior,$nova,$motivo);
             $db->prepare('INSERT INTO contratos_valores(empresa_id,contrato_id,competencia,valor) VALUES(?,?,?,?)')->execute([$empresa,$contrato,$competencia,$nova['total']]);
             \Fulcrum\Nucleo\Permissoes::auditar($db,$usuario,'comercial.revisar_composicao','empresa='.$empresa.' contrato='.$contrato.' competencia='.$competencia.' valor='.$nova['total']);
