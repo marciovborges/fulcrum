@@ -90,6 +90,7 @@ final class RevisaoComposicao {
         if(CalendarioContratual::data($competencia)->format('d')!=='01')throw new DomainException('Competência inválida.');
         $db->beginTransaction();
         try {
+            $q=$db->prepare('SELECT id FROM empresas WHERE id=? AND ativa=1 FOR UPDATE');$q->execute([$empresa]);if(!$q->fetchColumn())throw new DomainException('Empresa indisponível.');
             $q=$db->prepare('SELECT * FROM contratos WHERE empresa_id=? AND id=? FOR UPDATE');
             $q->execute([$empresa,$contrato]);$c=$q->fetch(PDO::FETCH_ASSOC);
             if(!$c||!in_array($c['situacao'],['ATIVO','SUSPENSO'],true)||$c['modalidade_cobranca']!=='RECORRENTE'||$competencia<$c['primeira_competencia']||($c['termino']&&$competencia>$c['termino']))throw new DomainException('Competência indisponível.');
