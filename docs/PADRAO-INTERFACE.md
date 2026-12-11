@@ -36,3 +36,6 @@ Favicon institucional em public/assets/favicon.svg: representação geométrica 
 - Máscaras monetárias devem normalizar o valor enviado ao servidor sem alterar a precisão ou a validação financeira; não converter campos técnicos indiscriminadamente.
 - Operações principais devem utilizar botões padronizados e formulários explícitos ou diálogos acessíveis. Não utilizar details/summary como acesso principal a operações. Expansores ficam restritos a informações complementares.
 - Revisar individualmente tabelas, relatórios e formulários, preservando permissões, CSRF, navegação e acessibilidade. A norma não implica que todas as telas existentes já estejam migradas.
+
+### Tipografia do menu lateral
+Itens principais e Sair: 12 px; subitens, usuário e contexto empresarial: 11 px. Peso 400, inclusive seleção ativa. Marca preservada. Manter dimensões, ícones e navegação existentes.
