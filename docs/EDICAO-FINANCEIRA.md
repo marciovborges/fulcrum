@@ -1,0 +1,2 @@
+# Edição financeira — desenvolvimento
+Edição de pessoa, categoria e centro de custo restrita a títulos sem histórico de baixa; validação por empresa e natureza. Cliente e competência de cobrança contratual permanecem vinculados. Auditoria por campo. Reparcelamento ainda restrito a parcelas sem histórico; não publicar antes dos testes de regressão e da migração 010. Prévia editável e tratamento de estornos após renegociação pendentes.

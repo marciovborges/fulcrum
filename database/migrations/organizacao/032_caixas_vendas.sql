@@ -1,0 +1,1 @@
+ALTER TABLE vendas_pagamentos ADD COLUMN caixa_id BIGINT UNSIGNED NULL, ADD FOREIGN KEY(empresa_id,caixa_id) REFERENCES vendas_caixas(empresa_id,id), ADD INDEX idx_pagamento_caixa(empresa_id,caixa_id);

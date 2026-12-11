@@ -1,0 +1,2 @@
+# Anexos financeiros
+Migração 013. PDF/JPEG/PNG até 10 MiB, vinculados ao título, parcela ou baixa. Validação de hierarquia no serviço e FKs por empresa. Download autenticado, arquivamento e restauração por serviço. Reparcelamento bloqueia exclusão de parcelas com documentos, inclusive arquivados; futura revisão deve preservar histórico. Não copiar anexos ao duplicar título. Formulários de upload, baixa e gestão ainda pendentes. Testar permissões, estornos, concorrência, backups e limites de upload antes da publicação.

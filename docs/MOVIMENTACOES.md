@@ -1,0 +1,2 @@
+# Movimentações financeiras
+Cancelamento lógico permitido apenas sem baixas não estornadas. Extrato de liquidações por período, com sinal de receita/despesa e estorno. Retorna até 201 linhas para detectar truncamento em futura interface. Não representa saldo bancário: ainda faltam saldos iniciais e transferências. Testar concorrência entre baixa e cancelamento, inclusive deadlocks e rollback. Nenhuma migração adicional nesta entrega.
