@@ -426,9 +426,9 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  if($editar&&$cobrar&&$v['modalidade_cobranca']==='ANTECIPADA'&&$v['situacao']==='ATIVO'&&$v['termino']!==null){
  $q=$db->prepare('SELECT id,nome FROM vendas_formas_pagamento WHERE empresa_id=? AND ativo=1 ORDER BY nome');
  $q->execute([$e]);
- $h.='<section class="painel"><h3>Renovar com novo plano de parcelas</h3>'.$form('renovar',$id).'<input type="hidden" name="termino_esperado" value="'.$esc($v['termino']).'">';
+ $h.='<section class="painel ui-alteracao-situacao contrato-formulario"><h3>Renovar com novo plano de parcelas</h3>'.$form('renovar',$id).'<input type="hidden" name="termino_esperado" value="'.$esc($v['termino']).'">';
  $h.='<input type="hidden" name="plano_parcelas[termino_anterior]" value="'.$esc($v['termino']).'">';
- $h.='<div class="contrato-grade"><label>Novo término<input type="date" name="termino_novo" required></label>';
+ $h.='<div class="contrato-grade ui-alteracao-situacao-campos ui-alteracao-situacao-duas-colunas"><label>Novo término<input type="date" name="termino_novo" required></label>';
  $h.='<label>Valor a dividir ou repetir<input type="number" data-moeda-br name="plano_parcelas[valor]" min="0.01" step="0.01" required></label>';
  $h.='<label>Distribuição<select name="plano_parcelas[modo]"><option value="DIVIDIR">Dividir valor</option><option value="REPETIR">Repetir valor</option></select></label>';
  $h.='<label>Quantidade<input type="number" name="plano_parcelas[quantidade]" value="1" min="1" max="120" required></label>';
@@ -436,9 +436,9 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  $h.='<label>Intervalo em dias (0 = mensal)<input type="number" name="plano_parcelas[intervalo]" value="0" min="0" max="365" required></label>';
  $h.='<label>Forma de pagamento<select name="plano_parcelas[forma_pagamento_id]" required><option value="">Selecione</option>';
  foreach($q->fetchAll(PDO::FETCH_ASSOC) as $f)$h.='<option value="'.(int)$f['id'].'">'.$esc($f['nome']).'</option>';
- $h.='</select></label></div><p>As novas competências começam no mês seguinte ao término anterior. As parcelas já emitidas são preservadas.</p>';
- $h.='<label>Motivo<textarea name="motivo" maxlength="250" required></textarea></label>'.$anexo;
- $h.='<label><input type="checkbox" name="confirmar" value="1" required> Confirmo a renovação e a geração das novas parcelas.</label><div class="ui-acoes ui-rodape-formulario"><button class="ui-acao ui-novo">Renovar e gerar parcelas</button></div></form></section>';
+ $h.='</select></label></div><div class="ui-alteracao-situacao-aviso"><strong>Atenção à geração das parcelas</strong><p>As novas competências começam no mês seguinte ao término anterior. As parcelas já emitidas são preservadas.</p></div>';
+ $h.='<label>Motivo<textarea rows="3" name="motivo" maxlength="250" required></textarea></label>'.$anexo;
+ $h.='<label class="ui-alteracao-situacao-confirmacao"><input type="checkbox" name="confirmar" value="1" required> Confirmo a renovação e a geração das novas parcelas.</label><div class="ui-acoes ui-rodape-formulario"><button class="ui-acao ui-novo">Renovar e gerar parcelas</button></div></form></section>';
  }
  }
  $h.='</section>';
