@@ -158,3 +158,7 @@ echo "Regressao de identificacao e classificacao de pessoas OK\n";
 
 exigirInterface(str_contains(\Fulcrum\Modulos\Financeiro\Visoes\Painel::renderizar($d),'Data de referência: 02/12/2026'),'Data de referência deve seguir padrão brasileiro');
 exigirInterface(str_contains($css,'.indicadores-visao-geral .indicador strong{font-size:18px'),'Tipografia compacta da visão geral ausente');
+
+exigirInterface(str_contains($css,'.lateral nav .menu-raiz,.lateral nav .menu-sair button{font-size:12px;font-weight:400}'),'Tipografia principal do menu incorreta');
+exigirInterface(str_contains($css,'.menu-contexto small{font-size:11px;font-weight:400}'),'Tipografia secundária do menu incorreta');
+exigirInterface(str_contains($entrada,"' empresa selecionada':' empresas selecionadas'"),'Concordância do contexto empresarial incorreta');
