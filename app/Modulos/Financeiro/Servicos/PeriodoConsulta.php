@@ -14,6 +14,7 @@ final class PeriodoConsulta {
             'atual'=>[$mes,$mes->modify('last day of this month')],
             'proximo'=>[$mes->modify('+1 month'),$mes->modify('+1 month')->modify('last day of this month')],
             'todos'=>[null,null],
+            'mes'=>[self::validar($inicio)->modify('first day of this month'),self::validar($inicio)->modify('last day of this month')],
             'personalizado'=>[self::validar($inicio),self::validar($fim)],
             default=>throw new \DomainException('Período inválido.')
         };
