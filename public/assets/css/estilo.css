@@ -311,3 +311,28 @@ form.contrato-formulario{max-width:none;width:100%;margin:0}
 .indicador-operacional dt{font-size:12px;line-height:1.35;color:#64748b}
 .indicador-operacional dd{margin:0;font-size:14px;font-weight:500;line-height:1.35;text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .indicadores-nota{font-size:11px;color:#64748b;line-height:1.4}
+
+
+/* Tipografia compartilhada da visão geral: títulos de mesmo nível. */
+h3:has(+ .indicadores-visao-geral),
+.indicadores-operacionais-titulo,
+.painel:has(> .evolucao) > h3,
+.painel:has(+ h3 + .indicadores-visao-geral) > h3 {
+    font-size:16px;
+    font-weight:600;
+    line-height:1.35;
+}
+h3:has(+ .indicadores-visao-geral),
+.indicadores-operacionais-titulo {margin:16px 0 8px}
+.indicadores-visao-geral .indicador span,
+.indicador-operacional dt {font-size:12px;font-weight:400;line-height:1.35}
+.indicador-operacional h3 {font-size:13px;font-weight:500;line-height:1.35}
+.indicadores-visao-geral .indicador strong {font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
+.indicador-operacional dd {font-size:14px;font-weight:600}
+.painel > .evolucao {font-size:12px;line-height:1.35}
+.painel > .evolucao thead th,
+.painel > .evolucao tbody th {font-weight:600}
+.painel > .evolucao td {font-weight:400}
+.painel:has(> .evolucao) > p {font-size:12px;font-weight:400;line-height:1.4}
+.painel > .evolucao + p,
+.indicadores-nota {font-size:11px;font-weight:400;line-height:1.4;color:#64748b}
