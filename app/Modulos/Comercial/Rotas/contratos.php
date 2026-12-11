@@ -261,9 +261,9 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  else $h.='<p>Somente consulta.</p><fieldset disabled>'.$campos($cadastro).'</fieldset>';
  $h.='</div>';
  if($editar&&in_array($v['situacao'],['ATIVO','SUSPENSO'],true)){
- $h.='<section class="painel"><h3>Alterar situação</h3>'.$form('situacao',$id).'<label>Nova situação<select name="situacao" required>';
+ $h.='<section class="painel ui-alteracao-situacao"><h3>Alterar situação</h3>'.$form('situacao',$id).'<div class="ui-alteracao-situacao-campos"><label>Nova situação<select name="situacao" required>';
  foreach(['ATIVO'=>'Reativar','SUSPENSO'=>'Suspender','ENCERRADO'=>'Encerrar','CANCELADO'=>'Cancelar'] as $k=>$l)if(Contratos::transicao($v['situacao'],$k))$h.='<option value="'.$k.'">'.$l.'</option>';
- $h.='</select></label><label>Motivo<textarea name="motivo" maxlength="250" required></textarea></label><p>Encerramento e cancelamento são definitivos. Cobranças já emitidas permanecem exigíveis; parcelas antecipadas sem histórico de baixa podem ser canceladas individualmente nesta consulta, mediante autorização e justificativa.</p><label><input type="checkbox" name="confirmar" value="1" required> Confirmo a alteração de situação.</label><div class="ui-acoes ui-rodape-formulario"><button class="ui-acao ui-novo">Alterar situação</button></div></form></section>';
+ $h.='</select></label><label>Motivo<textarea name="motivo" rows="3" maxlength="250" required placeholder="Informe o motivo da alteração da situação contratual."></textarea></label></div><div class="ui-alteracao-situacao-aviso"><strong>Atenção às consequências da alteração</strong><p>Encerramento e cancelamento são definitivos. Cobranças já emitidas permanecem exigíveis; parcelas antecipadas sem histórico de baixa podem ser canceladas individualmente nesta consulta, mediante autorização e justificativa.</p></div><label class="ui-alteracao-situacao-confirmacao"><input type="checkbox" name="confirmar" value="1" required> Confirmo a alteração de situação.</label><div class="ui-acoes ui-rodape-formulario"><button class="ui-acao ui-novo">Alterar situação</button></div></form></section>';
  }
  }
  if($abaContrato==='servicos'){
