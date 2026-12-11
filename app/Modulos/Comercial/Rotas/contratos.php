@@ -113,11 +113,11 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  $rotulos=['EMITIDA'=>'Já vinculada a título','FORA_VIGENCIA'=>'Fora da vigência','AGUARDANDO'=>'Aguardando data','REVISAO'=>'Revisão de suspensão','ELEGIVEL'=>'Pendente de emissão','FALHA'=>'Falha de validação'];
  $h.='<div class="contrato-grade">';
  foreach($p['contagens'] as $k=>$n)$h.='<div><strong>'.$esc($rotulos[$k]??$k).'</strong><p>'.(int)$n.'</p></div>';
- $h.='</div><div class="tabela-rolagem ui-listagem"><table><thead><tr><th>Contrato</th><th>Competência</th><th>Situação</th></tr></thead><tbody>';
- foreach($p['detalhes'] as $x)$h.='<tr><td><a href="/comercial/contratos?empresa='.$e.'&amp;contrato='.(int)$x['id'].'">'.$esc($x['numero']).'</a></td><td>'.$esc(\Fulcrum\Nucleo\Formato::competencia($x['competencia'])).'</td><td>'.$esc($rotulos[$x['estado']]??$x['estado']).'</td></tr>';
+ $h.='</div>'.$form('lote').'<div class="tabela-rolagem ui-listagem"><table><thead><tr><th>Selecionar</th><th>Contrato</th><th>Competência</th><th>Situação</th></tr></thead><tbody>';
+ foreach($p['detalhes'] as $x)$h.='<tr><td>'.($x['estado']==='ELEGIVEL'?'<input type="checkbox" name="contratos_selecionados[]" value="'.(int)$x['id'].'" checked aria-label="Selecionar contrato '.$esc($x['numero']).'">':'—').'</td><td><a href="/comercial/contratos?empresa='.$e.'&amp;contrato='.(int)$x['id'].'">'.$esc($x['numero']).'</a></td><td>'.$esc(\Fulcrum\Nucleo\Formato::competencia($x['competencia'])).'</td><td>'.$esc($rotulos[$x['estado']]??$x['estado']).'</td></tr>';
  $h.='</tbody></table></div>';
- if(($p['contagens']['ELEGIVEL']??0)>0)$h.=$form('lote').'<label><input type="checkbox" name="confirmar" value="1" required> Confirmo a emissão das cobranças elegíveis.</label><div class="ui-acoes ui-rodape-formulario"><button class="ui-acao ui-novo">Processar cobranças</button></div></form>';
- else $h.='<p>Nenhuma cobrança elegível para emissão neste momento.</p>';
+ if(($p['contagens']['ELEGIVEL']??0)>0)$h.='<label><input type="checkbox" name="confirmar" value="1" required> Confirmo a emissão das cobranças elegíveis.</label><div class="ui-acoes ui-rodape-formulario"><button class="ui-acao ui-novo">Processar cobranças</button></div></form>';
+ else $h.='<p>Nenhuma cobrança elegível para emissão neste momento.</p></form>';
  }
  $h.='<div class="ui-acoes"><a class="ui-acao" href="/comercial/contratos?empresa='.$e.'">Voltar à gestão de contratos</a></div></section>';
  }
@@ -596,7 +596,8 @@ $r->adicionar('POST','/comercial/contratos',static function():void{
  }
  elseif($acao==='lote'){
  if(($_POST['confirmar']??'')!=='1')throw new DomainException('Confirme o processamento.');
- $res=Cobrancas::lote($c,$u,$o,$e);
+ $selecionados=$_POST['contratos_selecionados']??null;if(!is_array($selecionados)||!$selecionados)throw new DomainException('Selecione os contratos para emissão.');
+ $res=Cobrancas::lote($c,$u,$o,$e,$selecionados);
  $h='<p>Emitidos: '.(int)$res['emitidos'].' | Ignorados: '.(int)$res['ignorados'].' | Falhas: '.count($res['falhas']).'</p>';
  foreach($res['falhas'] as $f)$h.='<p>Contrato #'.(int)$f['contrato'].' — '.htmlspecialchars($f['motivo'],ENT_QUOTES,'UTF-8').'</p>';
  pagina('Resultado do processamento',$h.'<a href="/comercial/contratos?empresa='.$e.'">Voltar</a>');return;
