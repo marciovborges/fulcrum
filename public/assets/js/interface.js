@@ -553,3 +553,16 @@ document.querySelectorAll('[data-lote-cobrancas]').forEach(painel=>{
  itens.forEach(i=>i.addEventListener('change',atualizar));
  atualizar();
 });
+
+// Seleção rápida de período; datas só são necessárias na consulta personalizada.
+document.querySelectorAll('[data-periodo-financeiro]').forEach(form => {
+    const seletor = form.querySelector('[name="periodo"]');
+    const campos = form.querySelector('.periodo-personalizado');
+    const atualizar = () => {
+        const personalizado = seletor.value === 'personalizado';
+        campos.hidden = !personalizado;
+        campos.querySelectorAll('input').forEach(campo => { campo.disabled = !personalizado; campo.required = personalizado; });
+    };
+    atualizar();
+    seletor.addEventListener('change', () => { atualizar(); if (seletor.value !== 'personalizado') form.requestSubmit(); });
+});
