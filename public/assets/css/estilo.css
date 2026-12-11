@@ -351,3 +351,11 @@ h3:has(+ .indicadores-visao-geral),
 .ui-alteracao-situacao label.ui-alteracao-situacao-confirmacao{display:flex;align-items:center;gap:8px;margin:12px 0;font-size:13px}
 .ui-alteracao-situacao-confirmacao input[type=checkbox]{width:auto;flex:0 0 auto;margin:0}
 @media(max-width:700px){.ui-alteracao-situacao-campos{grid-template-columns:minmax(0,1fr)}}
+
+/* Extensões do padrão de operações contratuais. */
+.ui-alteracao-situacao-campos.ui-alteracao-situacao-duas-colunas{grid-template-columns:repeat(2,minmax(0,1fr))}
+.ui-alteracao-situacao-linha-inteira{grid-column:1/-1}
+.ui-alteracao-situacao form textarea[name=motivo],.ui-alteracao-situacao-campos input:not([type=checkbox]):not([type=hidden]){display:block;width:100%;max-width:100%;box-sizing:border-box;font:inherit;border:1px solid #cbd5e1;border-radius:6px;padding:9px 12px;background:#fff;color:#182d40}
+.ui-alteracao-situacao form textarea[name=motivo]{min-height:88px;resize:vertical}
+.ui-alteracao-situacao .contrato-secao{margin-top:14px}
+@media(max-width:700px){.ui-alteracao-situacao-campos.ui-alteracao-situacao-duas-colunas{grid-template-columns:minmax(0,1fr)}}
