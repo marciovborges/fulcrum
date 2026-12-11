@@ -67,11 +67,12 @@ final class Cobrancas {
         if(count($linhas)>1000)return ['limite'=>true,'contagens'=>[],'detalhes'=>[]];
         $contagens=array_fill_keys(['EMITIDA','FORA_VIGENCIA','AGUARDANDO','REVISAO','ELEGIVEL','FALHA'],0);$detalhes=[];
         foreach($linhas as $c){
+            $p=[];
             $competencia=($c['mes_cobranca']==='SEGUINTE'?$mes->modify('-1 month'):$mes)->format('Y-m-d');
             try{$p=self::avaliar($db,$c,$competencia,$hoje,true);$estado=$p['estado'];}
             catch(DomainException $x){$estado='FALHA';}
             $contagens[$estado]++;
-            $detalhes[]=['id'=>(int)$c['id'],'numero'=>$c['numero'],'competencia'=>$competencia,'estado'=>$estado];
+            $detalhes[]=['id'=>(int)$c['id'],'numero'=>$c['numero'],'competencia'=>$competencia,'estado'=>$estado,'centavos'=>$estado==='ELEGIVEL'?(int)$p['calculo']['centavos']:null];
         }
         return ['limite'=>false,'contagens'=>$contagens,'detalhes'=>$detalhes];
     }
