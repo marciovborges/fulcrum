@@ -161,10 +161,10 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  pagina($titulos[$secao],$h);return;}
  $campos=static function(array $v)use($db,$e,$esc):string{
  $h='';$camposHtml=[];
- foreach(['pessoa_id'=>['Cliente','pessoas','ativa=1 AND cliente=1'],'categoria_id'=>['Categoria de receita','categorias_financeiras',"ativa=1 AND natureza='RECEITA'"],'centro_custo_id'=>['Centro de custo','centros_custo','ativo=1']] as $k=>[$label,$tab,$where]){
+ foreach(['pessoa_id'=>['Cliente','pessoas','ativa=1 AND cliente=1'],'categoria_id'=>['Categoria de receita','categorias_financeiras',"ativa=1 AND natureza='RECEITA' AND tipo_categoria='ANALITICA'"],'centro_custo_id'=>['Centro de custo','centros_custo','ativo=1']] as $k=>[$label,$tab,$where]){
  $q=$db->prepare("SELECT id,nome FROM $tab WHERE empresa_id=? AND (($where) OR id=?) ORDER BY nome");$q->execute([$e,(int)($v[$k]??0)]);
  $h='<label>'.$label.'<select name="'.$k.'"'.($k==='centro_custo_id'?'':' required').'><option value="">Selecione</option>';
- foreach($q->fetchAll(PDO::FETCH_ASSOC) as $x)$h.='<option value="'.(int)$x['id'].'"'.((int)$x['id']===(int)($v[$k]??0)?' selected':'').'>'.$esc($x['nome']).'</option>';
+ foreach(($k==='categoria_id'?\Fulcrum\Modulos\Financeiro\Servicos\CategoriasFinanceiras::opcoes($db,$e,'RECEITA',(int)($v[$k]??0)):$q->fetchAll(PDO::FETCH_ASSOC)) as $x)$h.='<option value="'.(int)$x['id'].'"'.((int)$x['id']===(int)($v[$k]??0)?' selected':'').'>'.$esc($x['nome']).'</option>';
  $h.='</select></label>';$camposHtml[$k]=$h;
  }
  foreach(['numero'=>['Número','text',80],'descricao'=>['Descrição','text',180],'inicio'=>['Início','date',0],'termino'=>['Término (opcional)','date',0],'primeira_competencia'=>['Primeira competência (dia 01)','date',0],'dia_geracao'=>['Dia de geração','number',0],'dia_vencimento'=>['Dia de vencimento','number',0]] as $k=>[$label,$tipo,$max]){
@@ -331,7 +331,7 @@ $r->adicionar('GET','/comercial/contratos',static function():void{
  $formasManutencao=[];$categoriasManutencao=[];$centrosManutencao=[];
  if($editar&&$cobrar&&in_array($v['situacao'],['ATIVO','SUSPENSO'],true)){
  $q=$db->prepare('SELECT id,nome FROM vendas_formas_pagamento WHERE empresa_id=? AND ativo=1 ORDER BY nome');$q->execute([$e]);$formasManutencao=$q->fetchAll(PDO::FETCH_ASSOC);
- $q=$db->prepare("SELECT id,nome FROM categorias_financeiras WHERE empresa_id=? AND ativa=1 AND natureza='RECEITA' ORDER BY nome");$q->execute([$e]);$categoriasManutencao=$q->fetchAll(PDO::FETCH_ASSOC);
+ $q=$db->prepare("SELECT id,nome FROM categorias_financeiras WHERE empresa_id=? AND ativa=1 AND natureza='RECEITA' AND tipo_categoria='ANALITICA' ORDER BY nome");$q->execute([$e]);$categoriasManutencao=\Fulcrum\Modulos\Financeiro\Servicos\CategoriasFinanceiras::opcoes($db,$e,'RECEITA');
  $q=$db->prepare('SELECT id,nome FROM centros_custo WHERE empresa_id=? AND ativo=1 ORDER BY nome');$q->execute([$e]);$centrosManutencao=$q->fetchAll(PDO::FETCH_ASSOC);
  }
 
@@ -544,7 +544,7 @@ $r->adicionar('POST','/comercial/contratos',static function():void{
  foreach(['quantidade','primeiro_vencimento','intervalo','modo','forma_pagamento_id'] as $k)$h.='<input type="hidden" name="plano_parcelas['.$k.']" value="'.$esc($plano[$k]??0).'">';
  $q=$db->prepare('SELECT id,nome FROM vendas_formas_pagamento WHERE empresa_id=? AND ativo=1 ORDER BY nome');$q->execute([$e]);$formas=$q->fetchAll(PDO::FETCH_ASSOC);
  if(!in_array((int)$plano['forma_pagamento_id'],array_map('intval',array_column($formas,'id')),true))throw new DomainException('Forma de pagamento indisponível.');
- $q=$db->prepare("SELECT id,nome FROM categorias_financeiras WHERE empresa_id=? AND ativa=1 AND natureza='RECEITA' ORDER BY nome");$q->execute([$e]);$cats=$q->fetchAll(PDO::FETCH_ASSOC);
+ $q=$db->prepare("SELECT id,nome FROM categorias_financeiras WHERE empresa_id=? AND ativa=1 AND natureza='RECEITA' AND tipo_categoria='ANALITICA' ORDER BY nome");$q->execute([$e]);$cats=\Fulcrum\Modulos\Financeiro\Servicos\CategoriasFinanceiras::opcoes($db,$e,'RECEITA');
  $q=$db->prepare('SELECT id,nome FROM centros_custo WHERE empresa_id=? AND ativo=1 ORDER BY nome');$q->execute([$e]);$centros=$q->fetchAll(PDO::FETCH_ASSOC);
  $q=$db->prepare('SELECT categoria_id,centro_custo_id FROM contratos WHERE empresa_id=? AND id=?');$q->execute([$e,$id]);$classificacao=$q->fetch(PDO::FETCH_ASSOC);
  $h.='<div class="ui-listagem"><table><thead><tr><th>Competência</th><th>Vencimento</th><th>Valor</th><th>Forma de pagamento</th><th>Plano de contas</th><th>Centro de custo</th><th>Observação</th></tr></thead><tbody>';

@@ -25,3 +25,12 @@ Vencimento quando houver uma parcela, ou Primeiro vencimento quando houver vári
 negociados, Data-base é a referência à qual os prazos em dias serão somados. No modo de datas
 individuais, cada parcela possui sua própria data e o campo de data-base é ocultado.
 Nenhuma dessas melhorias altera o cálculo, as regras de autorização ou os registros existentes.
+
+## Hierarquia de categorias financeiras
+
+Os seletores exibem o caminho da categoria analítica. O cadastro distingue natureza
+(Receita/Despesa) e tipo (Sintética/Analítica). O relatório gerencial por competência
+permite filtrar uma categoria, incluindo todos os descendentes; os subtotais sintéticos
+são apresentados separadamente para não duplicar os totais. O CSV conserva as linhas
+analíticas e apresenta seus caminhos completos. Categorias inativas permanecem
+disponíveis à consulta histórica. A hierarquia atual é aplicada aos períodos anteriores.

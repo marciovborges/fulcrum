@@ -46,7 +46,7 @@ final class ManutencaoParcela
             $novaCategoria=$categoria??(int)$t['categoria_id'];
             $novoCentro=$centro===null?$t['centro_custo_id']:($centro?:null);
             if($categoria!==null){
-                $s=$db->prepare("SELECT id FROM categorias_financeiras WHERE empresa_id=? AND id=? AND ativa=1 AND natureza='RECEITA' FOR UPDATE");$s->execute([$empresa,$novaCategoria]);if(!$s->fetchColumn())throw new DomainException('Categoria inválida.');
+                $s=$db->prepare("SELECT id FROM categorias_financeiras WHERE empresa_id=? AND id=? AND ativa=1 AND natureza='RECEITA' AND tipo_categoria='ANALITICA' FOR UPDATE");$s->execute([$empresa,$novaCategoria]);if(!$s->fetchColumn())throw new DomainException('Categoria inválida.');
             }
             if($centro!==null&&$novoCentro!==null){
                 $s=$db->prepare('SELECT id FROM centros_custo WHERE empresa_id=? AND id=? AND ativo=1 FOR UPDATE');$s->execute([$empresa,$novoCentro]);if(!$s->fetchColumn())throw new DomainException('Centro de custo inválido.');

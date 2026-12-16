@@ -38,6 +38,8 @@ conferir(is_resource($processo),'Inicio do executor protegido');
 fclose($pipes[0]);
 conferir(proc_close($processo)===0,'Executor protegido');
 foreach(\Fulcrum\Nucleo\Migracoes::consultar($db,'organizacao')['linhas'] as $linha)conferir($linha['estado']==='REGISTRADA','Registro de migracao');
+conferir($db->query("SELECT tipo_categoria FROM categorias_financeiras WHERE empresa_id=90 AND id=90")->fetchColumn()==='ANALITICA','Categoria anterior preservada');
+conferir($db->query('SELECT categoria_pai_id FROM categorias_financeiras WHERE empresa_id=90 AND id=90')->fetchColumn()===null,'Categoria anterior permanece na raiz');
 conferir((int)$db->query('SELECT socio FROM pessoas WHERE empresa_id=90 AND id=90')->fetchColumn()===0,'Migracao preserva classificacao anterior');
 $anterior=$db->query("SELECT t.valor,p.valor AS parcela,b.principal,t.observacoes FROM titulos_financeiros t JOIN parcelas_financeiras p ON p.empresa_id=t.empresa_id AND p.titulo_id=t.id JOIN baixas_financeiras b ON b.empresa_id=p.empresa_id AND b.parcela_id=p.id WHERE t.empresa_id=90 AND t.id=90")->fetch(PDO::FETCH_ASSOC);
 conferir($anterior!==false&&$anterior['valor']==='123.45'&&$anterior['parcela']==='123.45'&&$anterior['principal']==='23.45'&&$anterior['observacoes']===null,'Preservacao financeira apos migracoes');
@@ -941,6 +943,54 @@ foreach($titulosManuais as $tid){
 }
 foreach($idsFinanceiros as $pid)$db->prepare('DELETE FROM pessoas WHERE empresa_id=1 AND id=?')->execute([$pid]);
 echo "Integracao de beneficiarios e pagadores sem restricao de papel OK\n";
+
+// Hierarquia: persistência, restricoes, uso transacional e relatorio sem duplicidade.
+$cf=\Fulcrum\Modulos\Financeiro\Servicos\CategoriasFinanceiras::class;
+$relCf=\Fulcrum\Modulos\Financeiro\Servicos\Relatorios::class;
+$baseCf=['tipo_cadastro'=>'categorias_financeiras','empresa_id'=>'1','natureza'=>'DESPESA'];
+$criarCf=static function(string $nome,string $tipo,?int $pai=null,string $natureza='DESPESA')use($pessoaSvc,$central,$baseCf,$db):int{
+ $pessoaSvc::salvar($central,1,1,array_replace($baseCf,['nome'=>$nome,'tipo_categoria'=>$tipo,'categoria_pai_id'=>(string)($pai??''),'natureza'=>$natureza]));
+ $q=$db->prepare('SELECT id FROM categorias_financeiras WHERE empresa_id=1 AND nome=?');$q->execute([$nome]);return (int)$q->fetchColumn();
+};
+$grupoCf=$criarCf('Grupo CI hierarquia','SINTETICA');
+$subCf=$criarCf('Subgrupo CI hierarquia','SINTETICA',$grupoCf);
+$folhaCf=$criarCf('Folha CI hierarquia','ANALITICA',$subCf);
+$folha2Cf=$criarCf('Segunda CI hierarquia','ANALITICA',$grupoCf);
+$receitaCf=$criarCf('Grupo receita CI hierarquia','SINTETICA',null,'RECEITA');
+$editarCf=static fn(int $id,array $d)=>$pessoaSvc::salvar($central,1,1,array_replace($baseCf,['id'=>(string)$id],$d));
+$estadoCf=static fn(int $id,string $ativo)=>$editarCf($id,['operacao'=>'estado','ativo'=>$ativo]);
+$nega(fn()=>$editarCf($grupoCf,['nome'=>'Grupo CI hierarquia','tipo_categoria'=>'SINTETICA','categoria_pai_id'=>(string)$subCf]));
+$nega(fn()=>$editarCf($subCf,['nome'=>'Subgrupo CI hierarquia','tipo_categoria'=>'ANALITICA']));
+$nega(fn()=>$criarCf('Pai analitico CI','ANALITICA',$folhaCf));
+$nega(fn()=>$criarCf('Pai de outra natureza CI','ANALITICA',$receitaCf));
+$nega(fn()=>$criarCf('Pai de outra empresa CI','ANALITICA',2));
+$nega(fn()=>$estadoCf($grupoCf,'0'));
+$opCf=array_column($cf::opcoes($db,1,'DESPESA'),'nome','id');
+conferir(!isset($opCf[$grupoCf])&&!isset($opCf[$subCf])&&$opCf[$folhaCf]==='Grupo CI hierarquia / Subgrupo CI hierarquia / Folha CI hierarquia','Seletores analiticos com caminho');
+$pagCf=$cf::paginar($db,[['id'=>1]],['busca'=>'Subgrupo CI hierarquia','natureza'=>'DESPESA','tipo_categoria'=>'ANALITICA']);
+conferir($pagCf['total']===1&&(int)$pagCf['registros'][0]['id']===$folhaCf,'Filtro por caminho e natureza');
+$dadosCf=['natureza'=>'DESPESA','descricao'=>'Hierarquia CI','pessoa_id'=>1,'valor'=>'12.34','data_emissao'=>'2098-11-01','data_competencia'=>'2098-11-01'];
+$parcCf=[['valor'=>'12.34','vencimento'=>'2098-11-10']];
+$nega(fn()=>$tf::criar($central,1,1,1,$dadosCf+['categoria_id'=>$grupoCf],$parcCf));
+$tidCf=$tf::criar($central,1,1,1,$dadosCf+['categoria_id'=>$folhaCf],$parcCf);
+$nega(fn()=>$ef::salvar($central,1,1,1,array_replace($dadosCf,['acao'=>'editar_titulo','titulo_id'=>$tidCf,'categoria_id'=>$grupoCf])));
+$nega(fn()=>$editarCf($folhaCf,['nome'=>'Folha CI hierarquia','tipo_categoria'=>'SINTETICA']));
+$nega(fn()=>$editarCf($folhaCf,['nome'=>'Folha CI hierarquia','tipo_categoria'=>'ANALITICA','natureza'=>'RECEITA']));
+$tid2Cf=$tf::criar($central,1,1,1,array_replace($dadosCf,['categoria_id'=>$folha2Cf,'valor'=>'5.66']),[['valor'=>'5.66','vencimento'=>'2098-11-10']]);
+$rCf=$relCf::competencia($central,1,1,'2098-11-01','2098-11-30',1,$grupoCf);
+conferir(count($rCf['linhas'])===2,'Filtro de grupo inclui descendentes');
+$hCf=\Fulcrum\Modulos\Financeiro\Visoes\Relatorios::renderizar($rCf,'2098-11-01','2098-11-30');
+conferir(str_contains($hCf,'<h3>Despesas</h3><strong>R$ 18,00</strong>')&&str_contains($hCf,'Subtotais por categoria sintética'),'Subtotais sem dupla contagem');
+$rCf=$relCf::competencia($central,1,1,'2098-11-01','2098-11-30',1,$subCf);
+conferir(count($rCf['linhas'])===1&&$rCf['linhas'][0]['valor']==='12.34','Filtro de subgrupo');
+$nega(fn()=>$relCf::competencia($central,1,1,'2098-11-01','2098-11-30',1,2));
+$estadoCf($folhaCf,'0');$estadoCf($subCf,'0');
+$nega(fn()=>$estadoCf($folhaCf,'1'));
+$estadoCf($subCf,'1');$estadoCf($folhaCf,'1');
+foreach([$tidCf,$tid2Cf] as $tid){$db->prepare('DELETE FROM parcelas_financeiras WHERE empresa_id=1 AND titulo_id=?')->execute([$tid]);$db->prepare('DELETE FROM titulos_financeiros WHERE empresa_id=1 AND id=?')->execute([$tid]);}
+foreach([$folhaCf,$folha2Cf,$subCf,$grupoCf,$receitaCf] as $cid)$db->prepare('DELETE FROM categorias_financeiras WHERE empresa_id=1 AND id=?')->execute([$cid]);
+echo "Integracao hierarquia de categorias OK\n";
+
 
 
 $forma=$formas::salvar($central,1,1,1,0,'Dinheiro CI','DINHEIRO',1,true);

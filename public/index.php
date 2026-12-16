@@ -234,7 +234,7 @@ $r->adicionar('GET','/cadastros',static function():void{
         $tipo=$_GET['tipo']??null;
         if($tipo===null)ir('/cadastros?tipo=pessoas');
         if(!is_string($tipo)||!isset($tipos[$tipo]))throw new DomainException('Cadastro inválido.');
-        $filtros=array_intersect_key($_GET,array_flip(['busca','empresa','situacao','pagina','_ui_filtro']));
+        $filtros=array_intersect_key($_GET,array_flip(['busca','empresa','situacao','pagina','_ui_filtro','natureza','tipo_categoria']));
         $p=\Fulcrum\Modulos\Financeiro\Servicos\CadastrosBasicos::paginar($db,$tipo,$empresas,$filtros);
         $listas=[$tipo=>$p['registros']];
         pagina($tipos[$tipo][0],\Fulcrum\Modulos\Financeiro\Visoes\Cadastros::renderizar($listas,$empresas,$editaveis,[$tipo=>$p],$filtros));
@@ -480,7 +480,8 @@ $r->adicionar('GET','/relatorios',static function():void{
  try{
   $inicio=is_string($_GET['inicio']??null)?$_GET['inicio']:date('Y-m-01');$fim=is_string($_GET['fim']??null)?$_GET['fim']:date('Y-m-d');
   $filtro=$_GET['empresa']??'';if(!is_string($filtro))throw new DomainException('Empresa inválida.');$empresa=$filtro===''?null:filter_var($filtro,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);if($empresa===false)throw new DomainException('Empresa inválida.');
-  $d=\Fulcrum\Modulos\Financeiro\Servicos\Relatorios::competencia(BancoDados::central(),(int)$_SESSION['usuario_id'],(int)($_SESSION['organizacao_id']??0),$inicio,$fim,$empresa);
+  $filtroCategoria=$_GET['categoria']??'';if(!is_string($filtroCategoria))throw new DomainException('Categoria inválida.');$categoria=$filtroCategoria===''?null:filter_var($filtroCategoria,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);if($categoria===false)throw new DomainException('Categoria inválida.');
+  $d=\Fulcrum\Modulos\Financeiro\Servicos\Relatorios::competencia(BancoDados::central(),(int)$_SESSION['usuario_id'],(int)($_SESSION['organizacao_id']??0),$inicio,$fim,$empresa,$categoria);
   if(($_GET['formato']??null)==='csv'){\Fulcrum\Modulos\Financeiro\Visoes\Relatorios::csv($d);return;}
   pagina('Resultado gerencial por competência',\Fulcrum\Modulos\Financeiro\Visoes\Relatorios::renderizar($d,$inicio,$fim));
  }catch(DomainException $e){http_response_code(400);pagina('Relatórios','<p>'.htmlspecialchars($e->getMessage(),ENT_QUOTES,'UTF-8').'</p><a href="/">Voltar</a>');}

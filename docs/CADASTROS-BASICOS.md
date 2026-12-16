@@ -9,3 +9,17 @@ No cadastro de Pessoas, a classificação é independente do tipo (pessoa físic
 Cliente, Fornecedor, Funcionário e Sócio são papéis cumulativos. Funcionário exige pessoa física;
 Sócio pode ser pessoa física ou jurídica. A migração organizacional `041_pessoas_socios.sql`
 acrescenta `socio` com valor padrão 0, sem reclassificar pessoas existentes.
+
+## Categorias financeiras hierárquicas (migração 042)
+
+Cada empresa mantém suas próprias categorias de Receita e Despesa. As categorias
+existentes permanecem analíticas de primeiro nível, com IDs, vínculos e valores
+preservados. Crie uma sintética para agrupar categorias e selecione-a como
+categoria superior ao editar ou cadastrar uma subordinada. Admitem-se vários
+níveis; ciclos, vínculos entre empresas/naturezas e pais analíticos são proibidos.
+Somente analíticas ativas são elegíveis para novos títulos, contratos e vendas.
+Categorias com vínculos não podem virar sintéticas nem mudar de natureza; grupos
+com filhos não podem virar analíticos. Inative os filhos antes do grupo e reative
+o grupo antes dos filhos. Alterações de hierarquia reclassificam a apresentação
+gerencial inclusive dos períodos anteriores, sem modificar títulos ou baixas.
+A unicidade de nome por empresa e natureza permanece.

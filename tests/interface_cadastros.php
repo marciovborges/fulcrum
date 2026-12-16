@@ -199,3 +199,15 @@ $rotasEdicao=file_get_contents(dirname(__DIR__).'/app/Modulos/Financeiro/Rotas/e
 exigirInterface(str_contains($financeiro,'CamposTitulo::datas()')&&str_contains($financeiro,'CamposTitulo::vencimento()'),'Inclusão manual deve usar campos comuns');
 exigirInterface(str_contains($rotasEdicao,'CamposTitulo::datas((string)$t[\'data_emissao\'],(string)$t[\'data_competencia\'])')&&str_contains($rotasEdicao,'CamposTitulo::datas()')&&str_contains($rotasEdicao,'CamposTitulo::vencimento(2)'),'Edição, duplicação e reparcelamento devem compartilhar campos');
 echo "Datas de emissão, competência e vencimento dos títulos OK\n";
+
+$cf=\Fulcrum\Modulos\Financeiro\Servicos\CategoriasFinanceiras::class;
+$cats=$cf::organizar([
+ ['id'=>1,'empresa_id'=>7,'nome'=>'Administrativas','natureza'=>'DESPESA','tipo_categoria'=>'SINTETICA','categoria_pai_id'=>null,'ativa'=>1],
+ ['id'=>2,'empresa_id'=>7,'nome'=>'Energia & água','natureza'=>'DESPESA','tipo_categoria'=>'ANALITICA','categoria_pai_id'=>1,'ativa'=>1],
+ ['id'=>3,'empresa_id'=>7,'nome'=>'Vendas','natureza'=>'RECEITA','tipo_categoria'=>'ANALITICA','categoria_pai_id'=>null,'ativa'=>1],
+]);
+$hc=Cadastros::renderizar(['categorias_financeiras'=>$cats],$emp,$emp,['categorias_financeiras'=>['arvore'=>$cats,'total'=>3,'pagina'=>1,'limite'=>50]]);
+foreach(['<th>Natureza</th>','<td>Receita</td>','<td>Despesa</td>','<td>Sintética</td>','<td>Analítica</td>','Administrativas / Energia &amp; água','name="categoria_pai_id"','data-natureza="DESPESA"','name="tipo_categoria"','name="natureza"'] as $marca)
+ exigirInterface(str_contains($hc,$marca),'Interface de categoria ausente: '.$marca);
+exigirInterface(!str_contains(Cadastros::renderizar(['categorias_financeiras'=>$cats],$emp,[]),'data-form-categoria'),'Edição de categoria exposta sem permissão');
+echo "Interface da hierarquia financeira OK\n";

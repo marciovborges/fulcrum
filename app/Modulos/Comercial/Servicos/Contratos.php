@@ -59,7 +59,7 @@ final class Contratos {
                 if($ultima!==null&&$ultima!==false&&((int)$anterior['pessoa_id']!==$dados[0]||$anterior['inicio']!==$dados[5]||$anterior['primeira_competencia']!==$dados[7]||($dados[6]!==null&&substr($dados[6],0,7)<substr($ultima,0,7))))throw new DomainException('Alteração incompatível com cobranças existentes.');
             }
             $s=$db->prepare('SELECT id FROM pessoas WHERE empresa_id=? AND id=? AND ativa=1 AND cliente=1 FOR UPDATE');$s->execute([$empresa,$dados[0]]);if(!$s->fetchColumn())throw new DomainException('Cliente inválido.');
-            $s=$db->prepare("SELECT id FROM categorias_financeiras WHERE empresa_id=? AND id=? AND ativa=1 AND natureza='RECEITA' FOR UPDATE");$s->execute([$empresa,$dados[1]]);if(!$s->fetchColumn())throw new DomainException('Categoria inválida.');
+            $s=$db->prepare("SELECT id FROM categorias_financeiras WHERE empresa_id=? AND id=? AND ativa=1 AND natureza='RECEITA' AND tipo_categoria='ANALITICA' FOR UPDATE");$s->execute([$empresa,$dados[1]]);if(!$s->fetchColumn())throw new DomainException('Categoria inválida.');
             if($dados[2]){$s=$db->prepare('SELECT id FROM centros_custo WHERE empresa_id=? AND id=? AND ativo=1 FOR UPDATE');$s->execute([$empresa,$dados[2]]);if(!$s->fetchColumn())throw new DomainException('Centro inválido.');}
             if($id===null){
                 $composicao=array_key_exists('itens',$d)?ItensContratuais::preparar($db,$empresa,$d['itens']):null;

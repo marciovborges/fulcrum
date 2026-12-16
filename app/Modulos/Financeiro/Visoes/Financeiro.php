@@ -47,7 +47,8 @@ final class Financeiro {
         foreach($editaveis as $e){
             $id=(int)$e['id'];$listas=[];
             $listas['pessoas']=PessoasFinanceiras::listar($db,$id);
-            foreach(['categorias_financeiras'=>"ativa=1 AND natureza=".$db->quote($natureza),'centros_custo'=>'ativo=1','contas_financeiras'=>'ativa=1'] as $t=>$f){
+            $listas['categorias_financeiras']=\Fulcrum\Modulos\Financeiro\Servicos\CategoriasFinanceiras::opcoes($db,$id,$natureza);
+            foreach(['centros_custo'=>'ativo=1','contas_financeiras'=>'ativa=1'] as $t=>$f){
                 $s=$db->prepare("SELECT id,nome FROM $t WHERE empresa_id=? AND $f ORDER BY nome");$s->execute([$id]);$listas[$t]=$s->fetchAll(\PDO::FETCH_ASSOC);
             }
             $contas[$id]=$listas['contas_financeiras'];

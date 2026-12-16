@@ -617,3 +617,17 @@ document.querySelectorAll('[data-seletor-pessoa]').forEach(bloco=>{
  pessoa.form?.addEventListener('reset',()=>setTimeout(atualizar,0));
  atualizar();
 });
+
+// Categorias superiores devem pertencer à empresa e natureza do formulário.
+document.querySelectorAll('[data-form-categoria]').forEach(form=>{
+ const superior=form.elements.categoria_pai_id,empresa=form.elements.empresa_id,natureza=form.elements.natureza;
+ if(!superior||!empresa||!natureza)return;
+ const ajustar=()=>{
+  for(const op of superior.options){
+   if(!op.value)continue;
+   op.hidden=op.disabled=op.dataset.empresa!==empresa.value||op.dataset.natureza!==natureza.value;
+  }
+  if(superior.selectedOptions[0]?.disabled)superior.value='';
+ };
+ empresa.addEventListener('change',ajustar);natureza.addEventListener('change',ajustar);ajustar();
+});

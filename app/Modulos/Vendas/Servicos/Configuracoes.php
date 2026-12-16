@@ -13,7 +13,7 @@ final class Configuracoes {
   try{
    $s=$db->prepare('SELECT id FROM empresas WHERE id=? AND ativa=1 FOR UPDATE');$s->execute([$e]);if(!$s->fetchColumn())throw new DomainException('Empresa indisponível.');
    $s=$db->prepare('SELECT id FROM estoque_locais WHERE empresa_id=? AND id=? AND ativo=1 FOR UPDATE');$s->execute([$e,$local]);if(!$s->fetchColumn())throw new DomainException('Local indisponível.');
-   $s=$db->prepare("SELECT id FROM categorias_financeiras WHERE empresa_id=? AND id=? AND ativa=1 AND natureza='RECEITA' FOR UPDATE");$s->execute([$e,$categoria]);if(!$s->fetchColumn())throw new DomainException('Categoria indisponível.');
+   $s=$db->prepare("SELECT id FROM categorias_financeiras WHERE empresa_id=? AND id=? AND ativa=1 AND natureza='RECEITA' AND tipo_categoria='ANALITICA' FOR UPDATE");$s->execute([$e,$categoria]);if(!$s->fetchColumn())throw new DomainException('Categoria indisponível.');
    $db->prepare('INSERT INTO vendas_pdv_parametros(empresa_id,local_id,categoria_id) VALUES(?,?,?) ON DUPLICATE KEY UPDATE local_id=VALUES(local_id),categoria_id=VALUES(categoria_id)')->execute([$e,$local,$categoria]);
    Permissoes::auditar($db,$u,'vendas.configurar_pdv',json_encode(['empresa'=>$e,'local'=>$local,'categoria'=>$categoria],JSON_THROW_ON_ERROR));
    $db->commit();

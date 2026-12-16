@@ -9,7 +9,7 @@ final class CadastrosBasicos {
     public const TIPOS=[
         'pessoas'=>['Pessoas','ativa',['nome','apelido','tipo','documento','email','telefone','nome_fantasia','cep','logradouro','numero','complemento','bairro','municipio','uf','inscricao_estadual','inscricao_municipal','cliente','fornecedor','funcionario','socio']],
         'contas_financeiras'=>['Contas financeiras','ativa',['nome','tipo']],
-        'categorias_financeiras'=>['Categorias financeiras','ativa',['nome','natureza']],
+        'categorias_financeiras'=>['Categorias financeiras','ativa',['nome','natureza','tipo_categoria','categoria_pai_id']],
         'centros_custo'=>['Centros de custo','ativo',['nome']]
     ];
     public static function contexto(PDO $central,int $u,int $org,string $permissao): array {
@@ -22,6 +22,7 @@ final class CadastrosBasicos {
     public static function listar(PDO $db,string $tipo,array $empresas): array {
         if(!isset(self::TIPOS[$tipo]))throw new DomainException('Cadastro inválido.');
         if(!$empresas)return [];
+        if($tipo==='categorias_financeiras')return CategoriasFinanceiras::arvore($db,array_map('intval',array_column($empresas,'id')));
         $ids=array_map('intval',array_column($empresas,'id'));
         $campos=implode(',',self::TIPOS[$tipo][2]);
         $estado=self::TIPOS[$tipo][1];
@@ -30,6 +31,7 @@ final class CadastrosBasicos {
     }
     public static function paginar(PDO $db,string $tipo,array $empresas,array $filtros): array {
         if(!isset(self::TIPOS[$tipo]))throw new DomainException('Cadastro inválido.');
+        if($tipo==='categorias_financeiras')return CategoriasFinanceiras::paginar($db,$empresas,$filtros);
         $busca=$filtros['busca']??'';$situacao=$filtros['situacao']??'';$empresa=$filtros['empresa']??'';
         $pagina=filter_var($filtros['pagina']??1,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>100000]]);
         if($pagina===false||!is_string($busca)||!mb_check_encoding($busca,'UTF-8')||mb_strlen($busca)>180||!in_array($situacao,['','1','0'],true)||!is_string($empresa))throw new DomainException('Filtro inválido.');
@@ -71,6 +73,7 @@ final class CadastrosBasicos {
         if(!$empresa||!in_array($empresa,array_map('intval',array_column($empresas,'id')),true))throw new DomainException('Empresa não autorizada.');
         $id=filter_var($dados['id']??0,FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);
         if($id===false)throw new DomainException('Registro inválido.');
+        if($tipo==='categorias_financeiras'){CategoriasFinanceiras::salvar($db,$u,$empresa,$id,$dados);return;}
         $acao=$dados['operacao']??'salvar';
         $estado=self::TIPOS[$tipo][1];
         $db->beginTransaction();
