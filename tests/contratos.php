@@ -20,3 +20,19 @@ if(array_column(P::personalizar($plano,$ajustes),'valor')!==['40.00','30.00','30
 $ajustes[0]['valor']='41.00';
 try{P::personalizar($plano,$ajustes);throw new RuntimeException('Total divergente aceito.');}catch(DomainException $e){}
 echo "OK: parcelamento contratual\n";
+
+
+use Fulcrum\Modulos\Comercial\Visoes\CarteiraContratos as Carteira;
+if(Carteira::cliente(['apelido'=>'Loja 01','cliente'=>'REDE L R DISTRIBUIDORA LTDA','nome_fantasia'=>'Mercado Central'])!=='<strong>Loja 01</strong><br><small>REDE L R DISTRIBUIDORA LTDA</small><br><small>Mercado Central</small>')throw new RuntimeException('Identificação do cliente divergente.');
+if(Carteira::cliente(['apelido'=>'','cliente'=>'Empresa Ltda','nome_fantasia'=>' empresa ltda '])!=='<strong>Empresa Ltda</strong>')throw new RuntimeException('Identificação duplicada.');
+if(Carteira::cliente(['apelido'=>'<script>','cliente'=>'A & B','nome_fantasia'=>null])!=='<strong>&lt;script&gt;</strong><br><small>A &amp; B</small>')throw new RuntimeException('Identificação do cliente sem escape.');
+if(Carteira::cliente(['cliente'=>null,'nome_fantasia'=>'Comércio'])!=='<strong>Comércio</strong>' || Carteira::cliente([])!=='—')throw new RuntimeException('Identificação sem campos opcionais divergente.');
+$cenarios=[
+    [['modalidade_cobranca'=>'ANTECIPADA','parcelas_geradas'=>'12'],'<span class="situacao-financeira quitado">Geradas</span><br><small>12 parcelas</small>'],
+    [['modalidade_cobranca'=>'ANTECIPADA','parcelas_geradas'=>0],'<span class="situacao-financeira parcial">Não geradas</span>'],
+    [['modalidade_cobranca'=>'RECORRENTE','parcelas_geradas'=>0,'cobrancas_geradas'=>2],'<span class="situacao-financeira aberto">Cobranças emitidas</span><br><small>2 cobranças</small><br><small>Recorrente</small>'],
+    [['modalidade_cobranca'=>'RECORRENTE','parcelas_geradas'=>0,'cobrancas_geradas'=>0],'<span class="situacao-financeira cancelado">Sem cobranças</span><br><small>Recorrente</small>'],
+    [['modalidade_cobranca'=>'ANTECIPADA','parcelas_geradas'=>1,'cobrancas_geradas'=>1],'<span class="situacao-financeira quitado">Geradas</span><br><small>1 parcela / 1 cobrança</small>'],
+];
+foreach($cenarios as [$dados,$esperado])if(Carteira::parcelas($dados)!==$esperado)throw new RuntimeException('Marcador de geração divergente.');
+echo "OK: identificação e geração na gestão de contratos\n";

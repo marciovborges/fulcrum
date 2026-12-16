@@ -33,3 +33,9 @@ Em Contratos → Gestão → Abrir contrato, utilize as abas Dados gerais, Servi
 Na aba Cobranças, contratos recorrentes ativos sem término permitem gerar lotes de 1 a 120 cobranças, repetindo o valor vigente. A próxima competência é calculada a partir do histórico individual e em lote. A confirmação preserva a modalidade recorrente e a vigência indeterminada. Lotes posteriores exigem nova prévia. Históricos com lacunas e reajustes futuros exigem revisão. A competência permanece mensal, mesmo quando o intervalo de vencimentos é personalizado.
 
 Em Dados gerais, alterações de término em contratos recorrentes admitem motivo opcional e não podem excluir competências faturadas ou valores registrados. A primeira competência pode ser corrigida antes de cobranças e reajustes, com atualização do valor inicial e auditoria. Contratos antecipados seguem as regras de renovação. Reajustes recorrentes não podem atingir competências já faturadas individualmente ou em lote.
+
+## Consulta da carteira
+
+Na Gestão de contratos, a coluna Cliente apresenta o apelido em destaque, seguido do nome/razão social e do nome fantasia distintos e disponíveis. A pesquisa contempla os três campos, além do número e da descrição do contrato.
+
+A coluna Parcelas indica se existem parcelas vinculadas ao contrato e informa a quantidade registrada. Para a modalidade recorrente, também identifica as cobranças emitidas por competência. A indicação é de geração, não de pagamento, quitação ou completude de um plano; os vínculos históricos permanecem mesmo após cancelamentos. A consulta respeita a empresa autorizada e não cria ou modifica registros.
