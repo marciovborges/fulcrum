@@ -359,3 +359,6 @@ h3:has(+ .indicadores-visao-geral),
 .ui-alteracao-situacao form textarea[name=motivo]{min-height:88px;resize:vertical}
 .ui-alteracao-situacao .contrato-secao{margin-top:14px}
 @media(max-width:700px){.ui-alteracao-situacao-campos.ui-alteracao-situacao-duas-colunas{grid-template-columns:minmax(0,1fr)}}
+
+/* O modo de datas individuais dispensa a data-base do parcelamento. */
+[data-campo-vencimento][hidden]{display:none!important}

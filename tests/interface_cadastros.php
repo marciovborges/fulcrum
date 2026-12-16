@@ -183,3 +183,19 @@ foreach(['DESPESA'=>'Beneficiário','RECEITA'=>'Pagador'] as $natureza=>$rotulo)
 $selecao=$seletor::renderizar('DESPESA',$listaPessoas,99);
 exigirInterface(!str_contains($selecao,'value="99"')&&str_contains($selecao,'inativo ou indisponível'),'Pessoa original indisponível não pode ser selecionada');
 echo "Seletor de pessoas nos titulos financeiros OK\n";
+
+$camposTitulo=\Fulcrum\Modulos\Financeiro\Visoes\CamposTitulo::class;
+$hoje=date('Y-m-d');
+$datasTitulo=$camposTitulo::datas();
+foreach(['Data de emissão','Data de competência','name="data_emissao" value="'.$hoje.'" required','name="data_competencia" value="'.$hoje.'" required'] as $marca)
+ exigirInterface(str_contains($datasTitulo,$marca),'Data padrão do título: '.$marca);
+$datasEditadas=$camposTitulo::datas('2026-11-15','2026-10-31');
+exigirInterface(str_contains($datasEditadas,'name="data_emissao" value="2026-11-15"')&&str_contains($datasEditadas,'name="data_competencia" value="2026-10-31"'),'Edição deve preservar datas registradas');
+foreach([1=>'Vencimento',2=>'Primeiro vencimento'] as $quantidade=>$rotulo){
+ $venc=$camposTitulo::vencimento($quantidade);
+ exigirInterface(str_contains($venc,'data-rotulo-vencimento>'.$rotulo.'</span>')&&str_contains($venc,'name="vencimento" required'),'Rotulo inicial de vencimento incorreto');
+}
+$rotasEdicao=file_get_contents(dirname(__DIR__).'/app/Modulos/Financeiro/Rotas/edicao.php');
+exigirInterface(str_contains($financeiro,'CamposTitulo::datas()')&&str_contains($financeiro,'CamposTitulo::vencimento()'),'Inclusão manual deve usar campos comuns');
+exigirInterface(str_contains($rotasEdicao,'CamposTitulo::datas((string)$t[\'data_emissao\'],(string)$t[\'data_competencia\'])')&&str_contains($rotasEdicao,'CamposTitulo::datas()')&&str_contains($rotasEdicao,'CamposTitulo::vencimento(2)'),'Edição, duplicação e reparcelamento devem compartilhar campos');
+echo "Datas de emissão, competência e vencimento dos títulos OK\n";

@@ -13,3 +13,15 @@ financeira e o vínculo com a empresa; permissões, baixas e proteção de orige
 As integrações de contratos e vendas continuam exigindo cliente ativo, e o vínculo de fornecedor
 no estoque não foi alterado. A migração 041 deve ser aplicada em homologação antes da liberação
 do novo código, segundo os procedimentos de backup e manutenção existentes.
+
+
+## Datas dos títulos manuais
+
+A data de emissão representa a formalização da obrigação ou do direito, e a data de competência
+representa o período econômico correspondente. As duas são inicialmente preenchidas com a data
+atual do ambiente nos formulários de inclusão e duplicação, e permanecem editáveis. Na edição,
+são exibidas as datas efetivamente registradas. Para parcelamentos regulares, o rótulo é
+Vencimento quando houver uma parcela, ou Primeiro vencimento quando houver várias. Nos prazos
+negociados, Data-base é a referência à qual os prazos em dias serão somados. No modo de datas
+individuais, cada parcela possui sua própria data e o campo de data-base é ocultado.
+Nenhuma dessas melhorias altera o cálculo, as regras de autorização ou os registros existentes.

@@ -32,12 +32,36 @@ if (selecao) {
 
 document.addEventListener('DOMContentLoaded',()=>{const b=document.getElementById('imprimir-relatorio');if(b)b.addEventListener('click',()=>window.print());});
 
+// Rótulo do vencimento acompanha o modo real de parcelamento do título.
+function atualizarVencimentoFinanceiro(formulario){
+ const grupo=formulario.querySelector('[data-campo-vencimento]');
+ if(!grupo)return;
+ const rotulo=grupo.querySelector('[data-rotulo-vencimento]');
+ const base=formulario.elements.vencimento;
+ const modo=formulario.elements.modo?.value||'mensal';
+ const quantidade=Number(formulario.elements.quantidade?.value||1);
+ const datasIndividuais=modo==='datas';
+ rotulo.textContent=modo==='prazos'?'Data-base':(quantidade>1?'Primeiro vencimento':'Vencimento');
+ grupo.hidden=datasIndividuais;
+ base.required=!datasIndividuais;
+}
+
+document.querySelectorAll('[data-campo-vencimento]').forEach(grupo=>{
+ const formulario=grupo.closest('form');
+ const atualizar=()=>atualizarVencimentoFinanceiro(formulario);
+ formulario.elements.quantidade?.addEventListener('input',atualizar);
+ formulario.elements.quantidade?.addEventListener('change',atualizar);
+ formulario.elements.modo?.addEventListener('change',atualizar);
+ formulario.addEventListener('reset',()=>setTimeout(atualizar,0));
+ atualizar();
+});
+
 document.querySelectorAll('.gerar-previa').forEach(botao=>{
  const f=botao.closest('form'), c=f.querySelector('.previa-parcelas'), campo=f.elements.parcelas_personalizadas, modo=f.elements.modo, base=f.elements.vencimento;
  const cents=v=>{if(!/^\d{1,13}(?:[.,]\d{1,2})?$/.test(v))throw Error('Valor inválido.');const [a,b='']=v.replace(',','.').split('.');return BigInt(a)*100n+BigInt(b.padEnd(2,'0'));};
  const dec=v=>String(v/100n)+'.'+String(v%100n).padStart(2,'0');
  const date=v=>{const d=new Date(v+'T00:00:00Z');if(!/^\d{4}-\d{2}-\d{2}$/.test(v)||!Number.isFinite(+d)||d.toISOString().slice(0,10)!==v||v<'1000-01-01')throw Error('Data inválida.');return d;};
- const ajustar=()=>{base.required=modo.value!=='datas';f.elements.quantidade.required=!['datas','prazos'].includes(modo.value);f.elements.intervalo.required=modo.value==='intervalo';f.elements.prazos.required=modo.value==='prazos';campo.required=modo.value==='datas';};
+ const ajustar=()=>{base.required=modo.value!=='datas';f.elements.quantidade.required=!['datas','prazos'].includes(modo.value);f.elements.intervalo.required=modo.value==='intervalo';f.elements.prazos.required=modo.value==='prazos';campo.required=modo.value==='datas';atualizarVencimentoFinanceiro(f);};
  modo.addEventListener('change',ajustar);ajustar();
  botao.addEventListener('click',()=>{
  try{
