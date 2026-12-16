@@ -42,4 +42,4 @@ try{
   Migracoes::registrar($db,'organizacao',$f);
  }
  echo "Migracoes registradas.".PHP_EOL;
-}catch(Throwable $e){fwrite(STDERR,"Interrompido: ".get_class($e).". Nao repita DDL parcialmente aplicado; confira o banco e o backup.\n");exit(1);}
+}catch(Throwable $e){if(($limite??0)===42&&getenv('FULCRUM_CI')==='1'&&getenv('GITHUB_ACTIONS')==='true')fwrite(STDERR,"Diagnostico CI isolado: ".$e->getMessage().PHP_EOL);fwrite(STDERR,"Interrompido: ".get_class($e).". Nao repita DDL parcialmente aplicado; confira o banco e o backup.\n");exit(1);}
