@@ -1,2 +1,15 @@
 # Modelo financeiro 0.4.0 — proposta inicial
 Título representa obrigação ou direito; parcela representa vencimento; baixa representa liquidação. Valores em DECIMAL, nunca float. Natureza define entrada ou saída. Valor de caixa = principal + juros + multa - desconto; estorno inverte o efeito. Saldo da parcela = valor menos principal líquido de estornos. Serviço futuro deve bloquear parcela com FOR UPDATE, validar soma das parcelas, natureza da categoria, vínculos ativos, saldo disponível para baixa e identidade integral do estorno; proibir estorno de estorno. Não editar ou excluir baixas. As chaves compostas impedem vínculos entre empresas no mesmo banco. Transferências, saldo inicial e conciliação ainda não modelados; não apresentar saldo bancário completo a partir desta estrutura. Migração 004 depende de 003 e não deve ser aplicada antes de homologação. Não há interface nem serviços financeiros nesta entrega.
+
+
+## Atualização — participantes dos títulos financeiros
+
+Nos lançamentos manuais, tanto o Beneficiário (Contas a Pagar) quanto o Pagador (Contas a Receber)
+podem ser qualquer pessoa ativa da empresa autorizada, independentemente do papel cadastral,
+inclusive sem classificação. O seletor permite pesquisa por nome, nome fantasia, apelido e
+CPF/CNPJ, e filtro opcional por classificação. A regra vale também na edição e duplicação manual.
+A seleção é revalidada no servidor sob bloqueio transacional. As categorias mantêm a natureza
+financeira e o vínculo com a empresa; permissões, baixas e proteção de origem mantêm-se.
+As integrações de contratos e vendas continuam exigindo cliente ativo, e o vínculo de fornecedor
+no estoque não foi alterado. A migração 041 deve ser aplicada em homologação antes da liberação
+do novo código, segundo os procedimentos de backup e manutenção existentes.

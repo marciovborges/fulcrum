@@ -30,7 +30,7 @@ final class Titulos {
         }catch(\Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
     }
     // Uso interno: o chamador valida autorização e controla a transação.
-    public static function inserirNaTransacao(PDO $db,int $u,int $empresa,array $dados,array $parcelas):int {
+    public static function inserirNaTransacao(PDO $db,int $u,int $empresa,array $dados,array $parcelas,bool $exigirCliente=false):int {
         if(!$db->inTransaction())throw new \LogicException('Transação obrigatória.');
         $natureza=$dados['natureza']??'';
         if(!in_array($natureza,['RECEITA','DESPESA'],true))throw new DomainException('Natureza inválida.');
@@ -43,8 +43,7 @@ final class Titulos {
         foreach($parcelas as $p){$v=self::centavos((string)$p['valor']);if($v<=0)throw new DomainException('Parcela inválida.');$soma+=$v;$linhas[]=[self::data((string)$p['vencimento']),self::decimal($v)];}
         if($valor<=0||$soma!==$valor)throw new DomainException('Soma das parcelas divergente.');
             $pessoa=(int)($dados['pessoa_id']??0);$categoria=(int)($dados['categoria_id']??0);$centro=(int)($dados['centro_custo_id']??0);
-            $papel=$natureza==='RECEITA'?'cliente':'fornecedor';
-            $s=$db->prepare("SELECT id FROM pessoas WHERE empresa_id=? AND id=? AND ativa=1 AND $papel=1 FOR UPDATE");$s->execute([$empresa,$pessoa]);if(!$s->fetchColumn())throw new DomainException('Pessoa inválida.');
+            PessoasFinanceiras::validar($db,$empresa,$pessoa,$exigirCliente);
             $s=$db->prepare('SELECT id FROM categorias_financeiras WHERE empresa_id=? AND id=? AND ativa=1 AND natureza=? FOR UPDATE');$s->execute([$empresa,$categoria,$natureza]);if(!$s->fetchColumn())throw new DomainException('Categoria inválida.');
             if($centro){$s=$db->prepare('SELECT id FROM centros_custo WHERE empresa_id=? AND id=? AND ativo=1 FOR UPDATE');$s->execute([$empresa,$centro]);if(!$s->fetchColumn())throw new DomainException('Centro inválido.');}
             $s=$db->prepare('INSERT INTO titulos_financeiros(empresa_id,pessoa_id,categoria_id,centro_custo_id,natureza,descricao,documento,observacoes,data_emissao,data_competencia,valor) VALUES(?,?,?,?,?,?,?,?,?,?,?)');

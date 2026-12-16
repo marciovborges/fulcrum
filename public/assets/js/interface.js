@@ -566,3 +566,30 @@ document.querySelectorAll('[data-periodo-financeiro]').forEach(form => {
     atualizar();
     seletor.addEventListener('change', () => { atualizar(); if (seletor.value !== 'personalizado') form.requestSubmit(); });
 });
+
+// Filtros locais do seletor financeiro: não alteram empresa nem elegibilidade no servidor.
+document.querySelectorAll('[data-seletor-pessoa]').forEach(bloco=>{
+ const filtros=bloco.querySelector('[data-filtros-pessoa]'),busca=bloco.querySelector('[data-busca-pessoa]'),tipo=bloco.querySelector('[data-classificacao-pessoa]'),pessoa=bloco.querySelector('[name="pessoa_id"]'),resultado=bloco.querySelector('[data-resultado-pessoa]');
+ const normalizar=v=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').trim();
+ const opcoes=Array.from(pessoa.options).slice(1);
+ const atualizar=()=>{
+  const termo=normalizar(busca.value),doc=termo.replace(/[^a-z0-9]/g,'');
+  let total=0;
+  opcoes.forEach(opcao=>{
+   const papeis=opcao.dataset.papeis.split(' ').filter(Boolean);
+   const documento=normalizar(opcao.dataset.documento).replace(/[^a-z0-9]/g,'');
+   const corresponde=(!termo||normalizar(opcao.textContent).includes(termo)||(doc&&documento.includes(doc)))&&(!tipo.value||(tipo.value==='sem_classificacao'?!papeis.length:papeis.includes(tipo.value)));
+   if(corresponde)total++;
+   // Uma seleção já feita não é descartada pela alteração do filtro.
+   opcao.hidden=!corresponde&&!opcao.selected;
+   opcao.disabled=opcao.hidden;
+  });
+  resultado.textContent=total===0?'Nenhuma pessoa corresponde aos filtros.':total+(total===1?' pessoa encontrada.':' pessoas encontradas.');
+ };
+ filtros.hidden=false;
+ busca.addEventListener('input',atualizar);
+ tipo.addEventListener('change',atualizar);
+ pessoa.addEventListener('change',atualizar);
+ pessoa.form?.addEventListener('reset',()=>setTimeout(atualizar,0));
+ atualizar();
+});

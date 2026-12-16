@@ -3,6 +3,7 @@ declare(strict_types=1);
 namespace Fulcrum\Modulos\Financeiro\Visoes;
 use Fulcrum\Nucleo\ProtecaoCsrf;
 use Fulcrum\Nucleo\IdentificacaoPessoa;
+use Fulcrum\Modulos\Financeiro\Servicos\PessoasFinanceiras;
 final class Financeiro {
     private static function e($v):string{return htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');}
     private static function inicio(string $acao,int $empresa,string $natureza,array $contexto=[]):string{return '<form method="post" enctype="multipart/form-data" action="/financeiro"><input type="hidden" name="csrf" value="'.self::e(ProtecaoCsrf::token()).'"><input type="hidden" name="acao" value="'.$acao.'"><input type="hidden" name="empresa_id" value="'.$empresa.'"><input type="hidden" name="natureza" value="'.$natureza.'"><input type="hidden" name="retorno_consulta" value="'.self::e(http_build_query($contexto)).'">';}
@@ -45,14 +46,15 @@ final class Financeiro {
         $nomes=array_column($empresas,'nome','id');$ids=array_map('intval',array_column($editaveis,'id'));$contas=[];
         foreach($editaveis as $e){
             $id=(int)$e['id'];$listas=[];
-            foreach(['pessoas'=>"ativa=1 AND ".($natureza==='RECEITA'?'cliente':'fornecedor')."=1",'categorias_financeiras'=>"ativa=1 AND natureza=".$db->quote($natureza),'centros_custo'=>'ativo=1','contas_financeiras'=>'ativa=1'] as $t=>$f){
+            $listas['pessoas']=PessoasFinanceiras::listar($db,$id);
+            foreach(['categorias_financeiras'=>"ativa=1 AND natureza=".$db->quote($natureza),'centros_custo'=>'ativo=1','contas_financeiras'=>'ativa=1'] as $t=>$f){
                 $s=$db->prepare("SELECT id,nome FROM $t WHERE empresa_id=? AND $f ORDER BY nome");$s->execute([$id]);$listas[$t]=$s->fetchAll(\PDO::FETCH_ASSOC);
             }
             $contas[$id]=$listas['contas_financeiras'];
             $janela='novo-financeiro-'.$id;
             $botoes.='<button type="button" class="novo-lancamento ui-acao ui-novo" data-janela="'.$janela.'" aria-haspopup="dialog">+ Novo lançamento'.(count($editaveis)>1?' — '.self::e($e['nome']):'').'</button>';
             $h.='<dialog id="'.$janela.'" class="janela-sobreposta" aria-labelledby="'.$janela.'-titulo"><header class="janela-sobreposta-cabecalho"><h3 id="'.$janela.'-titulo">Novo lançamento — '.self::e($e['nome']).'</h3><button type="button" class="janela-fechar" aria-label="Fechar">×</button></header><section class="janela-sobreposta-corpo">'.self::inicio('criar',$id,$natureza,$contexto).
-            self::select('pessoa_id','Pessoa',$listas['pessoas']).self::select('categoria_id','Categoria',$listas['categorias_financeiras']).self::select('centro_custo_id','Centro de custo',$listas['centros_custo'],true).
+            SeletorPessoa::renderizar($natureza,$listas['pessoas']).self::select('categoria_id','Categoria',$listas['categorias_financeiras']).self::select('centro_custo_id','Centro de custo',$listas['centros_custo'],true).
             '<label>Descrição<input name="descricao" maxlength="250" required></label><label>Documento<input name="documento" maxlength="100"></label><label>Observações<textarea name="observacoes" maxlength="2000" rows="4"></textarea></label><label>Emissão<input type="date" name="data_emissao" required></label><label>Competência<input type="date" name="data_competencia" required></label><label>Valor total (R$)<input name="valor" type="number" data-moeda-br min="0.01" step="0.01" required></label><label>Número de parcelas<input name="quantidade" type="number" min="1" max="360" value="1" required></label><label>Primeiro vencimento / data-base<input type="date" name="vencimento" required></label>'.self::periodicidade().self::anexo().'<button>Salvar título</button></form></section></dialog>';
         }
         $resumo='';
@@ -75,7 +77,7 @@ final class Financeiro {
             $h.='<div class="painel estado-vazio"><strong>'.($pagina===1?'Nenhuma conta '.$rotulo.' no período selecionado':'Nenhum registro nesta página').'</strong><p>'.($pagina===1?($editaveis?'Utilize a opção Novo lançamento para cadastrar uma conta.':'Não há registros para as empresas selecionadas.'):'Retorne à página anterior.').'</p></div>';
             return $h.($pagina>1?'<p><a href="'.$urlPeriodo.'&amp;pagina='.($pagina-1).'">Anterior</a></p>':''). $resumo.'</div>';
         }
-        $h.='<p class="ui-listagem-info">Até 50 parcelas por página, ordenadas por vencimento.</p><div class="tabela-rolagem ui-listagem"><table><thead><tr><th>Vencimento</th><th>Descrição</th><th>Pessoa</th><th>Empresa</th><th>Parcela</th><th>Valor (R$)</th><th>Saldo (R$)</th><th>Situação</th><th>Ações</th></tr></thead><tbody>';
+        $h.='<p class="ui-listagem-info">Até 50 parcelas por página, ordenadas por vencimento.</p><div class="tabela-rolagem ui-listagem"><table><thead><tr><th>Vencimento</th><th>Descrição</th><th>'.SeletorPessoa::rotulo($natureza).'</th><th>Empresa</th><th>Parcela</th><th>Valor (R$)</th><th>Saldo (R$)</th><th>Situação</th><th>Ações</th></tr></thead><tbody>';
         $janelas='';$origens=[];
         foreach($parcelas as $p){
             $id=(int)$p['empresa_id'];$pid=(int)$p['id'];

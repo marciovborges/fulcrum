@@ -38,6 +38,7 @@ conferir(is_resource($processo),'Inicio do executor protegido');
 fclose($pipes[0]);
 conferir(proc_close($processo)===0,'Executor protegido');
 foreach(\Fulcrum\Nucleo\Migracoes::consultar($db,'organizacao')['linhas'] as $linha)conferir($linha['estado']==='REGISTRADA','Registro de migracao');
+conferir((int)$db->query('SELECT socio FROM pessoas WHERE empresa_id=90 AND id=90')->fetchColumn()===0,'Migracao preserva classificacao anterior');
 $anterior=$db->query("SELECT t.valor,p.valor AS parcela,b.principal,t.observacoes FROM titulos_financeiros t JOIN parcelas_financeiras p ON p.empresa_id=t.empresa_id AND p.titulo_id=t.id JOIN baixas_financeiras b ON b.empresa_id=p.empresa_id AND b.parcela_id=p.id WHERE t.empresa_id=90 AND t.id=90")->fetch(PDO::FETCH_ASSOC);
 conferir($anterior!==false&&$anterior['valor']==='123.45'&&$anterior['parcela']==='123.45'&&$anterior['principal']==='23.45'&&$anterior['observacoes']===null,'Preservacao financeira apos migracoes');
 $db->exec("INSERT INTO empresas(id,nome) VALUES(1,'A'),(2,'B')");
@@ -876,7 +877,7 @@ $db->exec("INSERT INTO perfis_permissoes VALUES(1,'cadastros.editar')");
 
 // Exercita o serviço real de pessoas com a permissão cadastral vigente.
 $pessoaSvc=\Fulcrum\Modulos\Financeiro\Servicos\CadastrosBasicos::class;
-$dadosPessoa=['tipo_cadastro'=>'pessoas','empresa_id'=>'1','nome'=>'Pessoa teste servico CI','tipo'=>'FISICA','documento'=>'529.982.247-25','cliente'=>'1','apelido'=>'Apelido servico CI','cep'=>'48000-000','uf'=>'ba'];
+$dadosPessoa=['tipo_cadastro'=>'pessoas','empresa_id'=>'1','nome'=>'Pessoa teste servico CI','tipo'=>'FISICA','documento'=>'529.982.247-25','cliente'=>'1','socio'=>'1','apelido'=>'Apelido servico CI','cep'=>'48000-000','uf'=>'ba'];
 $pessoaSvc::salvar($central,1,1,$dadosPessoa);
 $idPessoaTeste=(int)$db->query("SELECT id FROM pessoas WHERE empresa_id=1 AND nome='Pessoa teste servico CI'")->fetchColumn();
 conferir($idPessoaTeste>0,'Inclusao pelo servico de pessoas');
@@ -885,13 +886,62 @@ try{
  throw new RuntimeException('Duplicidade aceita pelo servico');
 }catch(DomainException $e){conferir(str_contains($e->getMessage(),'CPF/CNPJ já cadastrado'),'Mensagem de duplicidade documental');}
 $pessoaSvc::salvar($central,1,1,['tipo_cadastro'=>'pessoas','empresa_id'=>'1','id'=>(string)$idPessoaTeste,'nome'=>'Pessoa teste editada CI']);
-$s=$db->prepare('SELECT nome,documento,apelido,cep,uf,cliente FROM pessoas WHERE empresa_id=1 AND id=?');$s->execute([$idPessoaTeste]);$pessoaTeste=$s->fetch(PDO::FETCH_ASSOC);
-conferir($pessoaTeste['nome']==='Pessoa teste editada CI'&&$pessoaTeste['documento']==='52998224725'&&$pessoaTeste['apelido']==='Apelido servico CI'&&$pessoaTeste['cep']==='48000000'&&$pessoaTeste['uf']==='BA'&&(int)$pessoaTeste['cliente']===1,'Edicao parcial preserva dados cadastrais');
+$s=$db->prepare('SELECT nome,documento,apelido,cep,uf,cliente,socio FROM pessoas WHERE empresa_id=1 AND id=?');$s->execute([$idPessoaTeste]);$pessoaTeste=$s->fetch(PDO::FETCH_ASSOC);
+conferir($pessoaTeste['nome']==='Pessoa teste editada CI'&&$pessoaTeste['documento']==='52998224725'&&$pessoaTeste['apelido']==='Apelido servico CI'&&$pessoaTeste['cep']==='48000000'&&$pessoaTeste['uf']==='BA'&&(int)$pessoaTeste['cliente']===1&&(int)$pessoaTeste['socio']===1,'Edicao parcial preserva dados cadastrais');
 $nega(fn()=>$pessoaSvc::salvar($central,1,1,array_replace($dadosPessoa,['empresa_id'=>'2'])));
 $nega(fn()=>$pessoaSvc::salvar($central,1,1,array_replace($dadosPessoa,['documento'=>'11111111111'])));
 conferir(!$db->inTransaction(),'Sem transacao residual no cadastro de pessoas');
 $db->prepare('DELETE FROM pessoas WHERE empresa_id=1 AND id=?')->execute([$idPessoaTeste]);
 echo "Integracao do servico de pessoas OK\n";
+
+// Qualquer pessoa ativa da empresa participa de títulos manuais, sem afrouxar origens comerciais.
+$pf=\Fulcrum\Modulos\Financeiro\Servicos\PessoasFinanceiras::class;
+$tf=\Fulcrum\Modulos\Financeiro\Servicos\Titulos::class;
+$ef=\Fulcrum\Modulos\Financeiro\Servicos\Edicao::class;
+$basePessoa=['tipo_cadastro'=>'pessoas','empresa_id'=>'1','tipo'=>'FISICA'];
+$idsFinanceiros=[];
+foreach(['cliente','fornecedor','funcionario','socio','nenhum','inativo'] as $papel){
+ $dados=array_replace($basePessoa,['nome'=>'Financeiro CI '.$papel]);
+ if(!in_array($papel,['nenhum','inativo'],true))$dados[$papel]='1';
+ $pessoaSvc::salvar($central,1,1,$dados);
+ $q=$db->prepare('SELECT id FROM pessoas WHERE empresa_id=1 AND nome=?');$q->execute([$dados['nome']]);
+ $idsFinanceiros[$papel]=(int)$q->fetchColumn();
+}
+$nega(fn()=>$pessoaSvc::salvar($central,1,1,array_replace($basePessoa,['nome'=>'Socio inválido','socio'=>'2'])));
+$pessoaSvc::salvar($central,1,1,['tipo_cadastro'=>'pessoas','empresa_id'=>'1','id'=>(string)$idsFinanceiros['inativo'],'operacao'=>'estado','ativo'=>'0']);
+$disponiveis=array_map('intval',array_column($pf::listar($db,1),'id'));
+foreach($idsFinanceiros as $papel=>$pid)conferir(in_array($pid,$disponiveis,true)===($papel!=='inativo'),'Elegibilidade de '.$papel);
+conferir(!in_array(2,$disponiveis,true),'Seletor nao consulta outra empresa');
+$parcelasManuais=[['valor'=>'100.00','vencimento'=>'2099-12-10']];
+$titulosManuais=[];
+foreach(['DESPESA'=>3,'RECEITA'=>1] as $natureza=>$categoria){
+ $baseTitulo=['natureza'=>$natureza,'descricao'=>'Titulo manual CI','categoria_id'=>$categoria,'valor'=>'100.00','data_emissao'=>'2099-12-01','data_competencia'=>'2099-12-01'];
+ foreach($idsFinanceiros as $papel=>$pid){
+  $dados=$baseTitulo+['pessoa_id'=>$pid];
+  if($papel==='inativo'){$nega(fn()=>$tf::criar($central,1,1,1,$dados,$parcelasManuais));continue;}
+  $tid=$tf::criar($central,1,1,1,$dados,$parcelasManuais);$titulosManuais[]=$tid;
+  $q=$db->prepare('SELECT pessoa_id FROM titulos_financeiros WHERE empresa_id=1 AND id=?');$q->execute([$tid]);
+  conferir((int)$q->fetchColumn()===$pid,'Titulo manual '.$natureza.' '.$papel);
+  $edicao=array_replace($dados,['acao'=>'editar_titulo','titulo_id'=>$tid,'pessoa_id'=>$idsFinanceiros['socio']]);
+  $ef::salvar($central,1,1,1,$edicao);
+  $q->execute([$tid]);conferir((int)$q->fetchColumn()===$idsFinanceiros['socio'],'Edicao manual para socio');
+  $nega(fn()=>$ef::salvar($central,1,1,1,array_replace($edicao,['pessoa_id'=>2])));
+  $nega(fn()=>$ef::salvar($central,1,1,1,array_replace($edicao,['pessoa_id'=>$idsFinanceiros['inativo']])));
+ }
+ $nega(fn()=>$tf::criar($central,1,1,1,$baseTitulo+['pessoa_id'=>2],$parcelasManuais));
+ $nega(fn()=>$tf::criar($central,1,1,2,$baseTitulo+['pessoa_id'=>2],$parcelasManuais));
+}
+$db->beginTransaction();
+try{
+ $nega(fn()=>$tf::inserirNaTransacao($db,1,1,$baseTitulo+['pessoa_id'=>$idsFinanceiros['socio']],$parcelasManuais,exigirCliente:true));
+}finally{$db->rollBack();}
+foreach($titulosManuais as $tid){
+ $db->prepare('DELETE FROM parcelas_financeiras WHERE empresa_id=1 AND titulo_id=?')->execute([$tid]);
+ $db->prepare('DELETE FROM titulos_financeiros WHERE empresa_id=1 AND id=?')->execute([$tid]);
+}
+foreach($idsFinanceiros as $pid)$db->prepare('DELETE FROM pessoas WHERE empresa_id=1 AND id=?')->execute([$pid]);
+echo "Integracao de beneficiarios e pagadores sem restricao de papel OK\n";
+
 
 $forma=$formas::salvar($central,1,1,1,0,'Dinheiro CI','DINHEIRO',1,true);
 conferir($forma>0,'Cadastro de forma de pagamento');

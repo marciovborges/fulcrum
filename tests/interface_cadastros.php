@@ -148,9 +148,9 @@ $documentos=file_get_contents(dirname(__DIR__).'/app/Modulos/Financeiro/Rotas/do
 exigirInterface(str_contains($documentos,'accept=".pdf,.jpg,.jpeg,.png" required')&&str_contains($documentos,'Envio obrigatório.'),'Anexo financeiro obrigatório ausente');
 echo "Regressao estrutural de rodapes e anexos OK\n";
 
-$pessoa=['pessoas'=>[['id'=>9,'empresa_id'=>7,'nome'=>'Pessoa & Teste','apelido'=>'Apelido teste','nome_fantasia'=>'Fantasia teste','documento'=>'12345678901','cliente'=>1,'fornecedor'=>1,'funcionario'=>1,'ativa'=>1]]];
+$pessoa=['pessoas'=>[['id'=>9,'empresa_id'=>7,'nome'=>'Pessoa & Teste','apelido'=>'Apelido teste','nome_fantasia'=>'Fantasia teste','documento'=>'12345678901','cliente'=>1,'fornecedor'=>1,'funcionario'=>1,'socio'=>1,'ativa'=>1]]];
 $hp=Cadastros::renderizar($pessoa,$emp,$emp);
-foreach(['Pessoa &amp; Teste','Apelido teste','Fantasia teste','123.456.789-01','Cliente · Fornecedor · Funcionário','name="apelido"','name="funcionario"','ui-rodape-formulario'] as $marca)
+foreach(['Pessoa &amp; Teste','Apelido teste','Fantasia teste','123.456.789-01','Cliente · Fornecedor · Funcionário · Sócio','name="apelido"','name="funcionario"','name="socio"','ui-rodape-formulario'] as $marca)
  exigirInterface(str_contains($hp,$marca),'Cadastro de pessoas: componente ausente '.$marca);
 exigirInterface(str_contains($hp,'Pessoa &amp; Teste<br><small><em>(Fantasia teste — Apelido teste)</em></small>'),'Apresentação compacta do cadastro de pessoas divergente');
 $hpLeitura=Cadastros::renderizar($pessoa,$emp,[]);
@@ -167,3 +167,19 @@ exigirInterface(str_contains($entrada,"' empresa selecionada':' empresas selecio
 foreach(['indicadores-operacionais','indicador-operacional-linha','aria-hidden="true">›'] as $marca) exigirInterface(str_contains($entrada,$marca),'Indicador operacional: '.$marca);
 foreach(['.indicador-operacional dt{font-size:12px','.indicador-operacional dd{margin:0;font-size:14px;font-weight:500','.indicadores-nota{font-size:11px'] as $marca) exigirInterface(str_contains($css,$marca),'Estilo operacional: '.$marca);
 echo "Indicadores operacionais: padrao visual OK\n";
+
+$seletor=\Fulcrum\Modulos\Financeiro\Visoes\SeletorPessoa::class;
+$listaPessoas=[
+ ['id'=>9,'nome'=>'Sócio & CI','documento'=>'52998224725','socio'=>1],
+ ['id'=>10,'nome'=>'Sem classificação','apelido'=>'Outro nome'],
+ ['id'=>11,'nome'=>'Fornecedor CI','fornecedor'=>1]
+];
+foreach(['DESPESA'=>'Beneficiário','RECEITA'=>'Pagador'] as $natureza=>$rotulo){
+ $selecao=$seletor::renderizar($natureza,$listaPessoas,9);
+ foreach([$rotulo,'name="pessoa_id" required','data-busca-pessoa','data-classificacao-pessoa','data-papeis="socio"','data-papeis=""','data-documento="52998224725" selected','Sócio &amp; CI','Outro nome','Fornecedor CI'] as $marca)
+  exigirInterface(str_contains($selecao,$marca),'Seletor financeiro: '.$marca);
+ exigirInterface(!str_contains($selecao,'name="classificacao"'),'Filtro visual não deve restringir o servidor');
+}
+$selecao=$seletor::renderizar('DESPESA',$listaPessoas,99);
+exigirInterface(!str_contains($selecao,'value="99"')&&str_contains($selecao,'inativo ou indisponível'),'Pessoa original indisponível não pode ser selecionada');
+echo "Seletor de pessoas nos titulos financeiros OK\n";

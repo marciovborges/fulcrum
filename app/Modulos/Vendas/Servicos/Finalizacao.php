@@ -69,7 +69,7 @@ final class Finalizacao {
     if(!$pessoa)throw new DomainException('Configure o consumidor não identificado da empresa.');
    }
    $parcelas=$preparados===null?[['valor'=>$valor,'vencimento'=>$vencimento]]:array_map(static fn($p)=>['valor'=>$p['valor'],'vencimento'=>$p['vencimento']],$preparados);
-   $titulo=Titulos::inserirNaTransacao($db,$u,$e,['natureza'=>'RECEITA','descricao'=>'Venda '.$v,'documento'=>'VENDA-'.$v,'pessoa_id'=>(int)$pessoa,'categoria_id'=>$categoria,'valor'=>$valor,'data_emissao'=>$emissao,'data_competencia'=>$emissao],$parcelas);
+   $titulo=Titulos::inserirNaTransacao($db,$u,$e,['natureza'=>'RECEITA','descricao'=>'Venda '.$v,'documento'=>'VENDA-'.$v,'pessoa_id'=>(int)$pessoa,'categoria_id'=>$categoria,'valor'=>$valor,'data_emissao'=>$emissao,'data_competencia'=>$emissao],$parcelas,exigirCliente:true);
    $db->prepare('INSERT INTO vendas_finalizacoes(empresa_id,venda_id,titulo_id,local_id,categoria_id,emissao,vencimento,total) VALUES(?,?,?,?,?,?,?,?)')->execute([$e,$v,$titulo,$local,$categoria,$emissao,$vencimento,$valor]);
    if($preparados!==null)Pagamentos::registrar($db,$u,$e,$v,$titulo,$preparados,$sessaoCaixa);
    $s=$db->prepare("UPDATE vendas SET situacao='FINALIZADA' WHERE empresa_id=? AND id=? AND situacao='RASCUNHO'");$s->execute([$e,$v]);

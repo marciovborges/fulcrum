@@ -26,7 +26,7 @@ final class Cobrancas {
             if($p['estado']!=='ELEGIVEL'){$db->commit();return null;}
             $r=$p['calculo'];
             $valor=Titulos::decimal($r['centavos']);
-            $id=Titulos::inserirNaTransacao($db,$u,$empresa,['natureza'=>'RECEITA','descricao'=>mb_substr('Contrato '.$c['numero'].' - '.$c['descricao'].' - '.substr($competencia,0,7),0,250),'pessoa_id'=>$c['pessoa_id'],'categoria_id'=>$c['categoria_id'],'centro_custo_id'=>$c['centro_custo_id'],'valor'=>$valor,'data_emissao'=>$hoje,'data_competencia'=>$competencia],[['valor'=>$valor,'vencimento'=>$r['vencimento']]]);
+            $id=Titulos::inserirNaTransacao($db,$u,$empresa,['natureza'=>'RECEITA','descricao'=>mb_substr('Contrato '.$c['numero'].' - '.$c['descricao'].' - '.substr($competencia,0,7),0,250),'pessoa_id'=>$c['pessoa_id'],'categoria_id'=>$c['categoria_id'],'centro_custo_id'=>$c['centro_custo_id'],'valor'=>$valor,'data_emissao'=>$hoje,'data_competencia'=>$competencia],[['valor'=>$valor,'vencimento'=>$r['vencimento']]],exigirCliente:true);
             $db->prepare('INSERT INTO contratos_cobrancas(empresa_id,contrato_id,competencia,titulo_id) VALUES(?,?,?,?)')->execute([$empresa,$contrato,$competencia,$id]);
             Permissoes::auditar($db,$u,'comercial.cobranca','empresa='.$empresa.' contrato='.$contrato.' competencia='.$competencia.' titulo='.$id);
             $db->commit();return $id;

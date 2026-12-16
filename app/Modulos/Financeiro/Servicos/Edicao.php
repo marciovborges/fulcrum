@@ -121,8 +121,7 @@ final class Edicao {
                 $categoria=filter_var($d['categoria_id']??$t['categoria_id'],FILTER_VALIDATE_INT);
                 $centro=filter_var(($d['centro_custo_id']??$t['centro_custo_id'])?:0,FILTER_VALIDATE_INT);
                 if(!$pessoa||!$categoria||$centro===false||$centro<0)throw new DomainException('Cadastro inválido.');
-                $papel=$t['natureza']==='RECEITA'?'cliente':'fornecedor';
-                $s=$db->prepare("SELECT id FROM pessoas WHERE empresa_id=? AND id=? AND ativa=1 AND $papel=1 FOR UPDATE");$s->execute([$e,$pessoa]);if(!$s->fetchColumn())throw new DomainException('Pessoa inválida.');
+                PessoasFinanceiras::validar($db,$e,$pessoa);
                 $s=$db->prepare('SELECT id FROM categorias_financeiras WHERE empresa_id=? AND id=? AND ativa=1 AND natureza=? FOR UPDATE');$s->execute([$e,$categoria,$t['natureza']]);if(!$s->fetchColumn())throw new DomainException('Categoria inválida.');
                 if($centro){$s=$db->prepare('SELECT id FROM centros_custo WHERE empresa_id=? AND id=? AND ativo=1 FOR UPDATE');$s->execute([$e,$centro]);if(!$s->fetchColumn())throw new DomainException('Centro inválido.');}
                 if($pessoa!==(int)$t['pessoa_id']){$s=$db->prepare('SELECT 1 FROM contratos_cobrancas WHERE empresa_id=? AND titulo_id=?');$s->execute([$e,$id]);if($s->fetchColumn())throw new DomainException('Cliente de cobrança contratual não pode ser alterado.');}

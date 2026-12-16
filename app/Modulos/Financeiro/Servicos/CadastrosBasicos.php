@@ -7,7 +7,7 @@ use Fulcrum\Nucleo\ContextoEmpresa;
 use Fulcrum\Nucleo\Permissoes;
 final class CadastrosBasicos {
     public const TIPOS=[
-        'pessoas'=>['Pessoas','ativa',['nome','apelido','tipo','documento','email','telefone','nome_fantasia','cep','logradouro','numero','complemento','bairro','municipio','uf','inscricao_estadual','inscricao_municipal','cliente','fornecedor','funcionario']],
+        'pessoas'=>['Pessoas','ativa',['nome','apelido','tipo','documento','email','telefone','nome_fantasia','cep','logradouro','numero','complemento','bairro','municipio','uf','inscricao_estadual','inscricao_municipal','cliente','fornecedor','funcionario','socio']],
         'contas_financeiras'=>['Contas financeiras','ativa',['nome','tipo']],
         'categorias_financeiras'=>['Categorias financeiras','ativa',['nome','natureza']],
         'centros_custo'=>['Centros de custo','ativo',['nome']]
@@ -89,7 +89,7 @@ final class CadastrosBasicos {
                     $v=$dados[$campo]??'';
                     if(!is_string($v))throw new DomainException('Campo inválido.');
                     $v=trim($v);
-                    if(in_array($campo,['cliente','fornecedor','funcionario'],true)){if(!in_array($v,['','0','1'],true))throw new DomainException('Classificação inválida.');if($campo==='funcionario'&&$v==='1'&&($dados['tipo']??$anterior['tipo']??null)!=='FISICA')throw new DomainException('Funcionário deve ser pessoa física.');$valores[]=$v==='1'?1:0;continue;}
+                    if(in_array($campo,['cliente','fornecedor','funcionario','socio'],true)){if(!in_array($v,['','0','1'],true))throw new DomainException('Classificação inválida.');if($campo==='funcionario'&&$v==='1'&&($dados['tipo']??$anterior['tipo']??null)!=='FISICA')throw new DomainException('Funcionário deve ser pessoa física.');$valores[]=$v==='1'?1:0;continue;}
                     if($campo==='nome'&&($v===''||mb_strlen($v)>($tipo==='pessoas'?180:150)))throw new DomainException('Nome inválido.');
                     if($campo==='tipo'&&!in_array($v,$tipo==='pessoas'?['FISICA','JURIDICA']:['CAIXA','BANCO','CARTEIRA'],true))throw new DomainException('Tipo inválido.');
                     if($campo==='natureza'&&!in_array($v,['RECEITA','DESPESA'],true))throw new DomainException('Natureza inválida.');

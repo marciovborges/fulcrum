@@ -3,7 +3,8 @@ declare(strict_types=1);
 use Fulcrum\Nucleo\Autenticacao;
 use Fulcrum\Nucleo\BancoDados;
 use Fulcrum\Nucleo\ProtecaoCsrf;
-use Fulcrum\Modulos\Financeiro\Servicos\Edicao;
+use Fulcrum\Modulos\Financeiro\Servicos\{Edicao,PessoasFinanceiras};
+use Fulcrum\Modulos\Financeiro\Visoes\SeletorPessoa;
 $r->adicionar('GET','/financeiro/editar',static function():void{
  if(!Autenticacao::autenticado())ir('/login');
  try{
@@ -21,8 +22,8 @@ $r->adicionar('GET','/financeiro/editar',static function():void{
  $h='<div class="painel">'.$form('editar_titulo');
  foreach(['descricao'=>'Descrição','documento'=>'Documento','data_emissao'=>'Emissão','data_competencia'=>'Competência'] as $k=>$l)$h.='<label>'.$l.'<input name="'.$k.'" type="'.(str_starts_with($k,'data_')?'date':'text').'" value="'.$esc($t[$k]).'"'.($k==='documento'?' maxlength="100"':($k==='descricao'?' required maxlength="250"':' required')).'></label>';
  $h.='<label>Observações<textarea name="observacoes" maxlength="2000" rows="4">'.$esc($t['observacoes']??'').'</textarea></label>';
- $papel=$t['natureza']==='RECEITA'?'cliente':'fornecedor';
- foreach(['pessoa_id'=>['pessoas','Pessoa',"ativa=1 AND $papel=1"],'categoria_id'=>['categorias_financeiras','Categoria','ativa=1 AND natureza='.$db->quote($t['natureza'])],'centro_custo_id'=>['centros_custo','Centro de custo','ativo=1']] as $campo=>[$tab,$rotulo,$filtro]){
+ $h.=SeletorPessoa::renderizar($t['natureza'],PessoasFinanceiras::listar($db,$e),(int)$t['pessoa_id']);
+ foreach(['categoria_id'=>['categorias_financeiras','Categoria','ativa=1 AND natureza='.$db->quote($t['natureza'])],'centro_custo_id'=>['centros_custo','Centro de custo','ativo=1']] as $campo=>[$tab,$rotulo,$filtro]){
  $s=$db->prepare("SELECT id,nome FROM $tab WHERE empresa_id=? AND ($filtro OR id=?) ORDER BY nome");$s->execute([$e,$t[$campo]]);
  $h.='<label>'.$rotulo.'<select name="'.$campo.'" '.($campo==='centro_custo_id'?'':'required').'>';
  if($campo==='centro_custo_id')$h.='<option value="0">Nenhum</option>';
@@ -46,8 +47,8 @@ $r->adicionar('GET','/financeiro/duplicar',static function():void{
  $esc=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
  $h='<div class="painel"><p>Novo título independente. Baixas, conciliações e vínculos contratuais não serão copiados.</p><form method="post" action="/financeiro"><input type="hidden" name="csrf" value="'.$esc(ProtecaoCsrf::token()).'"><input type="hidden" name="acao" value="criar"><input type="hidden" name="empresa_id" value="'.$e.'"><input type="hidden" name="natureza" value="'.$esc($t['natureza']).'">';
  $h.='<label>Observações<textarea name="observacoes" maxlength="2000" rows="4">'.$esc($t['observacoes']??'').'</textarea></label>';
- $papel=$t['natureza']==='RECEITA'?'cliente':'fornecedor';
- foreach(['pessoa_id'=>['pessoas','Pessoa',"ativa=1 AND $papel=1"],'categoria_id'=>['categorias_financeiras','Categoria','ativa=1 AND natureza='.$db->quote($t['natureza'])],'centro_custo_id'=>['centros_custo','Centro de custo','ativo=1']] as $campo=>[$tab,$rotulo,$filtro]){
+ $h.=SeletorPessoa::renderizar($t['natureza'],PessoasFinanceiras::listar($db,$e),(int)$t['pessoa_id']);
+ foreach(['categoria_id'=>['categorias_financeiras','Categoria','ativa=1 AND natureza='.$db->quote($t['natureza'])],'centro_custo_id'=>['centros_custo','Centro de custo','ativo=1']] as $campo=>[$tab,$rotulo,$filtro]){
  $s=$db->prepare("SELECT id,nome FROM $tab WHERE empresa_id=? AND $filtro ORDER BY nome");$s->execute([$e]);
  $h.='<label>'.$rotulo.'<select name="'.$campo.'" '.($campo==='centro_custo_id'?'':'required').'><option value="">'.($campo==='centro_custo_id'?'Nenhum':'Selecione').'</option>';
  foreach($s->fetchAll(PDO::FETCH_ASSOC) as $linha)$h.='<option value="'.(int)$linha['id'].'" '.((int)$linha['id']===(int)$t[$campo]?'selected':'').'>'.$esc($linha['nome']).'</option>';
