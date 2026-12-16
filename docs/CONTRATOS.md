@@ -36,6 +36,6 @@ Em Dados gerais, alterações de término em contratos recorrentes admitem motiv
 
 ## Consulta da carteira
 
-Na Gestão de contratos, a coluna Cliente apresenta o apelido em destaque, seguido do nome/razão social e do nome fantasia distintos e disponíveis. A pesquisa contempla os três campos, além do número e da descrição do contrato.
+Na Gestão de contratos, a coluna Cliente utiliza o padrão compartilhado com o Cadastro de Pessoas, Contas a Pagar e Contas a Receber: nome/razão social na primeira linha; nome fantasia e apelido distintos e disponíveis na segunda, entre parênteses, em itálico. A pesquisa da carteira contempla os três campos, além do número e da descrição do contrato.
 
 A coluna Parcelas indica se existem parcelas vinculadas ao contrato e informa a quantidade registrada. Para a modalidade recorrente, também identifica as cobranças emitidas por competência. A indicação é de geração, não de pagamento, quitação ou completude de um plano; os vínculos históricos permanecem mesmo após cancelamentos. A consulta respeita a empresa autorizada e não cria ou modifica registros.

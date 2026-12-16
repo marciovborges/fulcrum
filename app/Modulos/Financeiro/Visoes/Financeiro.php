@@ -2,6 +2,7 @@
 declare(strict_types=1);
 namespace Fulcrum\Modulos\Financeiro\Visoes;
 use Fulcrum\Nucleo\ProtecaoCsrf;
+use Fulcrum\Nucleo\IdentificacaoPessoa;
 final class Financeiro {
     private static function e($v):string{return htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');}
     private static function inicio(string $acao,int $empresa,string $natureza,array $contexto=[]):string{return '<form method="post" enctype="multipart/form-data" action="/financeiro"><input type="hidden" name="csrf" value="'.self::e(ProtecaoCsrf::token()).'"><input type="hidden" name="acao" value="'.$acao.'"><input type="hidden" name="empresa_id" value="'.$empresa.'"><input type="hidden" name="natureza" value="'.$natureza.'"><input type="hidden" name="retorno_consulta" value="'.self::e(http_build_query($contexto)).'">';}
@@ -84,7 +85,7 @@ final class Financeiro {
             $contrato=$origens[$chave];
             $estado=$p['cancelado']?'Cancelado':((float)$p['saldo']<=0?'Quitado':($p['vencimento']<date('Y-m-d')?'Vencido':((float)$p['saldo']<(float)$p['valor']?'Parcial':'Em aberto')));
             $classe=match($estado){'Cancelado'=>'cancelado','Quitado'=>'quitado','Vencido'=>'vencido','Parcial'=>'parcial',default=>'aberto'};
-            $h.='<tr><td>'.self::e(\Fulcrum\Nucleo\Formato::data($p['vencimento'])).'</td><td>'.self::e($p['descricao']).($contrato!==null?'<br><small>Origem: contrato #'.$contrato.' — edição bloqueada</small>':'').'</td><td>'.self::e($p['pessoa']).'</td><td>'.self::e($nomes[$id]??'').'</td><td>'.(int)$p['numero'].'/'.(int)($p['total_parcelas']??$p['numero']).'</td><td class="valor-tabela">'.self::e(\Fulcrum\Nucleo\Formato::numero($p['valor'])).'</td><td class="valor-tabela">'.self::e(\Fulcrum\Nucleo\Formato::numero($p['saldo'])).'</td><td><span class="situacao-financeira '.$classe.'">'.$estado.'</span></td><td><div class="acoes-registro"><a class="acao-icone" data-icone="anexo" title="Documentos: '.(int)$p['anexos'].'" aria-label="Documentos: '.(int)$p['anexos'].'" href="/financeiro/documentos?empresa='.$id.'&amp;titulo='.(int)$p['titulo_id'].'">Documentos</a>';
+            $h.='<tr><td>'.self::e(\Fulcrum\Nucleo\Formato::data($p['vencimento'])).'</td><td>'.self::e($p['descricao']).($contrato!==null?'<br><small>Origem: contrato #'.$contrato.' — edição bloqueada</small>':'').'</td><td>'.IdentificacaoPessoa::renderizar($p['pessoa']??null,$p['nome_fantasia']??null,$p['apelido']??null).'</td><td>'.self::e($nomes[$id]??'').'</td><td>'.(int)$p['numero'].'/'.(int)($p['total_parcelas']??$p['numero']).'</td><td class="valor-tabela">'.self::e(\Fulcrum\Nucleo\Formato::numero($p['valor'])).'</td><td class="valor-tabela">'.self::e(\Fulcrum\Nucleo\Formato::numero($p['saldo'])).'</td><td><span class="situacao-financeira '.$classe.'">'.$estado.'</span></td><td><div class="acoes-registro"><a class="acao-icone" data-icone="anexo" title="Documentos: '.(int)$p['anexos'].'" aria-label="Documentos: '.(int)$p['anexos'].'" href="/financeiro/documentos?empresa='.$id.'&amp;titulo='.(int)$p['titulo_id'].'">Documentos</a>';
             $linha=$h;$h='';
             if(in_array($id,$ids,true)&&!$p['cancelado']){
                 if($contrato===null){

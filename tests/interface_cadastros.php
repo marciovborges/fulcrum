@@ -152,6 +152,7 @@ $pessoa=['pessoas'=>[['id'=>9,'empresa_id'=>7,'nome'=>'Pessoa & Teste','apelido'
 $hp=Cadastros::renderizar($pessoa,$emp,$emp);
 foreach(['Pessoa &amp; Teste','Apelido teste','Fantasia teste','123.456.789-01','Cliente · Fornecedor · Funcionário','name="apelido"','name="funcionario"','ui-rodape-formulario'] as $marca)
  exigirInterface(str_contains($hp,$marca),'Cadastro de pessoas: componente ausente '.$marca);
+exigirInterface(str_contains($hp,'Pessoa &amp; Teste<br><small><em>(Fantasia teste — Apelido teste)</em></small>'),'Apresentação compacta do cadastro de pessoas divergente');
 $hpLeitura=Cadastros::renderizar($pessoa,$emp,[]);
 exigirInterface(!str_contains($hpLeitura,'data-janela='),'Pessoa: edição exposta sem autorização');
 echo "Regressao de identificacao e classificacao de pessoas OK\n";

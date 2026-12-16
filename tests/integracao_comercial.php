@@ -522,6 +522,15 @@ $indic=$consultaFinanceira::indicadores($central,1,1,'RECEITA','todos',1,'2099-0
 conferir((float)$indic['total']===295.0&&(float)$indic['liquidado']===295.0&&(float)$indic['aberto']===0.0,'Indicadores marco liquidado');
 $lista=$consultaFinanceira::parcelas($central,1,1,'RECEITA',1,'todos',1,'2099-02-01','2099-02-28');
 conferir(count($lista)===1&&(int)$lista[0]['titulo_id']===$tituloElegivel,'Filtro mensal de parcelas');
+$qIdent=$db->prepare('SELECT pe.nome,pe.nome_fantasia,pe.apelido FROM pessoas pe JOIN titulos_financeiros t ON t.empresa_id=pe.empresa_id AND t.pessoa_id=pe.id WHERE t.empresa_id=1 AND t.id=?');
+$qIdent->execute([$tituloElegivel]);$ident=$qIdent->fetch(PDO::FETCH_ASSOC);
+conferir(array_key_exists('nome_fantasia',$lista[0])&&array_key_exists('apelido',$lista[0])&&$lista[0]['pessoa']===$ident['nome']&&$lista[0]['nome_fantasia']===$ident['nome_fantasia']&&$lista[0]['apelido']===$ident['apelido'],'Consulta financeira inclui identificação completa da pessoa');
+$linhaIdent=array_replace($lista[0],['pessoa'=>'Rede & Cia LTDA','nome_fantasia'=>'Mercado','apelido'=>'LOJA 01']);
+foreach(['RECEITA','DESPESA'] as $naturezaIdent){
+ $htmlIdent=\Fulcrum\Modulos\Financeiro\Visoes\Financeiro::renderizar($db,[['id'=>1,'nome'=>'Empresa teste']],[],[$linhaIdent],$naturezaIdent);
+ conferir(str_contains($htmlIdent,'Rede &amp; Cia LTDA<br><small><em>(Mercado — LOJA 01)</em></small>'),'Identificação compacta em '.$naturezaIdent);
+}
+
 $indic=$consultaFinanceira::indicadores($central,1,1,'RECEITA','todos',1);
 conferir((float)$indic['vencido_anterior']===0.0,'Todo periodo sem duplicidade de vencidos');
 echo "Integracao indicadores e filtro mensal OK\n";

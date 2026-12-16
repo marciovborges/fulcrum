@@ -4,33 +4,12 @@ namespace Fulcrum\Modulos\Comercial\Visoes;
 
 final class CarteiraContratos
 {
-    private static function escapar(string $valor): string
-    {
-        return htmlspecialchars($valor, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-    }
-
-    /** Apelido em destaque; nome/razão social e nome fantasia como identificação complementar. */
+    /** Mesmo padrão visual do cadastro de pessoas e do Financeiro. */
     public static function cliente(array $contrato): string
     {
-        $nomes = [];
-        $vistos = [];
-        foreach (['apelido', 'cliente', 'nome_fantasia'] as $campo) {
-            $nome = trim((string)($contrato[$campo] ?? ''));
-            $chave = mb_strtolower($nome, 'UTF-8');
-            if ($nome === '' || isset($vistos[$chave])) {
-                continue;
-            }
-            $vistos[$chave] = true;
-            $nomes[] = self::escapar($nome);
-        }
-        if ($nomes === []) {
-            return '—';
-        }
-        $html = '<strong>'.array_shift($nomes).'</strong>';
-        foreach ($nomes as $nome) {
-            $html .= '<br><small>'.$nome.'</small>';
-        }
-        return $html;
+        return \Fulcrum\Nucleo\IdentificacaoPessoa::renderizar(
+            $contrato['cliente'] ?? null, $contrato['nome_fantasia'] ?? null, $contrato['apelido'] ?? null
+        );
     }
 
     /** Os vínculos são o histórico de geração, não o estado de pagamento ou a previsão futura. */

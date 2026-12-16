@@ -23,10 +23,11 @@ echo "OK: parcelamento contratual\n";
 
 
 use Fulcrum\Modulos\Comercial\Visoes\CarteiraContratos as Carteira;
-if(Carteira::cliente(['apelido'=>'Loja 01','cliente'=>'REDE L R DISTRIBUIDORA LTDA','nome_fantasia'=>'Mercado Central'])!=='<strong>Loja 01</strong><br><small>REDE L R DISTRIBUIDORA LTDA</small><br><small>Mercado Central</small>')throw new RuntimeException('Identificação do cliente divergente.');
-if(Carteira::cliente(['apelido'=>'','cliente'=>'Empresa Ltda','nome_fantasia'=>' empresa ltda '])!=='<strong>Empresa Ltda</strong>')throw new RuntimeException('Identificação duplicada.');
-if(Carteira::cliente(['apelido'=>'<script>','cliente'=>'A & B','nome_fantasia'=>null])!=='<strong>&lt;script&gt;</strong><br><small>A &amp; B</small>')throw new RuntimeException('Identificação do cliente sem escape.');
-if(Carteira::cliente(['cliente'=>null,'nome_fantasia'=>'Comércio'])!=='<strong>Comércio</strong>' || Carteira::cliente([])!=='—')throw new RuntimeException('Identificação sem campos opcionais divergente.');
+if(Carteira::cliente(['apelido'=>'Loja 01','cliente'=>'REDE L R DISTRIBUIDORA LTDA','nome_fantasia'=>'Mercado Central'])!=='REDE L R DISTRIBUIDORA LTDA<br><small><em>(Mercado Central — Loja 01)</em></small>')throw new RuntimeException('Identificação do cliente divergente.');
+if(Carteira::cliente(['apelido'=>'','cliente'=>'Empresa Ltda','nome_fantasia'=>' empresa ltda '])!=='Empresa Ltda')throw new RuntimeException('Identificação duplicada.');
+if(Carteira::cliente(['apelido'=>'<script>','cliente'=>'A & B','nome_fantasia'=>null])!=='A &amp; B<br><small><em>(&lt;script&gt;)</em></small>')throw new RuntimeException('Identificação do cliente sem escape.');
+if(Carteira::cliente(['cliente'=>null,'nome_fantasia'=>'Comércio'])!=='Comércio' || Carteira::cliente([])!=='—')throw new RuntimeException('Identificação sem campos opcionais divergente.');
+if(Carteira::cliente(['cliente'=>'REDE L R DISTRIBUIDORA LTDA','apelido'=>'LOJA 01'])!=='REDE L R DISTRIBUIDORA LTDA<br><small><em>(LOJA 01)</em></small>')throw new RuntimeException('Padrão compacto divergente.');
 $cenarios=[
     [['modalidade_cobranca'=>'ANTECIPADA','parcelas_geradas'=>'12'],'<span class="situacao-financeira quitado">Geradas</span><br><small>12 parcelas</small>'],
     [['modalidade_cobranca'=>'ANTECIPADA','parcelas_geradas'=>0],'<span class="situacao-financeira parcial">Não geradas</span>'],
