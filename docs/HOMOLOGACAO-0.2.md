@@ -1,0 +1,3 @@
+# Homologação 0.2.0 (em desenvolvimento)
+
+Testar edição de usuário, organização, empresa e perfil, inativação e reativação de empresa, auditoria e autorização de cada operação. Usar registros fictícios. Testar usuário sem privilégios e duas organizações com bancos separados, incluindo tentativa de seleção de empresa não autorizada. Não alterar identificadores de organizações existentes. Inativação de usuários e organizações permanece bloqueada até implementar proteção transacional contra perda do último administrador e revogação de sessões. Consultas limitadas a 200 registros; paginação pendente. Não usar em produção.

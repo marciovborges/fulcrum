@@ -1,0 +1,2 @@
+# Calendário contratual
+Cadastro e remoção de feriados por empresa, com autorização comercial.editar, CSRF e auditoria transacional. O calendário de cobranças desloca vencimentos em fins de semana e feriados para o próximo dia útil. Não altera títulos existentes. Cadastro manual, sem importação de feriados nacionais. Exibição a partir do início do ano, limitada a 366 registros. Homologação pendente.

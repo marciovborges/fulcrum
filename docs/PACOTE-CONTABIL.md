@@ -1,0 +1,2 @@
+# Pacote contábil
+ZIP privado por empresa e competência, com CSV, manifesto JSON e documentos ativos organizados por título. Hash e tamanho verificados antes da inclusão. Limites iniciais: 50 MiB de anexos e 1000 arquivos. Arquivo temporário removido após resposta. Requer ext-zip, espaço temporário e memória adequados. Validar consistência transacional com conexão PDO reutilizada, limites, concorrência e limpeza em homologação. Não envia ao contador nem congela fechamento.

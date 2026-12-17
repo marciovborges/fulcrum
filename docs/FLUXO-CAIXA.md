@@ -1,0 +1,2 @@
+ # Fluxo de caixa
+Realizado: liquidações líquidas agrupadas por data e natureza, estornos negativos na natureza original. Projetado: principal atualmente em aberto por vencimento, excluindo títulos cancelados. Não é reconstrução histórica de previsão nem saldo bancário. Transferências internas excluídas. Valores em SQL DECIMAL. Testar baixa parcial, estorno, cancelamento, vencidos e seleção multiempresa. Extrato completo de transferências ainda pendente.

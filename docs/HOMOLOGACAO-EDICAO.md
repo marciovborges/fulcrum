@@ -1,0 +1,2 @@
+# Homologação das melhorias financeiras
+Executar sh tests/executar.sh. Em ambiente de teste com migração 010 aplicada e registrada, verificar criação mensal, semanal, quinzenal, prazos e datas individuais; prévia editável; rejeição de soma divergente; edição de título e parcela; baixa parcial, reparcelamento e estorno posterior; duplicação sem baixas ou vínculos; isolamento de empresas; concorrência; auditoria. Não publicar sem validar estes cenários. A duplicação cria título independente, com novas datas, documento em branco e parcelamento mensal inicialmente.

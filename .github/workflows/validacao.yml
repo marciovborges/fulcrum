@@ -1,0 +1,127 @@
+name: Validacao Fulcrum
+on:
+  push:
+    branches: ['desenvolvimento/core-0.1.0']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo_mysql, pdo_sqlite, mbstring, sodium, fileinfo, zip
+          coverage: none
+      - name: Verificar PHP e extensoes
+        run: |
+          php -v
+          php -r 'foreach (["pdo", "pdo_mysql", "pdo_sqlite", "mbstring", "sodium", "fileinfo", "zip"] as $e) { if (!extension_loaded($e)) { fwrite(STDERR, "Extensao ausente: $e\n"); exit(1); } }'
+      - name: Validar sintaxe PHP
+        run: find app bootstrap public scripts tests -type f -name '*.php' -print0 | xargs -0 -r -n1 php -l
+      - name: Validar sintaxe JavaScript
+        run: find public/assets/js -type f -name '*.js' -print0 | xargs -0 -r -n1 node --check
+      - name: Instalar dependencias
+        run: composer install --no-interaction --prefer-dist
+      - name: Validar scripts operacionais
+        run: |
+          for arquivo in scripts/*.sh tests/*.sh; do
+            case "$(head -n 1 "$arquivo")" in
+              '#!/bin/bash') bash -n "$arquivo" ;;
+              *) sh -n "$arquivo" ;;
+            esac
+          done
+          if php scripts/migrar_comercial.php 1 --aplicar; then
+            echo "Executor aceitou chamada desprotegida"
+            exit 1
+          fi
+      - name: Validar orquestracao do diagnostico conjunto
+        run: bash tests/homologacao_diagnostico.sh
+      - name: Validar configuracao conjunta com fixtures isoladas
+        run: bash tests/homologacao_configuracao.sh
+      - name: Validar pacotes de backup reais com dados descartaveis
+        run: bash tests/backup_validar.sh
+      - name: Validar criptografia e recuperacao com chave descartavel
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          mkdir -m 700 "$tmp/privado" "$tmp/publico"
+          gpg --homedir "$tmp/privado" --batch --pinentry-mode loopback --passphrase '' --quick-generate-key 'Fulcrum CI <ci@example.invalid>' rsa2048 encr 1d
+          fpr=$(gpg --homedir "$tmp/privado" --batch --with-colons --list-keys | awk -F: '$1=="fpr" {print $10; exit}')
+          test -n "$fpr"
+          gpg --homedir "$tmp/privado" --batch --export "$fpr" | gpg --homedir "$tmp/publico" --batch --import
+          test -z "$(gpg --homedir "$tmp/publico" --batch --with-colons --list-secret-keys)"
+          printf 'Dados descartaveis de homologacao\n' > "$tmp/original"
+          gzip -c "$tmp/original" > "$tmp/backup.gz"
+          gpg --homedir "$tmp/publico" --batch --trust-model always --cipher-algo AES256 --recipient "$fpr!" --output "$tmp/backup.gpg" --encrypt "$tmp/backup.gz"
+          gpg --homedir "$tmp/privado" --batch --output "$tmp/recuperado.gz" --decrypt "$tmp/backup.gpg"
+          cmp "$tmp/backup.gz" "$tmp/recuperado.gz"
+          gzip -dc "$tmp/recuperado.gz" | cmp "$tmp/original" -
+          echo 'Criptografia e recuperacao descartavel OK'
+      - name: Validar heranca da trava operacional
+        run: sh tests/trava_migracao.sh
+      - name: Validar barreira de manutencao
+        run: sh tests/barreira_manutencao.sh
+      - name: Executar testes
+        run: sh tests/executar.sh
+  integracao:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      mariadb:
+        image: mariadb:11.8
+        env:
+          MARIADB_ROOT_PASSWORD: fulcrum_ci_local
+        ports:
+          - 3306:3306
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo_mysql, mbstring, sodium, fileinfo
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist
+      - name: Migracoes e integracao comercial
+        env:
+          FULCRUM_CI: '1'
+        run: php tests/integracao_comercial.php
+
+      - name: Exportar e restaurar bancos isolados
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          printf '[client]\nhost=127.0.0.1\nport=3306\nuser=root\npassword=fulcrum_ci_local\n' > "$tmp/client.cnf"
+          dump=$(command -v mariadb-dump || command -v mysqldump)
+          cli=$(command -v mariadb || command -v mysql)
+          opcoes=()
+          if "$dump" --help | grep -F -- "--column-statistics" > "$tmp/opcao"; then
+            opcoes+=(--column-statistics=0)
+          fi
+          for tipo in central organizacao; do
+            origem="fulcrum_ci_$tipo"
+            destino="fulcrum_ci_restore_$tipo"
+            "$dump" --defaults-extra-file="$tmp/client.cnf" "${opcoes[@]}" --single-transaction --quick --skip-comments --skip-dump-date "$origem" > "$tmp/original.sql"
+            test -s "$tmp/original.sql"
+            gzip -c "$tmp/original.sql" > "$tmp/backup.sql.gz"
+            gzip -t "$tmp/backup.sql.gz"
+            "$cli" --defaults-extra-file="$tmp/client.cnf" -e "CREATE DATABASE $destino CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+            gzip -dc "$tmp/backup.sql.gz" | "$cli" --defaults-extra-file="$tmp/client.cnf" "$destino"
+            "$dump" --defaults-extra-file="$tmp/client.cnf" "${opcoes[@]}" --single-transaction --quick --skip-comments --skip-dump-date "$destino" > "$tmp/restaurado.sql"
+            cmp "$tmp/original.sql" "$tmp/restaurado.sql"
+            echo "Restauracao integral validada: $tipo"
+          done

@@ -1,0 +1,8 @@
+CREATE TABLE estoque_operacoes (
+ empresa_id BIGINT UNSIGNED NOT NULL,
+ chave CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ usuario_id BIGINT UNSIGNED NOT NULL,
+ criado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ PRIMARY KEY (empresa_id,chave),
+ FOREIGN KEY (empresa_id) REFERENCES empresas(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

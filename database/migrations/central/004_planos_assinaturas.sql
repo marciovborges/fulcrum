@@ -1,0 +1,23 @@
+CREATE TABLE planos (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ nome VARCHAR(120) NOT NULL UNIQUE,
+ limite_empresas INT UNSIGNED NOT NULL,
+ limite_usuarios INT UNSIGNED NOT NULL,
+ mensalidade DECIMAL(15,2) NOT NULL DEFAULT 0,
+ ativo TINYINT(1) NOT NULL DEFAULT 1,
+ criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ CHECK (limite_empresas > 0 AND limite_usuarios > 0 AND mensalidade >= 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE assinaturas (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ organizacao_id BIGINT UNSIGNED NOT NULL,
+ plano_id BIGINT UNSIGNED NOT NULL,
+ inicio DATE NOT NULL,
+ fim DATE NULL,
+ estado ENUM('ATIVA','SUSPENSA','ENCERRADA') NOT NULL DEFAULT 'ATIVA',
+ criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ INDEX idx_assinatura_org (organizacao_id,estado),
+ FOREIGN KEY (organizacao_id) REFERENCES organizacoes(id),
+ FOREIGN KEY (plano_id) REFERENCES planos(id),
+ CHECK (fim IS NULL OR fim >= inicio)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

@@ -1,0 +1,1 @@
+ALTER TABLE vendas_pagamentos ADD COLUMN valor_entregue DECIMAL(15,2) NULL, ADD COLUMN troco DECIMAL(15,2) NOT NULL DEFAULT 0, ADD CONSTRAINT chk_pagamento_troco CHECK ((valor_entregue IS NULL AND troco=0) OR (modalidade='DINHEIRO' AND valor_entregue IS NOT NULL AND troco>=0 AND valor_entregue=valor+troco));

@@ -1,0 +1,2 @@
+# Upload integrado
+Um anexo opcional no cadastro de título e no registro de baixa. Validação antes da transação; inserção e auditoria dentro da mesma transação da operação financeira. Falha no anexo reverte a operação. Anexos adicionais na tela de documentos. Requer migração 013, fileinfo e limites PHP adequados. Testar upload válido, inválido, ausência de arquivo, rollback, baixa parcial e estorno. Ajuda atualizada e teste de cobertura incluído na suíte.

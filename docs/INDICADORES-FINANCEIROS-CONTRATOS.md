@@ -1,0 +1,2 @@
+# Indicadores financeiros contratuais
+Exigem comercial.consultar e financeiro.consultar na empresa selecionada. Saldo principal considera parcelas dos títulos vinculados não cancelados, baixas e estornos. Vencido significa vencimento anterior à data atual e saldo positivo. Histórico de 12 competências inclui meses sem emissão e valores atuais dos títulos não cancelados; não é fotografia histórica nem fluxo de caixa. Não inclui juros/multas/descontos. Consultas não foram homologadas. Indicador de cobranças elegíveis não emitidas permanece pendente.

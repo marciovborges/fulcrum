@@ -1,0 +1,2 @@
+# Reparcelamento de saldo
+A operação mantém o total do título e os IDs das parcelas com baixas. Parcelas parcialmente pagas são reduzidas ao principal líquido pago, e seu saldo é redistribuído com parcelas sem histórico. Parcelas com histórico totalmente estornado são preservadas. Estorno posterior reabre saldo na parcela original, com vencimento original. Baixas, edição e cancelamento bloqueiam primeiro o título e depois as parcelas. A validação concorrente e os testes de integração em MariaDB são obrigatórios antes da publicação.

@@ -1,0 +1,2 @@
+# Ciclo contratual
+Suspensão e reativação; encerramento e cancelamento terminais. Motivo obrigatório, histórico e auditoria transacionais. Não modifica títulos emitidos. Reativação exige vigência não expirada. Histórico de cobranças mostra até 60 registros, situação emitido/cancelado, não liquidação. Suspensão não define competência efetiva; antes de automatizar recuperação de competências, estabelecer política para períodos suspensos. Migração 014 obrigatória. Testes de integração e homologação pendentes.

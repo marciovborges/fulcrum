@@ -1,0 +1,2 @@
+CREATE TABLE usuarios_mfa (usuario_id BIGINT UNSIGNED PRIMARY KEY, segredo_cifrado VARCHAR(255) NOT NULL, ultimo_contador BIGINT NOT NULL DEFAULT -1, criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY(usuario_id) REFERENCES usuarios(id)) ENGINE=InnoDB;
+CREATE TABLE mfa_recuperacoes (usuario_id BIGINT UNSIGNED NOT NULL, codigo_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, PRIMARY KEY(usuario_id,codigo_hash), FOREIGN KEY(usuario_id) REFERENCES usuarios_mfa(usuario_id) ON DELETE CASCADE) ENGINE=InnoDB;

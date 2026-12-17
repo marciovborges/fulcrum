@@ -1,0 +1,2 @@
+# Serviços de conciliação
+Importação transacional com rejeição de identificador repetido divergente. Sugestões por valor líquido exato e data até três dias antes ou depois; máximo 100 candidatos por linha e 50 pendências por consulta. Confirmação manual com validação de empresa, conta e unicidade. Não cria baixas. Ainda sem interface, desfazimento ou testes de integração. Identificadores diferentes entre formatos podem representar a mesma transação; não presumir deduplicação universal. Consultas de candidatos por linha precisam de avaliação de desempenho.

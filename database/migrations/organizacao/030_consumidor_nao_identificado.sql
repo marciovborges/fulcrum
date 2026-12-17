@@ -1,0 +1,1 @@
+CREATE TABLE vendas_configuracoes (empresa_id BIGINT UNSIGNED PRIMARY KEY, consumidor_id BIGINT UNSIGNED NOT NULL, FOREIGN KEY(empresa_id) REFERENCES empresas(id), FOREIGN KEY(empresa_id,consumidor_id) REFERENCES pessoas(empresa_id,id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

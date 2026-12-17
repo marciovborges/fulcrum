@@ -1,0 +1,2 @@
+# Renovação contratual
+Extensão de vigência de contrato ativo ou suspenso de prazo determinado. Novo término posterior ao anterior ou prazo indeterminado. Motivo obrigatório, confirmação, documento opcional, histórico e auditoria na mesma transação. Não reativa, não reajusta e não modifica títulos emitidos. Contratos encerrados/cancelados exigem novo cadastro. Migração 015 e homologação necessárias. A edição genérica de término ainda deve ser revisada para impedir contorno do histórico de renovação.

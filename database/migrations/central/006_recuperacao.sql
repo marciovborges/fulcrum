@@ -1,0 +1,2 @@
+ALTER TABLE usuarios ADD COLUMN versao_sessao BIGINT UNSIGNED NOT NULL DEFAULT 0;
+CREATE TABLE recuperacoes_senha (usuario_id BIGINT UNSIGNED PRIMARY KEY, token_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL UNIQUE, expira_em DATETIME NOT NULL, criado_em DATETIME NOT NULL, FOREIGN KEY(usuario_id) REFERENCES usuarios(id)) ENGINE=InnoDB;

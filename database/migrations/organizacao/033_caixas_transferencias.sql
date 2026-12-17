@@ -1,0 +1,1 @@
+ALTER TABLE vendas_caixas_movimentos ADD COLUMN transferencia_id BIGINT UNSIGNED NULL, ADD UNIQUE KEY uq_caixa_transferencia(transferencia_id), ADD FOREIGN KEY(empresa_id,transferencia_id) REFERENCES transferencias_financeiras(empresa_id,id);

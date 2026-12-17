@@ -1,0 +1,2 @@
+# Diagnóstico de cobranças
+Consulta sob demanda, sem gravações, por empresa e permissões de cobrança e edição financeira. Compartilha avaliação de calendário, vínculo e suspensão com emissão. Até mil contratos ativos. Não valida todos os cadastros financeiros nem garante emissão posterior; títulos cancelados continuam vinculados. Resultado pode mudar entre consulta e emissão. Homologação pendente.

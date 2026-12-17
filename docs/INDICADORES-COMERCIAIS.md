@@ -1,0 +1,2 @@
+# Indicadores comerciais
+Consulta por empresa autorizada. MRR nominal soma mensalidades versionadas da competência atual de contratos ativos e vigentes com primeira competência atingida. ARR é MRR × 12, não previsão de caixa. Não considera proporcionalidade, inadimplência, término futuro ou impostos. Contagem de suspensos considera situação cadastrada, inclusive vigência expirada. Términos em 30 dias incluem ativos e suspensos. Indicadores de inadimplência, emissão pendente e evolução histórica ainda não implementados. Homologação pendente.

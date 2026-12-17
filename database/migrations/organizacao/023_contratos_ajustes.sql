@@ -1,0 +1,1 @@
+ALTER TABLE contratos ADD COLUMN acrescimo_original DECIMAL(15,2) NOT NULL DEFAULT 0, ADD COLUMN desconto_original DECIMAL(15,2) NOT NULL DEFAULT 0, ADD CONSTRAINT chk_contratos_ajustes CHECK (acrescimo_original>=0 AND desconto_original>=0);
